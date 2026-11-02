@@ -1,11 +1,10 @@
-# Kontrak Data Awal
-
+# Data Awal
 Ringkasan ini mengikuti rancangan data dalam dokumen tugas PBAD. Gunakan sebagai acuan sebelum implementasi `init.sql`; setiap perubahan perlu disepakati dan diselaraskan antara dokumentasi, API, dan client.
 
 ## Aturan umum
 - Database bersama: SQLite.
 - PK/FK bertipe `TEXT` karena ID berupa kode alfanumerik yang dibuat API.
-- Harga dan nominal transaksi bertipe `INTEGER` dalam rupiah bulat, bukan `REAL`.
+- Harga dan nominal transaksi bertipe `INTEGER` dalam rupiah bulat.
 - `tanggal_penjualan` disimpan sebagai teks ISO 8601.
 - Satu baris Produk merepresentasikan satu SKU/kombinasi model, warna, dan ukuran.
 - Harga satuan disalin ke Penjualan Detail ketika transaksi dibuat.
@@ -69,6 +68,3 @@ Pembeli umum menggunakan record pelanggan khusus bernama “Umum”. Karena itu 
 5. Produk yang sudah muncul di riwayat sebaiknya dinonaktifkan, bukan dihapus permanen.
 6. Pelanggan yang sudah terpakai pada penjualan tidak boleh dihapus permanen.
 7. Validasi stok dan nominal harus dilakukan di API.
-
-## Catatan yang perlu disepakati
-Narasi model data dalam dokumen tugas menyebut `id_pelanggan` boleh kosong, tetapi tabel struktur dan aturan pembeli umum menggunakan record “Umum”. Kontrak ini mengikuti aturan yang lebih eksplisit: `id_pelanggan` wajib dan pembeli umum menggunakan record “Umum”. Pastikan tim menyetujui keputusan ini sebelum schema SQL dibuat.
