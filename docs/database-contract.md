@@ -43,8 +43,6 @@ Ringkasan ini mengikuti rancangan data dalam dokumen tugas PBAD. Gunakan sebagai
 | `total_penjualan` | INTEGER | Rupiah bulat |
 | `jumlah_bayar` | INTEGER | Rupiah bulat |
 
-Pembeli umum menggunakan record pelanggan khusus bernama “Umum”. Karena itu `id_pelanggan` sebaiknya wajib terisi, merujuk record pelanggan tersebut bila pembeli tidak didata.
-
 ## Penjualan Detail
 | Atribut | Tipe | Aturan awal |
 |---|---|---|
