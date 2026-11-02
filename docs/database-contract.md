@@ -38,7 +38,7 @@ Ringkasan ini mengikuti rancangan data dalam dokumen tugas PBAD. Gunakan sebagai
 | `no_penjualan` | TEXT | Unik, contoh PJ-00001 |
 | `id_pelanggan` | TEXT | FK ke Pelanggan |
 | `tanggal_penjualan` | TEXT | ISO 8601 |
-| `metode_bayar` | TEXT | Tunai atau QRIS |
+| `metode_bayar` | TEXT | Tunai, Debit, Kredit atau QRIS |
 | `status` | TEXT | Tertunda, Selesai atau Dibatalkan |
 | `total_penjualan` | INTEGER | Rupiah bulat |
 | `jumlah_bayar` | INTEGER | Rupiah bulat |
