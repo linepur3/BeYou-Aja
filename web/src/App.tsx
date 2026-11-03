@@ -255,7 +255,7 @@ export default function App() {
           </div>
         </header>
 
-        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} products={products} loadingProducts={false} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onCancel={cancelSale} onComplete={completeSale} /> : screen === "reports" ? <ReportsScreen /> : <div className="content">
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} customers={customers} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onCancel={cancelSale} onComplete={completeSale} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>

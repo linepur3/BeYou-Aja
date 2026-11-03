@@ -587,6 +587,8 @@ td {
 .transaction-status.complete > span { background: #2d9566; }
 .transaction-status.cancelled { color: #a33b44; background: #fbe9ea; }
 .transaction-status.cancelled > span { background: #c54b53; }
+.transaction-status.pending { color: #9a6a1e; background: #fff3dc; }
+.transaction-status.pending > span { background: #d29a3d; }
 @media (max-width: 1180px) {
   .dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-main-grid { grid-template-columns: minmax(0, 1fr); }
@@ -795,7 +797,7 @@ td {
   font-size: 11px;
   font-weight: 650;
 }
-.report-toolbar select {
+.report-toolbar select, .report-toolbar input {
   min-height: 38px;
   padding: 0 32px 0 11px;
   border: 1px solid var(--color-line);
@@ -805,12 +807,14 @@ td {
   font: inherit;
   font-size: 12px;
 }
+.report-toolbar input { padding-right: 11px; }
 .report-preview-note {
   margin-left: auto;
   padding: 10px 0;
   color: var(--color-muted);
   font-size: 11px;
 }
+.report-date-error { color: var(--color-error); font-size: 12px; }
 .report-summary .summary-value { overflow-wrap: anywhere; }
 .report-value { font-size: clamp(18px, 2vw, 25px) !important; }
 .report-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
