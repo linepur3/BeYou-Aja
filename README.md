@@ -24,7 +24,7 @@ Produk, Pelanggan, Penjualan, dan Penjualan Detail. Lihat [kontrak data](docs/da
 
 ## Status
 - [x] Scaffold bersih dan dokumentasi awal.
-- [ ] Tim menyepakati kontrak API dan database.
+- [x] Tim menyepakati kontrak API dan database.
 - [ ] Implementasi API, database, dan setiap client.
 - [ ] Pengujian CRUD dan integrasi lintas platform.
 
