@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import DashboardScreen from "./DashboardScreen";
 
 type Product = {
   id: string;
@@ -68,6 +69,7 @@ function ProductGlyph({ category }: { category: string }) {
 }
 
 export default function App() {
+  const [screen, setScreen] = useState<"dashboard" | "products">("products");
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Semua kategori");
@@ -170,8 +172,8 @@ export default function App() {
 
         <div className="sidebar-label">MENU UTAMA</div>
         <nav className="side-nav" aria-label="Navigasi utama">
-          <div className="nav-item"><Icon name="grid" /><span>Dashboard</span></div>
-          <div className="nav-item active" aria-current="page"><Icon name="box" /><span>Pengelolaan Produk</span><span className="nav-indicator" /></div>
+          <button className={"nav-item" + (screen === "dashboard" ? " active" : "")} type="button" onClick={() => setScreen("dashboard")}><Icon name="grid" /><span>Dashboard</span>{screen === "dashboard" && <span className="nav-indicator" />}</button>
+          <button className={"nav-item" + (screen === "products" ? " active" : "")} aria-current={screen === "products" ? "page" : undefined} type="button" onClick={() => setScreen("products")}><Icon name="box" /><span>Pengelolaan Produk</span>{screen === "products" && <span className="nav-indicator" />}</button>
           <div className="nav-item"><Icon name="receipt" /><span>Penjualan</span></div>
           <div className="nav-item"><Icon name="chart" /><span>Laporan Penjualan</span></div>
         </nav>
@@ -188,7 +190,7 @@ export default function App() {
 
       <main className="main-area" id="produk">
         <header className="topbar">
-          <div className="breadcrumbs"><span>Workspace</span><Icon name="chevron" size={14} /><strong>Pengelolaan Produk</strong></div>
+          <div className="breadcrumbs"><span>Workspace</span><Icon name="chevron" size={14} /><strong>{screen === "dashboard" ? "Dashboard" : "Pengelolaan Produk"}</strong></div>
           <div className="topbar-actions">
             <span className="today-label">{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</span>
             <button className="icon-button" type="button" aria-label="Fokus ke pencarian produk" onClick={() => document.getElementById("product-search")?.focus()}><Icon name="search" size={18} /></button>
@@ -196,7 +198,7 @@ export default function App() {
           </div>
         </header>
 
-        <div className="content">
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>
@@ -306,7 +308,7 @@ export default function App() {
             </div>
           </section>
           <footer className="page-footer"><span>BeYou Prestige Apparel</span><span>Manajemen katalog produk</span></footer>
-        </div>
+        </div>}
       </main>
 
       {modalOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}>
