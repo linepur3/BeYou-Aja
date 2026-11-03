@@ -16,7 +16,7 @@ const initialProducts: Product[] = [
   { id: "PRD-003", sku: "HDY-GRY-L", nama_produk: "Heavyweight Hoodie", kategori: "Hoodie", warna: "Abu-abu", ukuran: "L", harga_jual: 249000, stok: 4, is_aktif: true },
   { id: "PRD-004", sku: "OVS-NVY-M", nama_produk: "Oversized Box Shirt", kategori: "Kemeja", warna: "Navy", ukuran: "M", harga_jual: 179000, stok: 12, is_aktif: true },
   { id: "PRD-005", sku: "TSH-CRM-S", nama_produk: "Daily Relaxed Tee", kategori: "Kaos", warna: "Cream", ukuran: "S", harga_jual: 79000, stok: 0, is_aktif: true },
-  { id: "PRD-006", sku: "JKT-BLK-XL", nama_produk: "Utility Coach Jacket", kategori: "Jaket", warna: "Hitam", ukuran: "XL", harga_jual: 329000, stok: 6, is_aktif: true },
+  { id: "PRD-006", sku: "JKT-BLK-XL", nama_produk: "Utility Coach Jacket", kategori: "Jaket", warna: "Hitam", ukuran: "XL", harga_jual: 329000, stok: 5, is_aktif: true },
   { id: "PRD-007", sku: "CAP-OLV-OS", nama_produk: "Everyday Cap", kategori: "Aksesori", warna: "Olive", ukuran: "All Size", harga_jual: 99000, stok: 3, is_aktif: false },
   { id: "PRD-008", sku: "TSH-SND-XL", nama_produk: "Graphic Print Tee", kategori: "Kaos", warna: "Sand", ukuran: "XL", harga_jual: 119000, stok: 21, is_aktif: true },
 ];
