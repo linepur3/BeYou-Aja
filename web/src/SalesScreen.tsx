@@ -9,6 +9,7 @@ import {
   type SaleLine,
   type SaleStatus,
 } from "./salesData";
+import { downloadCsv } from "./csv";
 
 type Product = {
   id: string;
@@ -200,6 +201,36 @@ export default function SalesScreen({
     setPaymentError("");
   };
 
+  const exportFilteredSales = () => {
+    const rows = [
+      [
+        "No. transaksi",
+        "Tanggal",
+        "Pelanggan",
+        "Produk",
+        "Jumlah item",
+        "Total transaksi (Rp)",
+        "Sudah dibayar (Rp)",
+        "Sisa pembayaran (Rp)",
+        "Metode pembayaran",
+        "Status",
+      ],
+      ...filtered.map((sale) => [
+        sale.no,
+        sale.date,
+        customerName(sale.customerId),
+        sale.lines.map((line) => `${line.name} (${line.sku}) x ${line.qty}`).join("; "),
+        sale.lines.reduce((total, line) => total + line.qty, 0),
+        saleTotal(sale),
+        sale.paid,
+        sale.status === "Tertunda" ? Math.max(0, saleTotal(sale) - sale.paid) : 0,
+        sale.method,
+        sale.status,
+      ]),
+    ];
+    downloadCsv(rows, "transaksi-penjualan.csv");
+  };
+
   return (
     <div className="content sales-content">
       {screen === "list" && (
@@ -266,6 +297,14 @@ export default function SalesScreen({
                 </select>
                 <Icon name="down" size={14} />
               </Filter>
+              <button
+                className="outline-button sales-export-button"
+                type="button"
+                onClick={exportFilteredSales}
+                disabled={filtered.length === 0}
+              >
+                <Icon name="download" size={15} />Ekspor CSV
+              </button>
               <span className="sales-result-count">{filtered.length} transaksi</span>
             </div>
             <div className="table-wrap">
@@ -430,6 +469,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
     close: <><path d="m6 6 12 12M18 6 6 18" /></>,
     down: <path d="m7 10 5 5 5-5" />,
     plus: <><path d="M12 5v14M5 12h14" /></>,
+    download: <><path d="M12 3v12m0 0 4-4m-4 4-4-4" /><path d="M4 17v4h16v-4" /></>,
     receipt: <><path d="M4 3h16v18l-3-2-3 2-4-2-3 2-3-2V3Z" /><path d="M8 8h8M8 12h8M8 16h4" /></>,
     chevron: <path d="m9 18 6-6-6-6" />,
     eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></>,
