@@ -72,6 +72,36 @@ export default function ReportsScreen({ sales }: Props) {
     ? `${startDate || "…"} – ${endDate || "…"}`
     : period.toLowerCase();
 
+  const exportReport = () => {
+    const rows = [
+      ["Periode", periodLabel],
+      ["Kelompokkan berdasarkan", dimension],
+      [],
+      [dimension, "Jumlah transaksi", "Unit terjual", "Penjualan kotor (Rp)", "Refund (Rp)"],
+      ...reportRows.map((row) => [
+        row.label,
+        row.transactions.size,
+        row.units,
+        row.gross,
+        row.refund,
+      ]),
+      [],
+      ["TOTAL", periodSales.length, units, gross, refund],
+    ];
+    const csv = rows
+      .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
+      .join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a");
+    const filenamePeriod = period === "Rentang tanggal"
+      ? `${startDate}-${endDate}`
+      : period.toLowerCase().replaceAll(" ", "-");
+    link.href = url;
+    link.download = `laporan-penjualan-${filenamePeriod}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return <div className="content reports-content">
     <div className="page-heading">
       <div>
@@ -79,7 +109,12 @@ export default function ReportsScreen({ sales }: Props) {
         <h1>Laporan Penjualan</h1>
         <p className="page-description">Pantau performa penjualan dan ringkasan transaksi berdasarkan periode.</p>
       </div>
-      <button className="outline-button" type="button" onClick={() => window.print()}>Cetak laporan</button>
+      <div className="report-heading-actions">
+        <button className="outline-button report-export-button" type="button" onClick={exportReport} disabled={invalidDateRange}>
+          <Icon name="download" size={16} />Ekspor CSV
+        </button>
+        <button className="outline-button" type="button" onClick={() => window.print()}>Cetak laporan</button>
+      </div>
     </div>
 
     <div className="report-toolbar">
