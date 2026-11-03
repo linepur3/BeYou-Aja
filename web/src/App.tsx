@@ -79,6 +79,9 @@ export default function App() {
   const [category, setCategory] = useState("Semua kategori");
   const [status, setStatus] = useState("Semua status");
   const [stock, setStock] = useState("Semua stok");
+  const [color, setColor] = useState("Semua warna");
+  const [size, setSize] = useState("Semua ukuran");
+  const [productSort, setProductSort] = useState<{ key: keyof Product; direction: "asc" | "desc" } | null>(null);
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -93,16 +96,39 @@ export default function App() {
       const matchesCategory = category === "Semua kategori" || product.kategori === category;
       const matchesStatus = status === "Semua status" || (status === "Aktif" ? product.is_aktif : !product.is_aktif);
       const matchesStock = stock === "Semua stok" || (stock === "Stok tersedia" ? product.stok > 0 : stock === "Stok menipis" ? product.stok > 0 && product.stok <= 5 : product.stok === 0);
-      return matchesQuery && matchesCategory && matchesStatus && matchesStock;
+      const matchesColor = color === "Semua warna" || product.warna === color;
+      const matchesSize = size === "Semua ukuran" || product.ukuran === size;
+      return matchesQuery && matchesCategory && matchesStatus && matchesStock && matchesColor && matchesSize;
     });
-  }, [products, query, category, status, stock]);
+  }, [products, query, category, status, stock, color, size]);
+
+  const sortedProducts = useMemo(() => {
+    if (!productSort) return filteredProducts;
+    const direction = productSort.direction === "asc" ? 1 : -1;
+    return [...filteredProducts].sort((left, right) => {
+      const leftValue = left[productSort.key];
+      const rightValue = right[productSort.key];
+      const comparison = typeof leftValue === "number" && typeof rightValue === "number"
+        ? leftValue - rightValue
+        : String(leftValue).localeCompare(String(rightValue), "id");
+      return comparison * direction;
+    });
+  }, [filteredProducts, productSort]);
 
   const pageSize = 6;
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
-  const visibleProducts = filteredProducts.slice((page - 1) * pageSize, page * pageSize);
-  const activeCount = products.filter((product) => product.is_aktif).length;
+  const totalPages = Math.max(1, Math.ceil(sortedProducts.length / pageSize));
+  const visibleProducts = sortedProducts.slice((page - 1) * pageSize, page * pageSize);
   const lowStockCount = products.filter((product) => product.stok > 0 && product.stok <= 5).length;
   const outOfStockCount = products.filter((product) => product.stok === 0).length;
+  const totalStock = products.reduce((total, product) => total + product.stok, 0);
+
+  const sortBy = (key: keyof Product) => {
+    setProductSort((current) => ({
+      key,
+      direction: current?.key === key && current.direction === "asc" ? "desc" : "asc",
+    }));
+    setPage(1);
+  };
 
   const notify = (message: string) => {
     setToast(message);
@@ -248,8 +274,18 @@ export default function App() {
     setCategory("Semua kategori");
     setStatus("Semua status");
     setStock("Semua stok");
+    setColor("Semua warna");
+    setSize("Semua ukuran");
     setPage(1);
   };
+
+  const sortHeading = (label: string, key: keyof Product) => (
+    <th aria-sort={productSort?.key === key ? productSort.direction === "asc" ? "ascending" : "descending" : "none"}>
+      <button className="sortable-heading" type="button" onClick={() => sortBy(key)}>
+        {label}<span aria-hidden="true">{productSort?.key === key ? productSort.direction === "asc" ? " ↑" : " ↓" : " ↕"}</span>
+      </button>
+    </th>
+  );
 
   return (
     <div className="app-shell">
@@ -321,9 +357,9 @@ export default function App() {
               <div className="summary-foot"><span className="foot-neutral">Seluruh katalog</span></div>
             </article>
             <article className="summary-card">
-              <div className="summary-top"><span>Produk aktif</span><span className="summary-icon green"><Icon name="chart" size={18} /></span></div>
-              <div className="summary-value">{activeCount.toLocaleString("id-ID")}</div>
-              <div className="summary-foot"><span className="foot-green"><span className="mini-dot" />Tersedia di katalog</span></div>
+              <div className="summary-top"><span>Total stok</span><span className="summary-icon green"><Icon name="package" size={18} /></span></div>
+              <div className="summary-value">{totalStock.toLocaleString("id-ID")} pcs</div>
+              <div className="summary-foot"><span className="foot-green"><span className="mini-dot" />Unit di seluruh katalog</span></div>
             </article>
             <article className="summary-card">
               <div className="summary-top"><span>Stok menipis</span><span className="summary-icon amber"><Icon name="package" size={18} /></span></div>
@@ -343,7 +379,7 @@ export default function App() {
                 <h2>Daftar produk</h2>
                 <p>Informasi produk dan status ketersediaan di toko.</p>
               </div>
-              <button className="outline-button export-button" type="button" onClick={() => {
+              <button className="outline-button export-button" type="button" disabled={filteredProducts.length === 0} onClick={() => {
                 const headers = ["SKU", "Nama Produk", "Kategori", "Warna", "Ukuran", "Harga Jual", "Stok", "Status"];
                 const rows = filteredProducts.map((p) => [p.sku, p.nama_produk, p.kategori, p.warna, p.ukuran, p.harga_jual, p.stok, p.is_aktif ? "Aktif" : "Nonaktif"]);
                 downloadCsv([headers, ...rows], "daftar-produk.csv");
@@ -359,7 +395,19 @@ export default function App() {
               <div className="select-wrap">
                 <Icon name="filter" size={16} />
                 <select aria-label="Filter kategori" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
-                  <option>Semua kategori</option><option>Kaos</option><option>Hoodie</option><option>Kemeja</option><option>Jaket</option><option>Aksesori</option>
+                  <option>Semua kategori</option>{[...new Set(products.map((product) => product.kategori))].sort().map((item) => <option key={item}>{item}</option>)}
+                </select>
+                <Icon name="down" size={14} />
+              </div>
+              <div className="select-wrap">
+                <select aria-label="Filter warna" value={color} onChange={(event) => { setColor(event.target.value); setPage(1); }}>
+                  <option>Semua warna</option>{[...new Set(products.map((product) => product.warna))].sort().map((item) => <option key={item}>{item}</option>)}
+                </select>
+                <Icon name="down" size={14} />
+              </div>
+              <div className="select-wrap">
+                <select aria-label="Filter ukuran" value={size} onChange={(event) => { setSize(event.target.value); setPage(1); }}>
+                  <option>Semua ukuran</option>{[...new Set(products.map((product) => product.ukuran))].sort().map((item) => <option key={item}>{item}</option>)}
                 </select>
                 <Icon name="down" size={14} />
               </div>
@@ -375,18 +423,19 @@ export default function App() {
                 </select>
                 <Icon name="down" size={14} />
               </div>
-              {(query || category !== "Semua kategori" || status !== "Semua status" || stock !== "Semua stok") && <button className="clear-filter" type="button" onClick={resetFilters}>Reset</button>}
+              {(query || category !== "Semua kategori" || status !== "Semua status" || stock !== "Semua stok" || color !== "Semua warna" || size !== "Semua ukuran") && <button className="clear-filter" type="button" onClick={resetFilters}>Reset</button>}
             </div>
 
             <div className="table-wrap">
               <table>
-                <thead><tr><th>PRODUK</th><th>KATEGORI</th><th>VARIAN</th><th>HARGA JUAL</th><th>STOK</th><th>STATUS</th><th><span className="sr-only">Aksi</span></th></tr></thead>
+                <thead><tr>{sortHeading("PRODUK", "nama_produk")}{sortHeading("KATEGORI", "kategori")}{sortHeading("WARNA", "warna")}{sortHeading("UKURAN", "ukuran")}{sortHeading("HARGA JUAL", "harga_jual")}{sortHeading("STOK", "stok")}<th>STATUS</th><th><span className="sr-only">Aksi</span></th></tr></thead>
                 <tbody>
                   {visibleProducts.map((product) => (
                     <tr key={product.id}>
                       <td><div className="product-cell"><ProductGlyph category={product.kategori} /><div className="product-info"><strong>{product.nama_produk}</strong><span>{product.sku}</span></div></div></td>
                       <td><span className="category-label">{product.kategori}</span></td>
-                      <td><div className="variant-cell"><span className={"color-dot color-" + product.warna.toLowerCase().replaceAll(" ", "-")} /><span>{product.warna}</span><span className="variant-divider">/</span><span>{product.ukuran}</span></div></td>
+                      <td><div className="variant-cell"><span className={"color-dot color-" + product.warna.toLowerCase().replaceAll(" ", "-")} /><span>{product.warna}</span></div></td>
+                      <td>{product.ukuran}</td>
                       <td className="price-cell">{formatRupiah(product.harga_jual)}</td>
                       <td><span className={"stock-value" + (product.stok === 0 ? " stock-empty" : product.stok <= 5 ? " stock-low" : "")}>{product.stok}</span><span className="stock-unit"> unit</span></td>
                       <td><span className={"status-pill " + (product.is_aktif ? "is-active" : "is-inactive")}><span />{product.is_aktif ? "Aktif" : "Nonaktif"}</span></td>
