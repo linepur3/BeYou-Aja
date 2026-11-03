@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import DashboardScreen from "./DashboardScreen";
 import SalesScreen from "./SalesScreen";
+import ReportsScreen from "./ReportsScreen";
 
 type Product = {
   id: string;
@@ -70,7 +71,7 @@ function ProductGlyph({ category }: { category: string }) {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<"dashboard" | "products" | "sales">("products");
+  const [screen, setScreen] = useState<"dashboard" | "products" | "sales" | "reports">("products");
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Semua kategori");
@@ -176,7 +177,7 @@ export default function App() {
           <button className={"nav-item" + (screen === "dashboard" ? " active" : "")} type="button" onClick={() => setScreen("dashboard")}><Icon name="grid" /><span>Dashboard</span>{screen === "dashboard" && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "products" ? " active" : "")} aria-current={screen === "products" ? "page" : undefined} type="button" onClick={() => setScreen("products")}><Icon name="box" /><span>Pengelolaan Produk</span>{screen === "products" && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "sales" ? " active" : "")} type="button" onClick={() => setScreen("sales")} aria-current={screen === "sales" ? "page" : undefined}><Icon name="receipt" /><span>Penjualan</span>{screen === "sales" && <span className="nav-indicator" />}</button>
-          <div className="nav-item"><Icon name="chart" /><span>Laporan Penjualan</span></div>
+          <button className={"nav-item" + (screen === "reports" ? " active" : "")} type="button" onClick={() => setScreen("reports")} aria-current={screen === "reports" ? "page" : undefined}><Icon name="chart" /><span>Laporan Penjualan</span>{screen === "reports" && <span className="nav-indicator" />}</button>
         </nav>
 
         <div className="sidebar-bottom">
@@ -191,15 +192,15 @@ export default function App() {
 
       <main className="main-area" id="produk">
         <header className="topbar">
-          <div className="breadcrumbs"><span>Workspace</span><Icon name="chevron" size={14} /><strong>{screen === "dashboard" ? "Dashboard" : screen === "sales" ? "Penjualan" : "Pengelolaan Produk"}</strong></div>
+          <div className="breadcrumbs"><span>Workspace</span><Icon name="chevron" size={14} /><strong>{screen === "dashboard" ? "Dashboard" : screen === "sales" ? "Penjualan" : screen === "reports" ? "Laporan Penjualan" : "Pengelolaan Produk"}</strong></div>
           <div className="topbar-actions">
             <span className="today-label">{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</span>
-            <button className="icon-button" type="button" aria-label="Fokus ke pencarian produk" onClick={() => document.getElementById(screen === "sales" ? "sales-search" : "product-search")?.focus()}><Icon name="search" size={18} /></button>
+            <button className="icon-button" type="button" aria-label="Fokus ke pencarian produk" onClick={() => document.getElementById(screen === "sales" ? "sales-search" : screen === "reports" ? "reports-period" : "product-search")?.focus()}><Icon name="search" size={18} /></button>
             <button className="icon-button notification-button" type="button" aria-label="Notifikasi" onClick={() => notify("Tidak ada notifikasi baru.")}><Icon name="bell" size={19} /><span /></button>
           </div>
         </header>
 
-        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} /> : screen === "sales" ? <SalesScreen /> : <div className="content">
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} products={products} loadingProducts={false} /> : screen === "sales" ? <SalesScreen /> : screen === "reports" ? <ReportsScreen /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>
