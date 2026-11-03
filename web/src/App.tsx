@@ -52,6 +52,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
     settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4L7.3 15a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 2Z" transform="translate(-1 -1) scale(1.08)" /></>,
     search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></>,
     plus: <><path d="M12 5v14M5 12h14" /></>,
+    menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
     chevron: <path d="m9 18 6-6-6-6" />,
     down: <path d="m7 10 5 5 5-5" />,
     more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
@@ -72,6 +73,7 @@ function ProductGlyph({ category }: { category: string }) {
 
 export default function App() {
   const [screen, setScreen] = useState<"dashboard" | "products" | "sales" | "reports">("products");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Semua kategori");
@@ -166,14 +168,15 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      {menuOpen && <button className="sidebar-overlay" type="button" aria-label="Tutup menu" onClick={() => setMenuOpen(false)} />}
+      <aside className={"sidebar" + (menuOpen ? " sidebar-open" : "")}>
         <a className="brand" href="#produk" aria-label="BeYou Prestige Apparel">
           <span className="brand-mark"><Icon name="tag" size={19} /></span>
           <span className="brand-copy"><strong>BeYou</strong><small>Prestige Apparel</small></span>
         </a>
 
         <div className="sidebar-label">MENU UTAMA</div>
-        <nav className="side-nav" aria-label="Navigasi utama">
+        <nav className="side-nav" aria-label="Navigasi utama" onClick={() => setMenuOpen(false)}>
           <button className={"nav-item" + (screen === "dashboard" ? " active" : "")} type="button" onClick={() => setScreen("dashboard")}><Icon name="grid" /><span>Dashboard</span>{screen === "dashboard" && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "products" ? " active" : "")} aria-current={screen === "products" ? "page" : undefined} type="button" onClick={() => setScreen("products")}><Icon name="box" /><span>Pengelolaan Produk</span>{screen === "products" && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "sales" ? " active" : "")} type="button" onClick={() => setScreen("sales")} aria-current={screen === "sales" ? "page" : undefined}><Icon name="receipt" /><span>Penjualan</span>{screen === "sales" && <span className="nav-indicator" />}</button>
@@ -183,15 +186,16 @@ export default function App() {
         <div className="sidebar-bottom">
           <div className="profile">
             <div className="avatar">KF</div>
-            <div className="profile-copy"><strong>Administrator</strong><span>BeYou Prestige Apparel</span></div>
+            <div className="profile-copy"><strong>Admin</strong><span>BeYou Aja</span></div>
             <button className="profile-menu" type="button" aria-label="Opsi akun" onClick={() => notify("Pengaturan akun belum tersedia.")}><Icon name="more" size={18} /></button>
           </div>
-          <p className="sidebar-footnote">Sistem Informasi Penjualan Baju</p>
+          <p className="sidebar-footnote">Beyou Aja</p>
         </div>
       </aside>
 
       <main className="main-area" id="produk">
         <header className="topbar">
+          <button className="icon-button mobile-menu-button" type="button" aria-label={menuOpen ? "Tutup menu" : "Buka menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? "close" : "menu"} size={19} /></button>
           <div className="breadcrumbs"><span>Workspace</span><Icon name="chevron" size={14} /><strong>{screen === "dashboard" ? "Dashboard" : screen === "sales" ? "Penjualan" : screen === "reports" ? "Laporan Penjualan" : "Pengelolaan Produk"}</strong></div>
           <div className="topbar-actions">
             <span className="today-label">{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</span>
