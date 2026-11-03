@@ -624,6 +624,7 @@ td {
 .sales-filter select { max-width: 120px; appearance: none; border: 0; outline: 0; padding-right: 12px; background: transparent; color: #33445a; font: inherit; font-size: 11px; cursor: pointer; }
 .sales-filter > svg { position: absolute; right: 8px; pointer-events: none; }
 .sales-filter select { padding-right: 20px; }
+.sales-export-button { min-height: 36px; padding: 0 11px; font-size: 11px; }
 .sales-result-count { margin-left: auto; color: #8290a1; font-size: 11px; white-space: nowrap; }
 .sales-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
 .sales-table th { padding: 13px 13px; color: #8290a1; background: #f7f9fc; border-bottom: 1px solid #e7edf4; font-size: 9px; font-weight: 700; letter-spacing: .045em; }
