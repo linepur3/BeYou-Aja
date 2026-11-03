@@ -3,7 +3,7 @@ import DashboardScreen from "./DashboardScreen";
 import SalesScreen from "./SalesScreen";
 import ReportsScreen from "./ReportsScreen";
 import CustomersScreen from "./CustomersScreen";
-import { demoCustomers, demoSales, saleTotal, type Sale, type SaleCustomer } from "./salesData";
+import { demoCustomers, demoSales, formatSaleDate, saleTotal, type Sale, type SaleCustomer } from "./salesData";
 import { loadDemoState, saveDemoState, type DemoProduct, type StorageIssue } from "./demoStorage";
 import { downloadCsv } from "./csv";
 
@@ -50,6 +50,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
     down: <path d="m7 10 5 5 5-5" />,
     more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
     edit: <><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" /></>,
+    eye: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" /></>,
     close: <><path d="m6 6 12 12M18 6 6 18" /></>,
     filter: <><path d="M4 6h16M7 12h10M10 18h4" /></>,
     bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></>,
@@ -68,11 +69,13 @@ export default function App() {
   const [loadedDemoState] = useState(() =>
     loadDemoState({ customers: demoCustomers, products: initialProducts, sales: demoSales }),
   );
-  const [screen, setScreen] = useState<"dashboard" | "products" | "customers" | "sales" | "reports">("dashboard");
+  const [screen, setScreen] = useState<"dashboard" | "products" | "product-detail" | "customers" | "sales" | "reports">("dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>(loadedDemoState.state.products);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [customers, setCustomers] = useState<SaleCustomer[]>(loadedDemoState.state.customers);
   const [sales, setSales] = useState<Sale[]>(loadedDemoState.state.sales);
+  const [pendingSaleNo, setPendingSaleNo] = useState<string>();
   const [storageIssue, setStorageIssue] = useState<StorageIssue | null>(loadedDemoState.issue);
   const [persistenceEnabled, setPersistenceEnabled] = useState(loadedDemoState.issue === null);
   const [query, setQuery] = useState("");
@@ -88,6 +91,7 @@ export default function App() {
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [formError, setFormError] = useState("");
   const [toast, setToast] = useState("");
+  const selectedProduct = products.find((product) => product.id === selectedProductId);
 
   const filteredProducts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -234,6 +238,16 @@ export default function App() {
     setModalOpen(true);
   };
 
+  const openProductDetail = (product: Product) => {
+    setSelectedProductId(product.id);
+    setScreen("product-detail");
+  };
+
+  const openSaleFromProduct = (saleNo: string) => {
+    setPendingSaleNo(saleNo);
+    setScreen("sales");
+  };
+
   const handleSave = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const sku = form.sku.trim().toUpperCase();
@@ -299,7 +313,7 @@ export default function App() {
         <div className="sidebar-label">MENU UTAMA</div>
         <nav className="side-nav" aria-label="Navigasi utama" onClick={() => setMenuOpen(false)}>
           <button className={"nav-item" + (screen === "dashboard" ? " active" : "")} type="button" onClick={() => setScreen("dashboard")}><Icon name="grid" /><span>Dashboard</span>{screen === "dashboard" && <span className="nav-indicator" />}</button>
-          <button className={"nav-item" + (screen === "products" ? " active" : "")} aria-current={screen === "products" ? "page" : undefined} type="button" onClick={() => setScreen("products")}><Icon name="box" /><span>Pengelolaan Produk</span>{screen === "products" && <span className="nav-indicator" />}</button>
+          <button className={"nav-item" + (screen === "products" || screen === "product-detail" ? " active" : "")} aria-current={screen === "products" || screen === "product-detail" ? "page" : undefined} type="button" onClick={() => setScreen("products")}><Icon name="box" /><span>Pengelolaan Produk</span>{(screen === "products" || screen === "product-detail") && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "customers" ? " active" : "")} type="button" onClick={() => setScreen("customers")} aria-current={screen === "customers" ? "page" : undefined}><Icon name="users" /><span>Pelanggan</span>{screen === "customers" && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "sales" ? " active" : "")} type="button" onClick={() => setScreen("sales")} aria-current={screen === "sales" ? "page" : undefined}><Icon name="receipt" /><span>Penjualan</span>{screen === "sales" && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "reports" ? " active" : "")} type="button" onClick={() => setScreen("reports")} aria-current={screen === "reports" ? "page" : undefined}><Icon name="chart" /><span>Laporan Penjualan</span>{screen === "reports" && <span className="nav-indicator" />}</button>
@@ -318,7 +332,7 @@ export default function App() {
       <main className="main-area" id="produk">
         <header className="topbar">
           <button className="icon-button mobile-menu-button" type="button" aria-label={menuOpen ? "Tutup menu" : "Buka menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? "close" : "menu"} size={19} /></button>
-          <div className="breadcrumbs"><span>Workspace</span><Icon name="chevron" size={14} /><strong>{screen === "dashboard" ? "Dashboard" : screen === "customers" ? "Pelanggan" : screen === "sales" ? "Penjualan" : screen === "reports" ? "Laporan Penjualan" : "Pengelolaan Produk"}</strong></div>
+          <div className="breadcrumbs"><span>Workspace</span><Icon name="chevron" size={14} /><strong>{screen === "dashboard" ? "Dashboard" : screen === "customers" ? "Pelanggan" : screen === "sales" ? "Penjualan" : screen === "reports" ? "Laporan Penjualan" : screen === "product-detail" ? "Detail Produk" : "Pengelolaan Produk"}</strong></div>
           <div className="topbar-actions">
             <span className="today-label">{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</span>
             <button className="icon-button" type="button" aria-label={screen === "customers" ? "Fokus ke pencarian pelanggan" : "Fokus ke pencarian"} onClick={() => document.getElementById(screen === "customers" ? "customer-search" : screen === "sales" ? "sales-search" : screen === "reports" ? "reports-period" : "product-search")?.focus()}><Icon name="search" size={18} /></button>
@@ -340,7 +354,7 @@ export default function App() {
           </button>
         </div>}
 
-        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onCancel={cancelSale} onComplete={completeSale} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : <div className="content">
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onCancel={cancelSale} onComplete={completeSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>
@@ -432,17 +446,17 @@ export default function App() {
                 <tbody>
                   {visibleProducts.map((product) => (
                     <tr key={product.id}>
-                      <td><div className="product-cell"><ProductGlyph category={product.kategori} /><div className="product-info"><strong>{product.nama_produk}</strong><span>{product.sku}</span></div></div></td>
+                      <td><div className="product-cell"><ProductGlyph category={product.kategori} /><div className="product-info"><strong><button className="product-detail-link" type="button" onClick={() => openProductDetail(product)}>{product.nama_produk}</button></strong><span>{product.sku}</span></div></div></td>
                       <td><span className="category-label">{product.kategori}</span></td>
                       <td><div className="variant-cell"><span className={"color-dot color-" + product.warna.toLowerCase().replaceAll(" ", "-")} /><span>{product.warna}</span></div></td>
                       <td>{product.ukuran}</td>
                       <td className="price-cell">{formatRupiah(product.harga_jual)}</td>
                       <td><span className={"stock-value" + (product.stok === 0 ? " stock-empty" : product.stok <= 5 ? " stock-low" : "")}>{product.stok}</span><span className="stock-unit"> unit</span></td>
                       <td><span className={"status-pill " + (product.is_aktif ? "is-active" : "is-inactive")}><span />{product.is_aktif ? "Aktif" : "Nonaktif"}</span></td>
-                      <td><div className="row-actions"><button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button><button type="button" className="row-action" onClick={() => toggleStatus(product)} aria-label={(product.is_aktif ? "Nonaktifkan " : "Aktifkan ") + product.nama_produk} title={product.is_aktif ? "Nonaktifkan produk" : "Aktifkan produk"}><Icon name="more" size={17} /></button></div></td>
+                      <td><div className="row-actions"><button type="button" className="row-action" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk} title="Lihat detail"><Icon name="eye" size={16} /></button><button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button><button type="button" className="row-action" onClick={() => toggleStatus(product)} aria-label={(product.is_aktif ? "Nonaktifkan " : "Aktifkan ") + product.nama_produk} title={product.is_aktif ? "Nonaktifkan produk" : "Aktifkan produk"}><Icon name="more" size={17} /></button></div></td>
                     </tr>
                   ))}
-                  {visibleProducts.length === 0 && <tr><td colSpan={7}><div className="empty-state"><div className="empty-icon"><Icon name="search" size={22} /></div><strong>Produk tidak ditemukan</strong><p>Coba ubah kata kunci atau filter pencarian.</p><button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button></div></td></tr>}
+                  {visibleProducts.length === 0 && <tr><td colSpan={8}><div className="empty-state"><div className="empty-icon"><Icon name="search" size={22} /></div><strong>Produk tidak ditemukan</strong><p>Coba ubah kata kunci atau filter pencarian.</p><button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button></div></td></tr>}
                 </tbody>
               </table>
             </div>
@@ -480,6 +494,102 @@ export default function App() {
       </div>}
 
       {toast && <div className="toast" role="status"><span className="toast-check">✓</span>{toast}</div>}
+    </div>
+  );
+}
+
+function ProductDetailScreen({
+  product,
+  sales,
+  onBack,
+  onEdit,
+  onOpenSale,
+}: {
+  product: Product;
+  sales: Sale[];
+  onBack: () => void;
+  onEdit: () => void;
+  onOpenSale: (saleNo: string) => void;
+}) {
+  const history = sales
+    .map((sale) => ({
+      sale,
+      line: sale.lines.find((item) => item.productId === product.id),
+    }))
+    .filter((entry): entry is { sale: Sale; line: Sale["lines"][number] } => entry.line !== undefined);
+  const completedSales = history.filter(({ sale }) => sale.status === "Selesai");
+  const unitsSold = completedSales.reduce((total, { line }) => total + line.qty, 0);
+  const revenue = completedSales.reduce((total, { line }) => total + line.unitPrice * line.qty, 0);
+  const stockLabel = product.stok === 0 ? "Habis" : product.stok <= 5 ? "Menipis" : "Tersedia";
+
+  return (
+    <div className="content">
+      <div className="page-heading product-detail-heading">
+        <div>
+          <button className="back-button" type="button" onClick={onBack}><Icon name="chevron" size={15} />Kembali ke katalog</button>
+          <div className="eyebrow">KATALOG / DETAIL PRODUK</div>
+          <h1>Detail Produk</h1>
+        </div>
+        <button className="outline-button" type="button" onClick={onEdit}><Icon name="edit" size={15} />Edit produk</button>
+      </div>
+
+      <section className="product-detail-hero" aria-label="Informasi produk">
+        <div className="product-detail-identity">
+          <ProductGlyph category={product.kategori} />
+          <div>
+            <span className="product-detail-sku">{product.sku}</span>
+            <h2>{product.nama_produk}</h2>
+            <div className="product-detail-badges">
+              <span className={"status-pill " + (product.is_aktif ? "is-active" : "is-inactive")}><span />{product.is_aktif ? "Aktif" : "Nonaktif"}</span>
+              <span className={"product-stock-pill " + (product.stok === 0 ? "out" : product.stok <= 5 ? "low" : "available")}>Stok {stockLabel.toLowerCase()}</span>
+            </div>
+          </div>
+        </div>
+        <dl className="product-detail-fields">
+          <div><dt>Kategori</dt><dd>{product.kategori}</dd></div>
+          <div><dt>Warna</dt><dd className="variant-cell"><span className={"color-dot color-" + product.warna.toLowerCase().replaceAll(" ", "-")} />{product.warna}</dd></div>
+          <div><dt>Ukuran</dt><dd>{product.ukuran}</dd></div>
+          <div><dt>Harga jual</dt><dd>{formatRupiah(product.harga_jual)}</dd></div>
+          <div><dt>Stok saat ini</dt><dd className={product.stok === 0 ? "stock-empty" : product.stok <= 5 ? "stock-low" : ""}>{product.stok} pcs</dd></div>
+          <div><dt>Status produk</dt><dd>{product.is_aktif ? "Aktif" : "Nonaktif"}</dd></div>
+        </dl>
+      </section>
+
+      {product.stok <= 5 && (
+        <div className={"product-stock-alert " + (product.stok === 0 ? "out" : "low")} role="status">
+          <span className="product-stock-alert-icon"><Icon name="package" size={18} /></span>
+          <div><strong>{product.stok === 0 ? "Stok habis" : "Stok menipis"}</strong><p>{product.stok === 0 ? "Produk ini tidak dapat dipilih di kasir sampai stok ditambahkan." : `Sisa ${product.stok} pcs, di bawah ambang 5 pcs. Pertimbangkan pengisian ulang.`} Perbarui stok melalui Edit produk.</p></div>
+        </div>
+      )}
+
+      <section className="product-detail-stats" aria-label="Ringkasan penjualan produk">
+        <article className="summary-card"><div className="summary-top"><span>Terjual (transaksi selesai)</span><span className="summary-icon blue"><Icon name="box" size={17} /></span></div><div className="summary-value">{unitsSold.toLocaleString("id-ID")} pcs</div></article>
+        <article className="summary-card"><div className="summary-top"><span>Jumlah transaksi</span><span className="summary-icon amber"><Icon name="receipt" size={17} /></span></div><div className="summary-value">{history.length.toLocaleString("id-ID")}</div></article>
+        <article className="summary-card"><div className="summary-top"><span>Omzet produk</span><span className="summary-icon green"><Icon name="chart" size={17} /></span></div><div className="summary-value">{formatRupiah(revenue)}</div></article>
+      </section>
+
+      <section className="product-panel product-history">
+        <div className="panel-heading"><div><h2>Riwayat transaksi produk</h2><p>Transaksi penjualan yang memuat SKU {product.sku}.</p></div></div>
+        {history.length === 0 ? (
+          <div className="empty-state"><div className="empty-icon"><Icon name="receipt" size={21} /></div><strong>Belum ada transaksi</strong><p>Produk ini belum pernah tercatat dalam penjualan.</p></div>
+        ) : (
+          <div className="table-wrap">
+            <table aria-label={"Riwayat transaksi " + product.nama_produk}>
+              <thead><tr><th>NO. TRANSAKSI</th><th>TANGGAL</th><th>QTY</th><th>SUBTOTAL</th><th>STATUS</th></tr></thead>
+              <tbody>{history.map(({ sale, line }) => (
+                <tr key={sale.no}>
+                  <td><button className="text-button" type="button" onClick={() => onOpenSale(sale.no)}>{sale.no}</button></td>
+                  <td>{formatSaleDate(sale.date)}</td>
+                  <td>{line.qty}</td>
+                  <td className="price-cell">{formatRupiah(line.qty * line.unitPrice)}</td>
+                  <td><span className={"product-sale-status " + sale.status.toLowerCase()}>{sale.status}</span></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <footer className="page-footer"><span>BeYou Prestige Apparel</span><span>Detail produk</span></footer>
     </div>
   );
 }
