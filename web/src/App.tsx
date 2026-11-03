@@ -1,22 +1,12 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import DashboardScreen from "./DashboardScreen";
 import SalesScreen from "./SalesScreen";
 import ReportsScreen from "./ReportsScreen";
 import { demoCustomers, demoSales, saleTotal, type Sale } from "./salesData";
+import { loadDemoState, saveDemoState, type DemoProduct, type StorageIssue } from "./demoStorage";
 
-type Product = {
-  id: string;
-  sku: string;
-  nama_produk: string;
-  kategori: string;
-  warna: string;
-  ukuran: string;
-  harga_jual: number;
-  stok: number;
-  is_aktif: boolean;
-};
-
-type ProductForm = Omit<Product, "id" | "is_aktif">;
+type Product = DemoProduct;
+type ProductForm = Omit<DemoProduct, "id" | "is_aktif">;
 
 const initialProducts: Product[] = [
   { id: "PRD-001", sku: "TSH-BLK-M", nama_produk: "Essential Cotton Tee", kategori: "Kaos", warna: "Hitam", ukuran: "M", harga_jual: 89000, stok: 28, is_aktif: true },
@@ -73,11 +63,16 @@ function ProductGlyph({ category }: { category: string }) {
 }
 
 export default function App() {
+  const [loadedDemoState] = useState(() =>
+    loadDemoState({ products: initialProducts, sales: demoSales }),
+  );
   const [screen, setScreen] = useState<"dashboard" | "products" | "sales" | "reports">("products");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [products, setProducts] = useState<Product[]>(loadedDemoState.state.products);
   const [customers] = useState(demoCustomers);
-  const [sales, setSales] = useState<Sale[]>(demoSales);
+  const [sales, setSales] = useState<Sale[]>(loadedDemoState.state.sales);
+  const [storageIssue, setStorageIssue] = useState<StorageIssue | null>(loadedDemoState.issue);
+  const [persistenceEnabled, setPersistenceEnabled] = useState(loadedDemoState.issue === null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Semua kategori");
   const [status, setStatus] = useState("Semua status");
@@ -110,6 +105,28 @@ export default function App() {
   const notify = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(""), 2800);
+  };
+
+  useEffect(() => {
+    if (!persistenceEnabled) return;
+    try {
+      saveDemoState({ products, sales });
+      setStorageIssue(null);
+    } catch {
+      setStorageIssue("write");
+      setPersistenceEnabled(false);
+    }
+  }, [persistenceEnabled, products, sales]);
+
+  const recoverStorage = () => {
+    if (!window.confirm("Data demo saat ini akan menggantikan data yang tidak dapat dibaca di browser. Lanjutkan?")) return;
+    setStorageIssue(null);
+    setPersistenceEnabled(true);
+  };
+
+  const retryStorage = () => {
+    setStorageIssue(null);
+    setPersistenceEnabled(true);
   };
 
   const createSale = (sale: Sale) => {
@@ -254,6 +271,20 @@ export default function App() {
             <button className="icon-button notification-button" type="button" aria-label="Notifikasi" onClick={() => notify("Tidak ada notifikasi baru.")}><Icon name="bell" size={19} /><span /></button>
           </div>
         </header>
+
+        {storageIssue && <div className="storage-notice" role="alert">
+          <div>
+            <strong>{storageIssue === "write" ? "Perubahan belum tersimpan" : "Data demo tidak dapat dimuat"}</strong>
+            <span>{storageIssue === "write"
+              ? "Penyimpanan browser gagal; perubahan saat ini hanya tersedia selama halaman terbuka."
+              : storageIssue === "invalid"
+                ? "Data tersimpan tidak valid. Aplikasi menggunakan data demo awal."
+                : "Penyimpanan browser tidak dapat dibaca. Data demo awal sedang digunakan."}</span>
+          </div>
+          <button type="button" onClick={storageIssue === "write" ? retryStorage : recoverStorage}>
+            {storageIssue === "write" ? "Coba lagi" : "Gunakan data saat ini"}
+          </button>
+        </div>}
 
         {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} customers={customers} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onCancel={cancelSale} onComplete={completeSale} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : <div className="content">
           <div className="page-heading">
