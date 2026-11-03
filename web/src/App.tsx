@@ -5,6 +5,7 @@ import ReportsScreen from "./ReportsScreen";
 import CustomersScreen from "./CustomersScreen";
 import { demoCustomers, demoSales, saleTotal, type Sale, type SaleCustomer } from "./salesData";
 import { loadDemoState, saveDemoState, type DemoProduct, type StorageIssue } from "./demoStorage";
+import { downloadCsv } from "./csv";
 
 type Product = DemoProduct;
 type ProductForm = Omit<DemoProduct, "id" | "is_aktif">;
@@ -345,13 +346,7 @@ export default function App() {
               <button className="outline-button export-button" type="button" onClick={() => {
                 const headers = ["SKU", "Nama Produk", "Kategori", "Warna", "Ukuran", "Harga Jual", "Stok", "Status"];
                 const rows = filteredProducts.map((p) => [p.sku, p.nama_produk, p.kategori, p.warna, p.ukuran, p.harga_jual, p.stok, p.is_aktif ? "Aktif" : "Nonaktif"]);
-                const csv = [headers, ...rows].map((row) => row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n");
-                const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = "daftar-produk.csv";
-                link.click();
-                URL.revokeObjectURL(url);
+                downloadCsv([headers, ...rows], "daftar-produk.csv");
               }}><Icon name="arrow" size={16} />Ekspor CSV</button>
             </div>
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Icon } from "./ReportIcon";
 import { rupiah, saleDateKey, saleTotal, shiftDateKey, todayDateKey, type Sale } from "./salesData";
+import { downloadCsv } from "./csv";
 
 type Props = {
   sales: Sale[];
@@ -88,18 +89,10 @@ export default function ReportsScreen({ sales }: Props) {
       [],
       ["TOTAL", periodSales.length, units, gross, refund],
     ];
-    const csv = rows
-      .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
-      .join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" }));
-    const link = document.createElement("a");
     const filenamePeriod = period === "Rentang tanggal"
       ? `${startDate}-${endDate}`
       : period.toLowerCase().replaceAll(" ", "-");
-    link.href = url;
-    link.download = `laporan-penjualan-${filenamePeriod}.csv`;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadCsv(rows, `laporan-penjualan-${filenamePeriod}.csv`);
   };
 
   return <div className="content reports-content">
