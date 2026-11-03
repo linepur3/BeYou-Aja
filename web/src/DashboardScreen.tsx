@@ -1,3 +1,5 @@
+import { formatSaleDate, saleDateKey, saleTotal, shiftDateKey, todayDateKey, rupiah, type Sale, type SaleCustomer } from "./salesData";
+
 type ProductSummary = {
   id: string;
   sku: string;
@@ -12,8 +14,11 @@ type ProductSummary = {
 
 type Props = {
   onOpenProducts: () => void;
+  onOpenSales: () => void;
   products: ProductSummary[];
   loadingProducts: boolean;
+  sales: Sale[];
+  customers: SaleCustomer[];
 };
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
@@ -27,34 +32,48 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] ?? paths.chart}</svg>;
 }
 
-export default function DashboardScreen({ onOpenProducts, products, loadingProducts }: Props) {
+export default function DashboardScreen({ onOpenProducts, onOpenSales, products, loadingProducts, sales, customers }: Props) {
   const lowStock = products.filter((product) => product.stok > 0 && product.stok <= 5);
   const outOfStock = products.filter((product) => product.stok === 0);
   const attentionProducts = [...outOfStock, ...lowStock].slice(0, 4);
+  const today = todayDateKey();
+  const todaySales = sales.filter((sale) => sale.status === "Selesai" && saleDateKey(sale.date) === today);
+  const todayRevenue = todaySales.reduce((total, sale) => total + saleTotal(sale), 0);
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const date = shiftDateKey(today, index - 6);
+    const revenue = sales
+      .filter((sale) => sale.status === "Selesai" && saleDateKey(sale.date) === date)
+      .reduce((total, sale) => total + saleTotal(sale), 0);
+    const label = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      weekday: "short",
+      day: "numeric",
+    }).format(new Date(`${date}T12:00:00+07:00`));
+    return { date, label, revenue };
+  });
+  const weekRevenue = week.reduce((total, day) => total + day.revenue, 0);
+  const highestDayRevenue = Math.max(...week.map((day) => day.revenue));
+  const customerNames = new Map(customers.map((customer) => [customer.id, customer.name]));
+  const recentSales = sales.slice(0, 5);
 
   return <div className="content dashboard-content">
     <div className="page-heading dashboard-heading">
       <div>
         <div className="eyebrow">RINGKASAN TOKO</div>
         <h1>Dashboard</h1>
-        <p className="page-description">Ringkasan katalog tersedia. Ringkasan katalog dan kondisi stok produk.</p>
+        <p className="page-description">Pantau penjualan, transaksi terbaru, dan kondisi stok produk.</p>
       </div>
       <button className="primary-button" type="button" onClick={onOpenProducts}><Icon name="box" size={17} />Kelola produk</button>
-    </div>
-
-    <div className="sales-data-notice" role="status">
-      <strong>Ringkasan penjualan belum tersedia</strong>
-      <span>Informasi penjualan akan ditampilkan ketika data transaksi tersedia.</span>
     </div>
 
     <section className="dashboard-kpis" aria-label="Ringkasan bisnis">
       <article className="dashboard-kpi">
         <div className="dashboard-kpi-top"><span>Penjualan hari ini</span><span className="dashboard-kpi-icon blue"><Icon name="chart" /></span></div>
-        <strong>—</strong><div className="dashboard-kpi-foot"><span>Belum tersedia</span></div>
+        <strong>{rupiah(todayRevenue)}</strong><div className="dashboard-kpi-foot"><span>{todaySales.length} transaksi selesai</span></div>
       </article>
       <article className="dashboard-kpi">
         <div className="dashboard-kpi-top"><span>Transaksi hari ini</span><span className="dashboard-kpi-icon violet"><Icon name="receipt" /></span></div>
-        <strong>—</strong><div className="dashboard-kpi-foot"><span>Belum tersedia</span></div>
+        <strong>{todaySales.length.toLocaleString("id-ID")}</strong><div className="dashboard-kpi-foot"><span>Transaksi berstatus selesai</span></div>
       </article>
       <article className="dashboard-kpi">
         <div className="dashboard-kpi-top"><span>Total produk</span><span className="dashboard-kpi-icon cyan"><Icon name="box" /></span></div>
@@ -74,10 +93,17 @@ export default function DashboardScreen({ onOpenProducts, products, loadingProdu
           <div><h2>Ringkasan penjualan</h2><p>Performa penjualan selama 7 hari terakhir.</p></div>
           <span className="period-chip">7 hari terakhir</span>
         </div>
-        <div className="dashboard-empty-state">
-          <span className="dashboard-empty-icon"><Icon name="chart" size={22} /></span>
-          <strong>Grafik belum tersedia</strong>
-          <p>Grafik akan ditampilkan ketika data penjualan tersedia.</p>
+        <div className="sales-total"><strong>{rupiah(weekRevenue)}</strong><span>Transaksi selesai</span></div>
+        <div className="sales-chart" role="img" aria-label={`Grafik penjualan 7 hari terakhir, total ${rupiah(weekRevenue)}`}>
+          <div className="chart-gridlines" aria-hidden="true"><span>{rupiah(highestDayRevenue)}</span><span>{rupiah(Math.round(highestDayRevenue / 2))}</span><span>Rp0</span></div>
+          <div className="chart-bars">
+            {week.map((day, index) => <div className="chart-bar-column" key={day.date}>
+              <div className="chart-bar-track" title={`${day.label}: ${rupiah(day.revenue)}`}>
+                <span className={"chart-bar" + (index === week.length - 1 ? " chart-bar-highlight" : "")} style={{ height: `${day.revenue === 0 ? 0 : Math.max(4, day.revenue / highestDayRevenue * 100)}%` }} />
+              </div>
+              <span>{day.label}</span>
+            </div>)}
+          </div>
         </div>
       </article>
 
@@ -98,13 +124,25 @@ export default function DashboardScreen({ onOpenProducts, products, loadingProdu
     <section className="dashboard-panel recent-transactions">
       <div className="dashboard-panel-heading">
         <div><h2>Transaksi terbaru</h2><p>Aktivitas penjualan terbaru yang tercatat.</p></div>
-        <span className="period-chip">Belum tersedia</span>
+        <span className="period-chip">{sales.length} data</span>
       </div>
-      <div className="dashboard-empty-state compact">
+      {recentSales.length === 0 ? <div className="dashboard-empty-state compact">
         <span className="dashboard-empty-icon"><Icon name="receipt" size={22} /></span>
         <strong>Belum ada data transaksi</strong>
-        <p>Riwayat transaksi akan ditampilkan ketika data transaksi tersedia.</p>
-      </div>
+        <p>Transaksi yang dibuat akan muncul di sini.</p>
+      </div> : <div className="dashboard-table-wrap">
+        <table className="dashboard-table">
+          <thead><tr><th>TRANSAKSI</th><th>PELANGGAN</th><th>TANGGAL</th><th>STATUS</th><th>TOTAL</th></tr></thead>
+          <tbody>{recentSales.map((sale) => <tr key={sale.no}>
+            <td><span className="transaction-id">{sale.no}</span></td>
+            <td>{customerNames.get(sale.customerId) ?? "Pelanggan"}</td>
+            <td className="transaction-time">{formatSaleDate(sale.date)}</td>
+            <td><span className={`transaction-status ${sale.status === "Selesai" ? "complete" : sale.status === "Dibatalkan" ? "cancelled" : "pending"}`}><span />{sale.status}</span></td>
+            <td className="transaction-amount">{rupiah(saleTotal(sale))}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+      <button className="dashboard-panel-link" type="button" onClick={onOpenSales}>Buka semua transaksi <Icon name="arrow" size={14} /></button>
     </section>
     <footer className="page-footer"><span>BeYou Prestige Apparel</span><span>Ringkasan aktivitas toko</span></footer>
   </div>;

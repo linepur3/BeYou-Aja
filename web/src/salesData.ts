@@ -115,8 +115,30 @@ export const rupiah = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value);
 
+export const saleDateKey = (date: string) => {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(date));
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  if (!year || !month || !day) throw new Error("Unable to read the Jakarta transaction date.");
+  return `${year}-${month}-${day}`;
+};
+
+export const todayDateKey = () => saleDateKey(new Date().toISOString());
+
+export const shiftDateKey = (dateKey: string, days: number) => {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+};
+
 export const formatSaleDate = (date: string) =>
   new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
     day: "numeric",
     month: "short",
     year: "numeric",
