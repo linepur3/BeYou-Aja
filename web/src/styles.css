@@ -869,6 +869,36 @@ td {
   .storage-notice { align-items: flex-start; flex-direction: column; margin: 12px 16px 0; }
 }
 
+/* Customer management */
+.customer-panel .panel-heading { align-items: center; }
+.customer-toolbar .search-field { max-width: 520px; }
+.customer-table { min-width: 760px; }
+.customer-name-cell { display: flex; align-items: center; gap: 10px; min-width: 190px; }
+.customer-name-cell > div { display: flex; flex-direction: column; gap: 4px; }
+.customer-name-cell strong { color: #2d3e52; font-size: 12px; font-weight: 650; }
+.customer-name-cell small { color: #98a4b1; font-size: 10px; }
+.customer-avatar { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; background: #e8f1fb; color: #3974ac; font-size: 12px; font-weight: 700; }
+.customer-footer > span:last-child { color: #8996a7; }
+.form-field textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 10px 11px;
+  border: 1px solid #dce5ed;
+  border-radius: 7px;
+  color: #35485d;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  resize: vertical;
+}
+.form-field textarea::placeholder { color: #a2adba; }
+.form-field textarea:focus-visible { outline: 3px solid rgb(63 120 179 / .22); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .customer-content { padding: 22px 16px; }
+  .customer-toolbar .search-field { max-width: none; }
+  .customer-footer { align-items: flex-start; flex-direction: column; padding: 12px 14px; }
+}
+
 /* Sales screen empty state while the transaction API is unavailable */
 .sales-data-notice {
   display: flex;
