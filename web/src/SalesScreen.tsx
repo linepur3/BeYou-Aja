@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   formatSaleDate,
   rupiah,
@@ -33,6 +33,8 @@ type Props = {
   onCreate: (sale: Sale) => void;
   onCancel: (no: string) => void;
   onComplete: (no: string, additionalPayment: number) => void;
+  initialSelectedNo?: string;
+  onInitialSelectionHandled: () => void;
 };
 
 type Screen = "list" | "new" | "detail" | "receipt";
@@ -58,6 +60,8 @@ export default function SalesScreen({
   onCreate,
   onCancel,
   onComplete,
+  initialSelectedNo,
+  onInitialSelectionHandled,
 }: Props) {
   const [screen, setScreen] = useState<Screen>("list");
   const [selectedNo, setSelectedNo] = useState<string>();
@@ -73,6 +77,15 @@ export default function SalesScreen({
   const [saleStatus, setSaleStatus] = useState<"Tertunda" | "Selesai">("Selesai");
   const [paidInput, setPaidInput] = useState("");
   const [selectedProductId, setSelectedProductId] = useState("");
+
+  useEffect(() => {
+    if (!initialSelectedNo) return;
+    if (sales.some((sale) => sale.no === initialSelectedNo)) {
+      setSelectedNo(initialSelectedNo);
+      setScreen("detail");
+    }
+    onInitialSelectionHandled();
+  }, [initialSelectedNo, sales, onInitialSelectionHandled]);
   const [cart, setCart] = useState<SaleLine[]>([]);
   const [formError, setFormError] = useState("");
   const [paymentInput, setPaymentInput] = useState("");
