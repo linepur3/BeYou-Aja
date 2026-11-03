@@ -68,7 +68,7 @@ export default function App() {
   const [loadedDemoState] = useState(() =>
     loadDemoState({ customers: demoCustomers, products: initialProducts, sales: demoSales }),
   );
-  const [screen, setScreen] = useState<"dashboard" | "products" | "customers" | "sales" | "reports">("products");
+  const [screen, setScreen] = useState<"dashboard" | "products" | "customers" | "sales" | "reports">("dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>(loadedDemoState.state.products);
   const [customers, setCustomers] = useState<SaleCustomer[]>(loadedDemoState.state.customers);
@@ -304,7 +304,7 @@ export default function App() {
           </button>
         </div>}
 
-        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} customers={customers} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onCancel={cancelSale} onComplete={completeSale} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : <div className="content">
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onCancel={cancelSale} onComplete={completeSale} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>
