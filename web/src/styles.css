@@ -638,6 +638,8 @@ td {
 .sales-status.done > span { background: #2d9566; }
 .sales-status.void { color: #a33b44; background: #fbe9ea; }
 .sales-status.void > span { background: #c54b53; }
+.sales-status.pending { color: #95600a; background: #fbf1e1; }
+.sales-status.pending > span { background: #d99a38; }
 .sales-row-actions { display: flex; align-items: center; gap: 5px; }
 .sales-row-actions button { display: grid; place-items: center; width: 29px; height: 29px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #718198; cursor: pointer; }
 .sales-row-actions button:hover { border-color: #d3e6fb; background: #eef6ff; color: #2563a8; }
