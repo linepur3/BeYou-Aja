@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import type { Sale, SaleCustomer } from "./salesData";
+import { downloadCsv } from "./csv";
 
 type CustomerInput = Omit<SaleCustomer, "id">;
 
@@ -24,6 +25,20 @@ export default function CustomersScreen({ customers, sales, onSave }: Props) {
       !term || `${customer.name} ${customer.phone} ${customer.address}`.toLowerCase().includes(term),
     );
   }, [customers, query]);
+
+  const exportCustomers = () => {
+    const rows = [
+      ["ID pelanggan", "Nama", "Nomor telepon", "Alamat", "Jumlah transaksi"],
+      ...filteredCustomers.map((customer) => [
+        customer.id,
+        customer.name,
+        customer.phone,
+        customer.address,
+        sales.filter((sale) => sale.customerId === customer.id).length,
+      ]),
+    ];
+    downloadCsv(rows, "daftar-pelanggan.csv");
+  };
 
   const openCreate = () => {
     setEditingId(undefined);
@@ -87,6 +102,9 @@ export default function CustomersScreen({ customers, sales, onSave }: Props) {
           />
           {query && <button type="button" aria-label="Hapus pencarian pelanggan" onClick={() => setQuery("")}><Icon name="close" /></button>}
         </label>
+        <button className="outline-button customer-export-button" type="button" onClick={exportCustomers} disabled={filteredCustomers.length === 0}>
+          <Icon name="download" />Ekspor CSV
+        </button>
       </div>
       <div className="table-wrap">
         <table className="customer-table">
@@ -135,12 +153,13 @@ export default function CustomersScreen({ customers, sales, onSave }: Props) {
   </div>;
 }
 
-function Icon({ name, size = 17 }: { name: "plus" | "search" | "close" | "edit"; size?: number }) {
+function Icon({ name, size = 17 }: { name: "plus" | "search" | "close" | "edit" | "download"; size?: number }) {
   const paths = {
     plus: <><path d="M12 5v14M5 12h14" /></>,
     search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></>,
     close: <><path d="m6 6 12 12M18 6 6 18" /></>,
     edit: <><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" /></>,
+    download: <><path d="M12 3v12m0 0 4-4m-4 4-4-4" /><path d="M4 17v4h16v-4" /></>,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
