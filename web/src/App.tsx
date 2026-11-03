@@ -1,146 +1,340 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 
-type Product = { id: string; sku: string; name: string; category: string; color: string; size: string; price: number; stock: number; active: boolean };
-type Customer = { id: string; name: string; phone: string; address: string };
-type Sale = { id: string; number: string; customer: string; date: string; payment: string; status: "Selesai" | "Tertunda" | "Dibatalkan"; total: number; items: number };
+type Product = {
+  id: string;
+  sku: string;
+  nama_produk: string;
+  kategori: string;
+  warna: string;
+  ukuran: string;
+  harga_jual: number;
+  stok: number;
+  is_aktif: boolean;
+};
+
+type ProductForm = Omit<Product, "id" | "is_aktif">;
 
 const initialProducts: Product[] = [
-  { id: "PRD-001", sku: "TSH-BLK-M", name: "Essential Cotton Tee", category: "Kaos", color: "Hitam", size: "M", price: 85000, stock: 32, active: true },
-  { id: "PRD-002", sku: "TSH-WHT-L", name: "Essential Cotton Tee", category: "Kaos", color: "Putih", size: "L", price: 85000, stock: 18, active: true },
-  { id: "PRD-003", sku: "HOD-GRY-L", name: "Everyday Hoodie", category: "Hoodie", color: "Abu-abu", size: "L", price: 215000, stock: 7, active: true },
-  { id: "PRD-004", sku: "CAP-NVY-F", name: "Classic Cap", category: "Aksesori", color: "Navy", size: "All size", price: 65000, stock: 0, active: true },
-  { id: "PRD-005", sku: "TSH-OLV-S", name: "Relaxed Fit Tee", category: "Kaos", color: "Olive", size: "S", price: 99000, stock: 14, active: false },
+  { id: "PRD-001", sku: "TSH-BLK-M", nama_produk: "Essential Cotton Tee", kategori: "Kaos", warna: "Hitam", ukuran: "M", harga_jual: 89000, stok: 28, is_aktif: true },
+  { id: "PRD-002", sku: "TSH-WHT-L", nama_produk: "Essential Cotton Tee", kategori: "Kaos", warna: "Putih", ukuran: "L", harga_jual: 89000, stok: 16, is_aktif: true },
+  { id: "PRD-003", sku: "HDY-GRY-L", nama_produk: "Heavyweight Hoodie", kategori: "Hoodie", warna: "Abu-abu", ukuran: "L", harga_jual: 249000, stok: 4, is_aktif: true },
+  { id: "PRD-004", sku: "OVS-NVY-M", nama_produk: "Oversized Box Shirt", kategori: "Kemeja", warna: "Navy", ukuran: "M", harga_jual: 179000, stok: 12, is_aktif: true },
+  { id: "PRD-005", sku: "TSH-CRM-S", nama_produk: "Daily Relaxed Tee", kategori: "Kaos", warna: "Cream", ukuran: "S", harga_jual: 79000, stok: 0, is_aktif: true },
+  { id: "PRD-006", sku: "JKT-BLK-XL", nama_produk: "Utility Coach Jacket", kategori: "Jaket", warna: "Hitam", ukuran: "XL", harga_jual: 329000, stok: 7, is_aktif: true },
+  { id: "PRD-007", sku: "CAP-OLV-OS", nama_produk: "Everyday Cap", kategori: "Aksesori", warna: "Olive", ukuran: "All Size", harga_jual: 99000, stok: 3, is_aktif: false },
+  { id: "PRD-008", sku: "TSH-SND-XL", nama_produk: "Graphic Print Tee", kategori: "Kaos", warna: "Sand", ukuran: "XL", harga_jual: 119000, stok: 21, is_aktif: true },
 ];
-const initialCustomers: Customer[] = [
-  { id: "CUS-001", name: "Ayu Lestari", phone: "0812 3456 7890", address: "Medan, Sumatera Utara" },
-  { id: "CUS-002", name: "Raka Pratama", phone: "0813 7890 1234", address: "Tebing Tinggi, Sumatera Utara" },
-  { id: "CUS-003", name: "Nadia Putri", phone: "0821 4567 8901", address: "Pematangsiantar, Sumatera Utara" },
-  { id: "CUS-004", name: "Dimas Saputra", phone: "0852 1122 3344", address: "Medan, Sumatera Utara" },
-];
-const initialSales: Sale[] = [
-  { id: "SALE-001", number: "PJ-00042", customer: "Ayu Lestari", date: "03 Nov 2026, 10:24", payment: "QRIS", status: "Selesai", total: 255000, items: 3 },
-  { id: "SALE-002", number: "PJ-00041", customer: "Raka Pratama", date: "03 Nov 2026, 09:52", payment: "Tunai", status: "Selesai", total: 170000, items: 2 },
-  { id: "SALE-003", number: "PJ-00040", customer: "Nadia Putri", date: "02 Nov 2026, 16:08", payment: "Debit", status: "Tertunda", total: 215000, items: 1 },
-  { id: "SALE-004", number: "PJ-00039", customer: "Dimas Saputra", date: "02 Nov 2026, 14:32", payment: "QRIS", status: "Dibatalkan", total: 65000, items: 1 },
-  { id: "SALE-005", number: "PJ-00038", customer: "Ayu Lestari", date: "01 Nov 2026, 11:17", payment: "Tunai", status: "Selesai", total: 340000, items: 4 },
-];
-const money = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
-const navGroups = [
-  { title: "WORKSPACE", items: [{ id: "dashboard", label: "Ringkasan", icon: "▦" }] },
-  { title: "MANAJEMEN", items: [{ id: "products", label: "Produk", icon: "◇" }, { id: "customers", label: "Pelanggan", icon: "♙" }, { id: "sales", label: "Penjualan", icon: "▤" }] },
-  { title: "ANALISIS", items: [{ id: "reports", label: "Laporan", icon: "▥" }] },
-];
+
+const emptyForm: ProductForm = {
+  sku: "",
+  nama_produk: "",
+  kategori: "Kaos",
+  warna: "",
+  ukuran: "M",
+  harga_jual: 0,
+  stok: 0,
+};
+
+const formatRupiah = (value: number) =>
+  new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
+
+function Icon({ name, size = 18 }: { name: string; size?: number }) {
+  const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
+  const paths: Record<string, React.ReactNode> = {
+    grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+    box: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></>,
+    users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
+    receipt: <><path d="M4 3h16v18l-3-2-3 2-4-2-3 2-3-2V3Z" /><path d="M8 8h8M8 12h8M8 16h4" /></>,
+    chart: <><path d="M3 3v18h18" /><path d="m7 14 4-4 4 3 5-7" /></>,
+    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4L7.3 15a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 2Z" transform="translate(-1 -1) scale(1.08)" /></>,
+    search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></>,
+    plus: <><path d="M12 5v14M5 12h14" /></>,
+    chevron: <path d="m9 18 6-6-6-6" />,
+    down: <path d="m7 10 5 5 5-5" />,
+    more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
+    edit: <><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" /></>,
+    close: <><path d="m6 6 12 12M18 6 6 18" /></>,
+    filter: <><path d="M4 6h16M7 12h10M10 18h4" /></>,
+    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></>,
+    arrow: <><path d="M7 17 17 7M7 7h10v10" /></>,
+    package: <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m4.5 7.8 7.5 4.4 7.5-4.4M12 12.2V21" /></>,
+  };
+  return <svg {...common}>{paths[name] ?? paths.box}</svg>;
+}
+
+function ProductGlyph({ category }: { category: string }) {
+  const mark = category === "Hoodie" ? "H" : category === "Kemeja" ? "K" : category === "Jaket" ? "J" : category === "Aksesori" ? "A" : "T";
+  return <div className={"product-glyph glyph-" + category.toLowerCase()} aria-hidden="true"><span>{mark}</span></div>;
+}
 
 export default function App() {
-  const [page, setPage] = useState("dashboard");
-  const [products, setProducts] = useState(initialProducts);
-  const [customers, setCustomers] = useState(initialCustomers);
-  const [sales, setSales] = useState(initialSales);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("Semua status");
-  const [modal, setModal] = useState<"product" | "customer" | "cancel" | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
-  const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
+  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("Semua kategori");
+  const [status, setStatus] = useState("Semua status");
+  const [stock, setStock] = useState("Semua stok");
+  const [page, setPage] = useState(1);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [form, setForm] = useState<ProductForm>(emptyForm);
+  const [formError, setFormError] = useState("");
   const [toast, setToast] = useState("");
-  const [productForm, setProductForm] = useState({ sku: "", name: "", category: "Kaos", color: "", size: "M", price: "", stock: "" });
-  const [customerForm, setCustomerForm] = useState({ name: "", phone: "", address: "" });
-  const [range, setRange] = useState("7 hari terakhir");
 
-  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2800); };
-  const filteredProducts = useMemo(() => products.filter(p => [p.name, p.sku, p.category].join(" ").toLowerCase().includes(search.toLowerCase()) && (filter === "Semua status" || (filter === "Aktif" ? p.active : !p.active))), [products, search, filter]);
-  const filteredCustomers = useMemo(() => customers.filter(c => [c.name, c.phone, c.id].join(" ").toLowerCase().includes(search.toLowerCase())), [customers, search]);
-  const filteredSales = useMemo(() => sales.filter(s => [s.number, s.customer].join(" ").toLowerCase().includes(search.toLowerCase()) && (filter === "Semua status" || s.status === filter)), [sales, search, filter]);
-  const totalRevenue = sales.filter(s => s.status === "Selesai").reduce((sum, s) => sum + s.total, 0);
-  const lowStock = products.filter(p => p.stock > 0 && p.stock <= 10).length + products.filter(p => p.stock === 0).length;
+  const filteredProducts = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return products.filter((product) => {
+      const matchesQuery = !normalizedQuery || [product.nama_produk, product.sku, product.warna, product.kategori].some((value) => value.toLowerCase().includes(normalizedQuery));
+      const matchesCategory = category === "Semua kategori" || product.kategori === category;
+      const matchesStatus = status === "Semua status" || (status === "Aktif" ? product.is_aktif : !product.is_aktif);
+      const matchesStock = stock === "Semua stok" || (stock === "Stok tersedia" ? product.stok > 0 : stock === "Stok menipis" ? product.stok > 0 && product.stok <= 5 : product.stok === 0);
+      return matchesQuery && matchesCategory && matchesStatus && matchesStock;
+    });
+  }, [products, query, category, status, stock]);
 
-  const openProduct = (product?: Product) => {
-    setSelectedProduct(product ?? null);
-    setProductForm(product ? { sku: product.sku, name: product.name, category: product.category, color: product.color, size: product.size, price: String(product.price), stock: String(product.stock) } : { sku: "", name: "", category: "Kaos", color: "", size: "M", price: "", stock: "" });
-    setModal("product");
+  const pageSize = 6;
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
+  const visibleProducts = filteredProducts.slice((page - 1) * pageSize, page * pageSize);
+  const activeCount = products.filter((product) => product.is_aktif).length;
+  const lowStockCount = products.filter((product) => product.stok > 0 && product.stok <= 5).length;
+  const outOfStockCount = products.filter((product) => product.stok === 0).length;
+
+  const notify = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 2800);
   };
-  const saveProduct = () => {
-    if (!productForm.sku.trim() || !productForm.name.trim() || !productForm.color.trim() || !productForm.price || productForm.stock === "") { notify("Lengkapi semua field wajib."); return; }
-    if (selectedProduct) {
-      setProducts(old => old.map(p => p.id === selectedProduct.id ? { ...p, sku: productForm.sku, name: productForm.name, category: productForm.category, color: productForm.color, size: productForm.size, price: Number(productForm.price), stock: Number(productForm.stock) } : p));
-      notify("Perubahan produk tersimpan.");
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm(emptyForm);
+    setFormError("");
+    setModalOpen(true);
+  };
+
+  const openEdit = (product: Product) => {
+    setEditing(product);
+    setForm({ sku: product.sku, nama_produk: product.nama_produk, kategori: product.kategori, warna: product.warna, ukuran: product.ukuran, harga_jual: product.harga_jual, stok: product.stok });
+    setFormError("");
+    setModalOpen(true);
+  };
+
+  const handleSave = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const sku = form.sku.trim().toUpperCase();
+    const name = form.nama_produk.trim();
+    const duplicate = products.some((product) => product.sku.toLowerCase() === sku.toLowerCase() && product.id !== editing?.id);
+    if (!sku || !name || !form.kategori || !form.warna.trim() || !form.ukuran.trim()) {
+      setFormError("Lengkapi semua informasi produk yang wajib diisi.");
+      return;
+    }
+    if (duplicate) {
+      setFormError("SKU sudah digunakan. Masukkan SKU yang berbeda.");
+      return;
+    }
+    if (!Number.isInteger(form.harga_jual) || form.harga_jual < 0 || !Number.isInteger(form.stok) || form.stok < 0) {
+      setFormError("Harga dan stok harus berupa bilangan bulat minimal 0.");
+      return;
+    }
+
+    if (editing) {
+      setProducts((current) => current.map((product) => product.id === editing.id ? { ...product, ...form, sku, nama_produk: name } : product));
+      notify("Perubahan produk disimpan.");
     } else {
-      setProducts(old => [{ id: "PRD-" + String(old.length + 1).padStart(3, "0"), sku: productForm.sku, name: productForm.name, category: productForm.category, color: productForm.color, size: productForm.size, price: Number(productForm.price), stock: Number(productForm.stock), active: true }, ...old]);
+      const newProduct: Product = { ...form, sku, nama_produk: name, id: "PRD-" + String(Date.now()).slice(-6), is_aktif: true };
+      setProducts((current) => [newProduct, ...current]);
+      setPage(1);
       notify("Produk berhasil ditambahkan.");
     }
-    setModal(null);
+    setModalOpen(false);
   };
-  const openCustomer = (customer?: Customer) => {
-    setSelectedCustomer(customer ?? null);
-    setCustomerForm(customer ? { name: customer.name, phone: customer.phone, address: customer.address } : { name: "", phone: "", address: "" });
-    setModal("customer");
+
+  const toggleStatus = (product: Product) => {
+    setProducts((current) => current.map((item) => item.id === product.id ? { ...item, is_aktif: !item.is_aktif } : item));
+    notify(product.is_aktif ? "Produk dinonaktifkan." : "Produk diaktifkan.");
   };
-  const saveCustomer = () => {
-    if (!customerForm.name.trim()) { notify("Nama pelanggan wajib diisi."); return; }
-    if (selectedCustomer) setCustomers(old => old.map(c => c.id === selectedCustomer.id ? { ...c, ...customerForm } : c));
-    else setCustomers(old => [{ id: "CUS-" + String(old.length + 1).padStart(3, "0"), ...customerForm }, ...old]);
-    setModal(null); notify(selectedCustomer ? "Data pelanggan diperbarui." : "Pelanggan berhasil ditambahkan.");
+
+  const resetFilters = () => {
+    setQuery("");
+    setCategory("Semua kategori");
+    setStatus("Semua status");
+    setStock("Semua stok");
+    setPage(1);
   };
-  const titleMap: Record<string, string> = { dashboard: "Ringkasan", products: "Produk", customers: "Pelanggan", sales: "Penjualan", reports: "Laporan penjualan" };
-  const pageTitle = selectedSale && page === "sales" ? "Detail penjualan" : selectedProduct && page === "products" ? "Detail produk" : selectedCustomer && page === "customers" ? "Detail pelanggan" : titleMap[page];
 
-  return <div className="app-shell">
-    <aside className="sidebar">
-      <button className="brand" onClick={() => { setPage("dashboard"); setSelectedSale(null); setSelectedProduct(null); setSelectedCustomer(null); }} aria-label="Ke ringkasan">
-        <span className="brand-mark">b.</span><span className="brand-copy"><strong>BEYOU</strong><small>PRESTIGE APPAREL</small></span>
-      </button>
-      <div className="workspace-label">RETAIL WORKSPACE</div>
-      <nav>{navGroups.map(group => <div className="nav-group" key={group.title}><p className="nav-caption">{group.title}</p>{group.items.map(item => <button key={item.id} className={"nav-item " + (page === item.id ? "active" : "")} onClick={() => { setPage(item.id); setSearch(""); setFilter("Semua status"); setSelectedSale(null); setSelectedProduct(null); setSelectedCustomer(null); }}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "products" && <span className="nav-count">{products.length}</span>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">↗</div><strong>Butuh bantuan?</strong><p>Lihat panduan penggunaan workspace.</p><button onClick={() => notify("Panduan penggunaan belum tersedia.")}>Pusat bantuan <span>→</span></button></div><div className="profile"><div className="avatar">AD</div><div className="profile-copy"><strong>Administrator</strong><small>Admin toko</small></div><button className="more-button" onClick={() => notify("Pengaturan akun belum tersedia.")}>•••</button></div></div>
-    </aside>
-    <main className="main-area">
-      <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{pageTitle}</strong></div><div className="topbar-actions"><span className="today-label">Selasa, 3 November 2026</span><button className="icon-button" aria-label="Notifikasi" onClick={() => notify("Tidak ada notifikasi baru.")}>♧<i /></button><div className="topbar-avatar">AD</div></div></header>
-      <div className="content">
-        {page === "dashboard" && <Dashboard products={products} customers={customers} sales={sales} revenue={totalRevenue} lowStock={lowStock} setPage={setPage} setSelectedSale={setSelectedSale} />}
-        {page === "products" && (selectedProduct ? <ProductDetail product={selectedProduct} onBack={() => setSelectedProduct(null)} onEdit={() => openProduct(selectedProduct)} onToggle={() => { setProducts(old => old.map(p => p.id === selectedProduct.id ? { ...p, active: !p.active } : p)); setSelectedProduct({ ...selectedProduct, active: !selectedProduct.active }); notify(selectedProduct.active ? "Produk dinonaktifkan." : "Produk diaktifkan."); }} /> : <><PageHeading eyebrow="KATALOG & INVENTARIS" title="Produk" description="Kelola katalog, harga, dan ketersediaan produk." action={<button className="button primary" onClick={() => openProduct()}><span>＋</span> Tambah produk</button>} /><div className="stat-strip"><MiniStat label="Total produk" value={String(products.length).padStart(2, "0")} note="Seluruh katalog" /><MiniStat label="Produk aktif" value={String(products.filter(p => p.active).length).padStart(2, "0")} note="Tampil untuk penjualan" /><MiniStat label="Stok menipis" value={String(lowStock).padStart(2, "0")} note="Perlu ditinjau" /></div><div className="panel"><div className="panel-toolbar"><div><h3>Semua produk <span className="subtle-count">{filteredProducts.length}</span></h3><p>Daftar produk yang dikelola toko.</p></div><div className="toolbar-controls"><SearchBox value={search} onChange={setSearch} placeholder="Cari nama atau SKU..." /><select className="select-control" value={filter} onChange={e => setFilter(e.target.value)}><option>Semua status</option><option>Aktif</option><option>Nonaktif</option></select></div></div><ProductTable products={filteredProducts} onOpen={setSelectedProduct} onEdit={openProduct} /></div></>)}
-        {page === "customers" && (selectedCustomer ? <CustomerDetail customer={selectedCustomer} onBack={() => setSelectedCustomer(null)} onEdit={() => openCustomer(selectedCustomer)} /> : <><PageHeading eyebrow="DATA PELANGGAN" title="Pelanggan" description="Simpan informasi pelanggan agar riwayat transaksi mudah ditelusuri." action={<button className="button primary" onClick={() => openCustomer()}><span>＋</span> Tambah pelanggan</button>} /><div className="stat-strip"><MiniStat label="Total pelanggan" value={String(customers.length).padStart(2, "0")} note="Pelanggan terdaftar" /><MiniStat label="Pelanggan bertransaksi" value={String(new Set(sales.filter(s => s.status === "Selesai").map(s => s.customer)).size).padStart(2, "0")} note="Memiliki transaksi selesai" /><MiniStat label="Pelanggan baru" value="—" note="Periode berjalan" /></div><div className="panel"><div className="panel-toolbar"><div><h3>Direktori pelanggan <span className="subtle-count">{filteredCustomers.length}</span></h3><p>Informasi kontak dan alamat pelanggan.</p></div><div className="toolbar-controls"><SearchBox value={search} onChange={setSearch} placeholder="Cari nama, telepon, ID..." /></div></div><CustomerTable customers={filteredCustomers} onOpen={setSelectedCustomer} onEdit={openCustomer} /></div></>)}
-        {page === "sales" && (selectedSale ? <SaleDetail sale={selectedSale} onBack={() => setSelectedSale(null)} onCancel={() => setModal("cancel")} onComplete={() => { setSales(old => old.map(s => s.id === selectedSale.id ? { ...s, status: "Selesai" } : s)); setSelectedSale({ ...selectedSale, status: "Selesai" }); notify("Status transaksi diperbarui."); }} /> : <><PageHeading eyebrow="TRANSAKSI TOKO" title="Penjualan" description="Pantau transaksi, periksa detail, dan kelola status penjualan." /><div className="stat-strip"><MiniStat label="Transaksi selesai" value={String(sales.filter(s => s.status === "Selesai").length).padStart(2, "0")} note="Semua periode" /><MiniStat label="Menunggu proses" value={String(sales.filter(s => s.status === "Tertunda").length).padStart(2, "0")} note="Perlu ditindaklanjuti" /><MiniStat label="Nilai penjualan selesai" value={money(totalRevenue)} note="Akumulasi pada data saat ini" /></div><div className="panel"><div className="panel-toolbar"><div><h3>Riwayat transaksi <span className="subtle-count">{filteredSales.length}</span></h3><p>Transaksi terbaru ditampilkan lebih dahulu.</p></div><div className="toolbar-controls"><SearchBox value={search} onChange={setSearch} placeholder="Cari nomor atau pelanggan..." /><select className="select-control" value={filter} onChange={e => setFilter(e.target.value)}><option>Semua status</option><option>Selesai</option><option>Tertunda</option><option>Dibatalkan</option></select></div></div><SalesTable sales={filteredSales} onOpen={setSelectedSale} /></div></>)}
-        {page === "reports" && <><PageHeading eyebrow="ANALISIS BISNIS" title="Laporan penjualan" description="Pahami performa penjualan dan produk dalam satu tampilan." action={<button className="button secondary" onClick={() => { const rows = [["No. Penjualan","Pelanggan","Tanggal","Metode","Status","Total"], ...sales.map(s => [s.number,s.customer,s.date,s.payment,s.status,String(s.total)])]; const csv = rows.map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n"); const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); link.download = "laporan-penjualan-beyou.csv"; link.click(); URL.revokeObjectURL(link.href); notify("Laporan berhasil diekspor."); }}><span>↓</span> Ekspor CSV</button>} /><div className="report-filter"><span className="filter-label">Periode laporan</span><select className="select-control" value={range} onChange={e => setRange(e.target.value)}><option>7 hari terakhir</option><option>30 hari terakhir</option><option>Bulan ini</option><option>Semua periode</option></select><span className="report-period">Data ringkasan mengikuti rentang yang dipilih</span></div><div className="report-cards"><div className="report-card"><span className="report-card-label">Total penjualan selesai</span><strong>{money(totalRevenue)}</strong><span className="report-trend">↗ Nilai transaksi selesai</span><div className="sparkline"><span style={{height:"28%"}}/><span style={{height:"42%"}}/><span style={{height:"34%"}}/><span style={{height:"62%"}}/><span style={{height:"48%"}}/><span style={{height:"76%"}}/><span style={{height:"90%"}}/><span style={{height:"67%"}}/></div></div><div className="report-card"><span className="report-card-label">Transaksi selesai</span><strong>{sales.filter(s => s.status === "Selesai").length}</strong><span className="muted-line">Transaksi berhasil diproses</span><div className="report-progress"><span style={{width: (sales.length ? sales.filter(s => s.status === "Selesai").length / sales.length * 100 : 0) + "%"}} /></div><small>{sales.length ? Math.round(sales.filter(s => s.status === "Selesai").length / sales.length * 100) : 0}% dari seluruh transaksi</small></div><div className="report-card"><span className="report-card-label">Rata-rata transaksi</span><strong>{money(sales.filter(s => s.status === "Selesai").length ? totalRevenue / sales.filter(s => s.status === "Selesai").length : 0)}</strong><span className="muted-line">Nilai rata-rata per transaksi selesai</span><div className="report-foot"><span className="tiny-dot" /> Dihitung otomatis</div></div></div><div className="report-grid"><div className="panel chart-panel"><div className="panel-title-row"><div><h3>Aktivitas penjualan</h3><p>Distribusi transaksi berdasarkan hari</p></div><span className="soft-badge">7 hari</span></div><div className="chart-area"><div className="chart-y"><span>300 rb</span><span>200 rb</span><span>100 rb</span><span>0</span></div><div className="chart-main"><div className="chart-grid"><i/><i/><i/><i/></div><div className="bar-chart">{[{d:"Sen",h:38},{d:"Sel",h:62},{d:"Rab",h:48},{d:"Kam",h:78},{d:"Jum",h:54},{d:"Sab",h:88},{d:"Min",h:34}].map((v,i)=><div className="bar-column" key={v.d}><div className={"bar " + (i===5?"highlight":"")} style={{height:v.h+"%"}}/><span>{v.d}</span></div>)}</div></div></div></div><div className="panel"><div className="panel-title-row"><div><h3>Produk perlu perhatian</h3><p>Stok rendah atau habis</p></div><button className="text-button" onClick={() => setPage("products")}>Lihat produk →</button></div><div className="attention-list">{products.filter(p => p.stock <= 10).map(p=><div className="attention-item" key={p.id}><div className="product-thumb small">{p.category === "Hoodie" ? "H" : p.category === "Aksesori" ? "A" : "T"}</div><div className="attention-copy"><strong>{p.name}</strong><small>{p.sku}</small></div><span className={"stock-pill " + (p.stock===0?"out":"low")}>{p.stock===0?"Habis":p.stock+" tersisa"}</span></div>)}</div></div></div><div className="panel recent-panel"><div className="panel-title-row"><div><h3>Transaksi terbaru</h3><p>Ringkasan transaksi pada data saat ini</p></div><button className="text-button" onClick={() => setPage("sales")}>Semua transaksi →</button></div><SalesTable sales={sales.slice(0,4)} onOpen={setSelectedSale} /></div></>}
-      </div>
-      <footer className="app-footer"><span>BEYOU PRESTIGE APPAREL</span><span>Workspace penjualan <b>•</b> 2026</span></footer>
-    </main>
-    {modal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setModal(null); }}><div className="modal" role="dialog" aria-modal="true"><div className="modal-head"><div><span className="eyebrow">{modal === "product" ? "KATALOG PRODUK" : modal === "customer" ? "DIREKTORI PELANGGAN" : "KONFIRMASI TRANSAKSI"}</span><h2>{modal === "product" ? selectedProduct ? "Ubah produk" : "Tambah produk baru" : modal === "customer" ? selectedCustomer ? "Ubah data pelanggan" : "Tambah pelanggan" : "Batalkan transaksi?"}</h2><p>{modal === "cancel" ? "Tindakan ini akan mengubah status transaksi menjadi Dibatalkan." : "Lengkapi informasi di bawah ini."}</p></div><button className="close-button" onClick={() => setModal(null)}>×</button></div>
-      {modal === "product" && <div className="form-grid"><label>SKU <span>*</span><input value={productForm.sku} onChange={e=>setProductForm({...productForm,sku:e.target.value})} placeholder="Contoh: TSH-BLK-M" /></label><label>Nama produk <span>*</span><input value={productForm.name} onChange={e=>setProductForm({...productForm,name:e.target.value})} placeholder="Nama produk" /></label><label>Kategori <span>*</span><select value={productForm.category} onChange={e=>setProductForm({...productForm,category:e.target.value})}><option>Kaos</option><option>Hoodie</option><option>Kemeja</option><option>Celana</option><option>Aksesori</option></select></label><label>Warna <span>*</span><input value={productForm.color} onChange={e=>setProductForm({...productForm,color:e.target.value})} placeholder="Warna produk" /></label><label>Ukuran <span>*</span><select value={productForm.size} onChange={e=>setProductForm({...productForm,size:e.target.value})}>{["XS","S","M","L","XL","XXL","All size"].map(x=><option key={x}>{x}</option>)}</select></label><label>Harga jual (Rp) <span>*</span><input type="number" min="0" value={productForm.price} onChange={e=>setProductForm({...productForm,price:e.target.value})} placeholder="85000" /></label><label className="full-field">Stok awal <span>*</span><input type="number" min="0" value={productForm.stock} onChange={e=>setProductForm({...productForm,stock:e.target.value})} placeholder="0" /></label></div>}
-      {modal === "customer" && <div className="form-grid single-form"><label>Nama pelanggan <span>*</span><input value={customerForm.name} onChange={e=>setCustomerForm({...customerForm,name:e.target.value})} placeholder="Nama lengkap" /></label><label>Nomor telepon<input value={customerForm.phone} onChange={e=>setCustomerForm({...customerForm,phone:e.target.value})} placeholder="08xxxxxxxxxx" /></label><label className="full-field">Alamat<textarea value={customerForm.address} onChange={e=>setCustomerForm({...customerForm,address:e.target.value})} placeholder="Alamat pelanggan" rows={3}/></label></div>}
-      {modal === "cancel" && <div className="warning-box"><span>!</span><p>Transaksi <strong>{selectedSale?.number}</strong> akan ditandai sebagai dibatalkan. Pastikan transaksi ini belum selesai diproses.</p></div>}
-      <div className="modal-actions"><button className="button secondary" onClick={()=>setModal(null)}>Kembali</button><button className={"button " + (modal==="cancel"?"danger":"primary")} onClick={()=>{if(modal==="product")saveProduct();else if(modal==="customer")saveCustomer();else if(selectedSale){setSales(old=>old.map(s=>s.id===selectedSale.id?{...s,status:"Dibatalkan"}:s));setSelectedSale({...selectedSale,status:"Dibatalkan"});setModal(null);notify("Transaksi dibatalkan.");}}}>{modal==="product"?(selectedProduct?"Simpan perubahan":"Simpan produk"):modal==="customer"?(selectedCustomer?"Simpan perubahan":"Simpan pelanggan"):"Ya, batalkan transaksi"}</button></div>
-    </div></div>}
-    {toast && <div className="toast"><span>✓</span>{toast}</div>}
-  </div>;
-}
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <a className="brand" href="#produk" aria-label="BeYou Prestige Apparel">
+          <span className="brand-mark">B.</span>
+          <span className="brand-copy"><strong>BEYOU</strong><small>PRESTIGE APPAREL</small></span>
+        </a>
 
-function PageHeading({eyebrow,title,description,action}:{eyebrow:string;title:string;description:string;action?:React.ReactNode}) {
-  return <div className="page-heading"><div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>{action && <div className="heading-action">{action}</div>}</div>;
-}
-function MiniStat({label,value,note}:{label:string;value:string;note:string}) { return <div className="mini-stat"><span>{label}</span><strong>{value}</strong><small>{note}</small></div>; }
-function SearchBox({value,onChange,placeholder}:{value:string;onChange:(v:string)=>void;placeholder:string}) { return <label className="search-box"><span>⌕</span><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/><kbd>⌘ K</kbd></label>; }
-function StatusBadge({status}:{status:string}) { return <span className={"status-badge " + status.toLowerCase()}><i/>{status}</span>; }
-function ProductTable({products,onOpen,onEdit}:{products:Product[];onOpen:(p:Product)=>void;onEdit:(p:Product)=>void}) {
-  return <div className="table-scroll"><table><thead><tr><th>PRODUK</th><th>SKU</th><th>KATEGORI</th><th>HARGA</th><th>STOK</th><th>STATUS</th><th></th></tr></thead><tbody>{products.map(p=><tr key={p.id}><td><button className="table-product" onClick={()=>onOpen(p)}><span className={"product-thumb " + p.category.toLowerCase()}>{p.category==="Hoodie"?"H":p.category==="Aksesori"?"A":"T"}</span><span><strong>{p.name}</strong><small>{p.color} · {p.size}</small></span></button></td><td className="mono">{p.sku}</td><td>{p.category}</td><td className="price-cell">{money(p.price)}</td><td><span className={"stock-value " + (p.stock===0?"out":p.stock<=10?"low":"")}>{p.stock===0?"Habis":p.stock+" unit"}</span></td><td><StatusBadge status={p.active?"Aktif":"Nonaktif"}/></td><td><button className="row-action" onClick={()=>onEdit(p)} aria-label="Ubah produk">•••</button></td></tr>)}</tbody></table>{products.length===0&&<EmptyState title="Produk tidak ditemukan" description="Coba ubah kata kunci atau filter pencarian."/>}</div>;
-}
-function CustomerTable({customers,onOpen,onEdit}:{customers:Customer[];onOpen:(c:Customer)=>void;onEdit:(c:Customer)=>void}) {
-  return <div className="table-scroll"><table><thead><tr><th>PELANGGAN</th><th>ID PELANGGAN</th><th>NOMOR TELEPON</th><th>ALAMAT</th><th></th></tr></thead><tbody>{customers.map((c,i)=><tr key={c.id}><td><button className="table-product" onClick={()=>onOpen(c)}><span className={"customer-avatar av"+i%4}>{c.name.split(" ").map(x=>x[0]).slice(0,2).join("")}</span><span><strong>{c.name}</strong><small>Pelanggan terdaftar</small></span></button></td><td className="mono">{c.id}</td><td>{c.phone||"—"}</td><td className="address-cell">{c.address||"Belum diisi"}</td><td><button className="row-action" onClick={()=>onEdit(c)} aria-label="Ubah pelanggan">•••</button></td></tr>)}</tbody></table>{customers.length===0&&<EmptyState title="Pelanggan tidak ditemukan" description="Coba gunakan nama atau nomor telepon lain."/>}</div>;
-}
-function SalesTable({sales,onOpen}:{sales:Sale[];onOpen:(s:Sale)=>void}) {
-  return <div className="table-scroll"><table><thead><tr><th>NO. PENJUALAN</th><th>PELANGGAN</th><th>TANGGAL</th><th>METODE BAYAR</th><th>TOTAL</th><th>STATUS</th><th></th></tr></thead><tbody>{sales.map((s,i)=><tr key={s.id}><td><button className="link-cell mono" onClick={()=>onOpen(s)}>{s.number}</button></td><td><span className="customer-cell">{s.customer}</span></td><td className="date-cell">{s.date}</td><td><span className="payment-method">{s.payment==="QRIS"?"▦":s.payment==="Tunai"?"◉":"▤"} {s.payment}</span></td><td className="price-cell">{money(s.total)}</td><td><StatusBadge status={s.status}/></td><td><button className="row-action" onClick={()=>onOpen(s)} aria-label="Lihat transaksi">↗</button></td></tr>)}</tbody></table>{sales.length===0&&<EmptyState title="Transaksi tidak ditemukan" description="Tidak ada transaksi yang sesuai dengan pencarian."/>}</div>;
-}
-function EmptyState({title,description}:{title:string;description:string}) { return <div className="empty-state"><span>⌕</span><strong>{title}</strong><p>{description}</p></div>; }
+        <div className="sidebar-label">MENU UTAMA</div>
+        <nav className="side-nav" aria-label="Navigasi utama">
+          <div className="nav-item"><Icon name="grid" /><span>Dashboard</span></div>
+          <div className="nav-item active" aria-current="page"><Icon name="box" /><span>Produk</span><span className="nav-indicator" /></div>
+          <div className="nav-item"><Icon name="users" /><span>Pelanggan</span></div>
+          <div className="nav-item"><Icon name="receipt" /><span>Penjualan</span></div>
+          <div className="nav-item"><Icon name="chart" /><span>Laporan</span></div>
+        </nav>
 
-function Dashboard({products,customers,sales,revenue,lowStock,setPage,setSelectedSale}:{products:Product[];customers:Customer[];sales:Sale[];revenue:number;lowStock:number;setPage:(p:string)=>void;setSelectedSale:(s:Sale)=>void}) {
-  const completed = sales.filter(s=>s.status==="Selesai").length;
-  return <><div className="welcome-row"><div><span className="eyebrow">SELASA, 3 NOVEMBER 2026</span><h1>Selamat datang kembali.</h1><p>Berikut ringkasan aktivitas toko BeYou hari ini.</p></div><button className="button secondary" onClick={()=>setPage("reports")}>Lihat laporan <span>↗</span></button></div><div className="hero-panel"><div className="hero-copy"><span className="hero-overline">RINGKASAN PENJUALAN</span><h2>Bisnis yang terpantau,<br/>keputusan yang lebih tepat.</h2><p>Pantau transaksi, katalog produk, dan pelanggan dari satu workspace.</p><button className="hero-link" onClick={()=>setPage("sales")}>Lihat transaksi <span>→</span></button></div><div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="hero-symbol">b<span>.</span></div><div className="floating-tag tag-top"><span>↗</span> Penjualan tercatat</div><div className="floating-tag tag-bottom"><span className="tag-dot"/> Workspace aktif</div></div></div><div className="overview-grid"><div className="overview-card"><div className="overview-head"><span>Total penjualan selesai</span><span className="metric-icon green">↗</span></div><strong>{money(revenue)}</strong><small><span className="metric-positive">●</span> Akumulasi transaksi selesai</small><div className="mini-bars">{[34,48,42,65,52,78,62,88,70,96,76,84].map((h,i)=><i key={i} style={{height:h+"%"}}/>)}</div></div><div className="overview-card"><div className="overview-head"><span>Transaksi selesai</span><span className="metric-icon blue">▤</span></div><strong>{String(completed).padStart(2,"0")}</strong><small>Transaksi berhasil diproses</small><div className="metric-bottom"><span className="metric-line"><i style={{width:(sales.length?completed/sales.length*100:0)+"%"}}/></span><b>{sales.length?Math.round(completed/sales.length*100):0}%</b></div></div><div className="overview-card"><div className="overview-head"><span>Total pelanggan</span><span className="metric-icon lilac">♙</span></div><strong>{String(customers.length).padStart(2,"0")}</strong><small>Profil pelanggan terdaftar</small><button className="card-link" onClick={()=>setPage("customers")}>Kelola pelanggan →</button></div><div className="overview-card"><div className="overview-head"><span>Perhatian stok</span><span className="metric-icon amber">!</span></div><strong>{String(lowStock).padStart(2,"0")}</strong><small>Produk dengan stok rendah atau habis</small><button className="card-link" onClick={()=>setPage("products")}>Periksa inventaris →</button></div></div><div className="dashboard-grid"><div className="panel"><div className="panel-title-row"><div><h3>Transaksi terbaru</h3><p>Aktivitas penjualan terkini</p></div><button className="text-button" onClick={()=>setPage("sales")}>Lihat semua →</button></div><SalesTable sales={sales.slice(0,4)} onOpen={setSelectedSale}/></div><div className="panel stock-panel"><div className="panel-title-row"><div><h3>Perhatian stok</h3><p>Produk yang perlu ditinjau</p></div><button className="text-button" onClick={()=>setPage("products")}>Semua →</button></div><div className="stock-list">{products.filter(p=>p.stock<=10).slice(0,4).map(p=><div className="stock-row" key={p.id}><span className="product-thumb small">{p.category==="Hoodie"?"H":p.category==="Aksesori"?"A":"T"}</span><div className="stock-row-copy"><strong>{p.name}</strong><small>{p.sku}</small></div><span className={"stock-pill "+(p.stock===0?"out":"low")}>{p.stock===0?"Habis":p.stock+" unit"}</span></div>)}</div><button className="stock-cta" onClick={()=>setPage("products")}>Tinjau ketersediaan produk <span>→</span></button></div></div><div className="bottom-note"><span className="note-mark">b.</span><div><strong>Rapi dalam data, fokus pada pelanggan.</strong><p>Kelola katalog dan transaksi dengan alur yang konsisten.</p></div><button onClick={()=>setPage("reports")}>Buka analisis <span>↗</span></button></div></>;
-}
-function ProductDetail({product,onBack,onEdit,onToggle}:{product:Product;onBack:()=>void;onEdit:()=>void;onToggle:()=>void}) {
-  return <><div className="detail-back"><button className="back-button" onClick={onBack}>← Kembali ke produk</button><div className="detail-actions"><button className="button secondary" onClick={onToggle}>{product.active?"Nonaktifkan":"Aktifkan"} produk</button><button className="button primary" onClick={onEdit}>Ubah produk</button></div></div><PageHeading eyebrow="DETAIL KATALOG" title={product.name} description={"Informasi produk · "+product.id}/><div className="detail-layout"><div className="panel product-preview"><div className="product-visual"><div className="shirt-shape"><span>{product.category==="Hoodie"?"H":product.category==="Aksesori"?"A":"B"}</span></div></div><div className="product-preview-foot"><StatusBadge status={product.active?"Aktif":"Nonaktif"}/><span className="mono">{product.sku}</span></div></div><div className="panel detail-info"><div className="panel-title-row"><div><h3>Informasi produk</h3><p>Detail katalog dan persediaan.</p></div></div><div className="detail-fields"><div><span>Nama produk</span><strong>{product.name}</strong></div><div><span>SKU</span><strong className="mono">{product.sku}</strong></div><div><span>Kategori</span><strong>{product.category}</strong></div><div><span>Warna</span><strong>{product.color}</strong></div><div><span>Ukuran</span><strong>{product.size}</strong></div><div><span>Harga jual</span><strong className="detail-price">{money(product.price)}</strong></div><div><span>Stok tersedia</span><strong>{product.stock} unit</strong></div><div><span>Status katalog</span><strong>{product.active?"Aktif":"Nonaktif"}</strong></div></div></div></div></>;
-}
-function CustomerDetail({customer,onBack,onEdit}:{customer:Customer;onBack:()=>void;onEdit:()=>void}) {
-  return <><div className="detail-back"><button className="back-button" onClick={onBack}>← Kembali ke pelanggan</button><button className="button primary" onClick={onEdit}>Ubah pelanggan</button></div><PageHeading eyebrow="PROFIL PELANGGAN" title={customer.name} description={"Informasi pelanggan · "+customer.id}/><div className="panel customer-profile-panel"><div className="customer-profile-top"><div className="customer-avatar large">{customer.name.split(" ").map(x=>x[0]).slice(0,2).join("")}</div><div><h2>{customer.name}</h2><p>{customer.id}</p></div></div><div className="detail-fields"><div><span>Nama lengkap</span><strong>{customer.name}</strong></div><div><span>ID pelanggan</span><strong className="mono">{customer.id}</strong></div><div><span>Nomor telepon</span><strong>{customer.phone||"Belum diisi"}</strong></div><div><span>Alamat</span><strong>{customer.address||"Belum diisi"}</strong></div></div></div></>;
-}
-function SaleDetail({sale,onBack,onCancel,onComplete}:{sale:Sale;onBack:()=>void;onCancel:()=>void;onComplete:()=>void}) {
-  return <><div className="detail-back"><button className="back-button" onClick={onBack}>← Kembali ke penjualan</button><div className="detail-actions">{sale.status==="Tertunda"&&<><button className="button secondary" onClick={onCancel}>Batalkan transaksi</button><button className="button primary" onClick={onComplete}>Tandai selesai</button></>}</div></div><PageHeading eyebrow="RINCIAN TRANSAKSI" title={sale.number} description={"Dibuat pada "+sale.date}/><div className="sale-summary-grid"><div className="panel sale-summary-main"><div className="panel-title-row"><div><h3>Informasi transaksi</h3><p>Ringkasan transaksi penjualan.</p></div><StatusBadge status={sale.status}/></div><div className="detail-fields"><div><span>Nomor penjualan</span><strong className="mono">{sale.number}</strong></div><div><span>Tanggal transaksi</span><strong>{sale.date}</strong></div><div><span>Pelanggan</span><strong>{sale.customer}</strong></div><div><span>Metode pembayaran</span><strong>{sale.payment}</strong></div><div><span>Jumlah item</span><strong>{sale.items} item</strong></div><div><span>Status</span><strong>{sale.status}</strong></div></div></div><div className="panel total-panel"><span className="eyebrow">TOTAL TRANSAKSI</span><strong>{money(sale.total)}</strong><p>Nilai transaksi sesuai ringkasan penjualan.</p><div className="total-divider"/><div className="total-line"><span>Subtotal</span><strong>{money(sale.total)}</strong></div><div className="total-line grand"><span>Total</span><strong>{money(sale.total)}</strong></div></div></div><div className="panel item-panel"><div className="panel-title-row"><div><h3>Item penjualan</h3><p>Ringkasan produk dalam transaksi ini.</p></div></div><div className="table-scroll"><table><thead><tr><th>PRODUK</th><th>SKU</th><th>QTY</th><th>HARGA SATUAN</th><th>SUBTOTAL</th></tr></thead><tbody><tr><td><div className="table-product"><span className="product-thumb">T</span><span><strong>Item transaksi</strong><small>Rincian item dimuat dari data transaksi</small></span></div></td><td className="mono">—</td><td>{sale.items}</td><td className="price-cell">{money(sale.total/sale.items)}</td><td className="price-cell">{money(sale.total)}</td></tr></tbody></table></div></div></>;
+        <div className="sidebar-bottom">
+          <div className="help-card">
+            <div className="help-icon"><Icon name="package" size={19} /></div>
+            <strong>Kelola inventaris</strong>
+            <p>Pantau ketersediaan produk dan perbarui informasi katalog.</p>
+          </div>
+          <div className="nav-item settings-item"><Icon name="settings" /><span>Pengaturan</span></div>
+          <div className="profile">
+            <div className="avatar">KF</div>
+            <div className="profile-copy"><strong>Kevin Federline</strong><span>Administrator</span></div>
+            <Icon name="more" size={18} />
+          </div>
+        </div>
+      </aside>
+
+      <main className="main-area" id="produk">
+        <header className="topbar">
+          <div className="breadcrumbs"><span>Web Admin</span><Icon name="chevron" size={14} /><strong>Produk</strong></div>
+          <div className="topbar-actions">
+            <span className="store-status"><span className="status-dot" />Sistem operasional</span>
+            <button className="icon-button notification-button" type="button" aria-label="Notifikasi"><Icon name="bell" size={19} /><span /></button>
+            <div className="topbar-avatar">KF</div>
+          </div>
+        </header>
+
+        <div className="content">
+          <div className="page-heading">
+            <div>
+              <div className="eyebrow">KATALOG & INVENTARIS</div>
+              <h1>Manajemen Produk</h1>
+              <p className="page-description">Kelola informasi produk, harga jual, dan ketersediaan stok.</p>
+            </div>
+            <button className="primary-button" onClick={openCreate} type="button"><Icon name="plus" size={18} />Tambah produk</button>
+          </div>
+
+          <section className="summary-grid" aria-label="Ringkasan produk">
+            <article className="summary-card">
+              <div className="summary-top"><span>Total produk</span><span className="summary-icon blue"><Icon name="box" size={18} /></span></div>
+              <div className="summary-value">{products.length.toLocaleString("id-ID")}</div>
+              <div className="summary-foot"><span className="foot-neutral">Seluruh katalog</span></div>
+            </article>
+            <article className="summary-card">
+              <div className="summary-top"><span>Produk aktif</span><span className="summary-icon green"><Icon name="chart" size={18} /></span></div>
+              <div className="summary-value">{activeCount.toLocaleString("id-ID")}</div>
+              <div className="summary-foot"><span className="foot-green"><span className="mini-dot" />Tersedia di katalog</span></div>
+            </article>
+            <article className="summary-card">
+              <div className="summary-top"><span>Stok menipis</span><span className="summary-icon amber"><Icon name="package" size={18} /></span></div>
+              <div className="summary-value">{lowStockCount.toLocaleString("id-ID")}</div>
+              <div className="summary-foot"><span className="foot-amber">Stok 1–5 unit</span></div>
+            </article>
+            <article className="summary-card">
+              <div className="summary-top"><span>Stok habis</span><span className="summary-icon red"><Icon name="box" size={18} /></span></div>
+              <div className="summary-value">{outOfStockCount.toLocaleString("id-ID")}</div>
+              <div className="summary-foot"><span className="foot-red">Perlu pengisian stok</span></div>
+            </article>
+          </section>
+
+          <section className="product-panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Daftar produk</h2>
+                <p>Informasi produk dan status ketersediaan di toko.</p>
+              </div>
+              <button className="outline-button export-button" type="button" onClick={() => {
+                const headers = ["SKU", "Nama Produk", "Kategori", "Warna", "Ukuran", "Harga Jual", "Stok", "Status"];
+                const rows = filteredProducts.map((p) => [p.sku, p.nama_produk, p.kategori, p.warna, p.ukuran, p.harga_jual, p.stok, p.is_aktif ? "Aktif" : "Nonaktif"]);
+                const csv = [headers, ...rows].map((row) => row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n");
+                const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "daftar-produk.csv";
+                link.click();
+                URL.revokeObjectURL(url);
+              }}><Icon name="arrow" size={16} />Ekspor CSV</button>
+            </div>
+
+            <div className="filter-toolbar">
+              <label className="search-field">
+                <Icon name="search" size={18} />
+                <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Cari nama produk atau SKU" aria-label="Cari nama produk atau SKU" />
+                {query && <button type="button" aria-label="Hapus pencarian" onClick={() => { setQuery(""); setPage(1); }}><Icon name="close" size={15} /></button>}
+              </label>
+              <div className="select-wrap">
+                <Icon name="filter" size={16} />
+                <select aria-label="Filter kategori" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
+                  <option>Semua kategori</option><option>Kaos</option><option>Hoodie</option><option>Kemeja</option><option>Jaket</option><option>Aksesori</option>
+                </select>
+                <Icon name="down" size={14} />
+              </div>
+              <div className="select-wrap">
+                <select aria-label="Filter status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+                  <option>Semua status</option><option>Aktif</option><option>Nonaktif</option>
+                </select>
+                <Icon name="down" size={14} />
+              </div>
+              <div className="select-wrap">
+                <select aria-label="Filter stok" value={stock} onChange={(event) => { setStock(event.target.value); setPage(1); }}>
+                  <option>Semua stok</option><option>Stok tersedia</option><option>Stok menipis</option><option>Stok habis</option>
+                </select>
+                <Icon name="down" size={14} />
+              </div>
+              {(query || category !== "Semua kategori" || status !== "Semua status" || stock !== "Semua stok") && <button className="clear-filter" type="button" onClick={resetFilters}>Reset</button>}
+            </div>
+
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>PRODUK</th><th>KATEGORI</th><th>VARIAN</th><th>HARGA JUAL</th><th>STOK</th><th>STATUS</th><th><span className="sr-only">Aksi</span></th></tr></thead>
+                <tbody>
+                  {visibleProducts.map((product) => (
+                    <tr key={product.id}>
+                      <td><div className="product-cell"><ProductGlyph category={product.kategori} /><div className="product-info"><strong>{product.nama_produk}</strong><span>{product.sku}</span></div></div></td>
+                      <td><span className="category-label">{product.kategori}</span></td>
+                      <td><div className="variant-cell"><span className={"color-dot color-" + product.warna.toLowerCase().replaceAll(" ", "-")} /><span>{product.warna}</span><span className="variant-divider">/</span><span>{product.ukuran}</span></div></td>
+                      <td className="price-cell">{formatRupiah(product.harga_jual)}</td>
+                      <td><span className={"stock-value" + (product.stok === 0 ? " stock-empty" : product.stok <= 5 ? " stock-low" : "")}>{product.stok}</span><span className="stock-unit"> unit</span></td>
+                      <td><span className={"status-pill " + (product.is_aktif ? "is-active" : "is-inactive")}><span />{product.is_aktif ? "Aktif" : "Nonaktif"}</span></td>
+                      <td><div className="row-actions"><button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button><button type="button" className="row-action" onClick={() => toggleStatus(product)} aria-label={(product.is_aktif ? "Nonaktifkan " : "Aktifkan ") + product.nama_produk} title={product.is_aktif ? "Nonaktifkan produk" : "Aktifkan produk"}><Icon name="more" size={17} /></button></div></td>
+                    </tr>
+                  ))}
+                  {visibleProducts.length === 0 && <tr><td colSpan={7}><div className="empty-state"><div className="empty-icon"><Icon name="search" size={22} /></div><strong>Produk tidak ditemukan</strong><p>Coba ubah kata kunci atau filter pencarian.</p><button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button></div></td></tr>}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="table-footer">
+              <span>Menampilkan <strong>{filteredProducts.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, filteredProducts.length)}</strong> dari <strong>{filteredProducts.length}</strong> produk</span>
+              <div className="pagination">
+                <button type="button" className="page-button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} aria-label="Halaman sebelumnya"><Icon name="chevron" size={15} /></button>
+                {Array.from({ length: totalPages }, (_, index) => <button key={index + 1} type="button" className={"page-button" + (page === index + 1 ? " current" : "")} onClick={() => setPage(index + 1)}>{index + 1}</button>)}
+                <button type="button" className="page-button next-page" disabled={page >= totalPages} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} aria-label="Halaman berikutnya"><Icon name="chevron" size={15} /></button>
+              </div>
+            </div>
+          </section>
+          <footer className="page-footer"><span>BeYou Prestige Apparel</span><span>Manajemen katalog produk</span></footer>
+        </div>
+      </main>
+
+      {modalOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}>
+        <section className="product-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+          <div className="modal-header"><div><span className="eyebrow">{editing ? "PERBARUI KATALOG" : "KATALOG PRODUK"}</span><h2 id="product-modal-title">{editing ? "Edit produk" : "Tambah produk"}</h2><p>{editing ? "Perbarui informasi produk yang dipilih." : "Isi informasi berikut untuk menambahkan produk ke katalog."}</p></div><button className="icon-button modal-close" type="button" onClick={() => setModalOpen(false)} aria-label="Tutup"><Icon name="close" size={19} /></button></div>
+          <form onSubmit={handleSave}>
+            <div className="form-grid">
+              <label className="form-field full-field"><span>Nama produk <b>*</b></span><input autoFocus value={form.nama_produk} onChange={(event) => setForm({ ...form, nama_produk: event.target.value })} placeholder="Contoh: Essential Cotton Tee" required /></label>
+              <label className="form-field"><span>SKU <b>*</b></span><input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value.toUpperCase() })} placeholder="Contoh: TSH-BLK-M" required /></label>
+              <label className="form-field"><span>Kategori <b>*</b></span><select value={form.kategori} onChange={(event) => setForm({ ...form, kategori: event.target.value })}><option>Kaos</option><option>Hoodie</option><option>Kemeja</option><option>Jaket</option><option>Aksesori</option></select></label>
+              <label className="form-field"><span>Warna <b>*</b></span><input value={form.warna} onChange={(event) => setForm({ ...form, warna: event.target.value })} placeholder="Contoh: Hitam" required /></label>
+              <label className="form-field"><span>Ukuran <b>*</b></span><select value={form.ukuran} onChange={(event) => setForm({ ...form, ukuran: event.target.value })}><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>All Size</option></select></label>
+              <label className="form-field"><span>Harga jual (Rp) <b>*</b></span><input type="number" min="0" step="1" value={form.harga_jual} onChange={(event) => setForm({ ...form, harga_jual: Number(event.target.value) })} required /></label>
+              <label className="form-field"><span>Stok awal <b>*</b></span><input type="number" min="0" step="1" value={form.stok} onChange={(event) => setForm({ ...form, stok: Number(event.target.value) })} required /></label>
+            </div>
+            {formError && <p className="form-error" role="alert">{formError}</p>}
+            <div className="modal-footer"><span><b>*</b> Wajib diisi</span><div><button className="outline-button" type="button" onClick={() => setModalOpen(false)}>Batal</button><button className="primary-button" type="submit">{editing ? "Simpan perubahan" : "Simpan produk"}</button></div></div>
+          </form>
+        </section>
+      </div>}
+
+      {toast && <div className="toast" role="status"><span className="toast-check">✓</span>{toast}</div>}
+    </div>
+  );
 }
