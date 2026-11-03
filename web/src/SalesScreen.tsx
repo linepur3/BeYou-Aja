@@ -3,6 +3,9 @@ import {
   formatSaleDate,
   rupiah,
   saleTotal,
+  saleDateKey,
+  shiftDateKey,
+  todayDateKey,
   type PaymentMethod,
   type Sale,
   type SaleCustomer,
@@ -35,6 +38,7 @@ type Props = {
 type Screen = "list" | "new" | "detail" | "receipt";
 
 const methods: PaymentMethod[] = ["Tunai", "Debit", "Kredit", "QRIS"];
+const datePeriods = ["Semua tanggal", "Hari ini", "7 hari terakhir", "Bulan ini", "Rentang tanggal"] as const;
 const statuses: Array<"Semua status" | SaleStatus> = [
   "Semua status",
   "Tertunda",
@@ -60,6 +64,9 @@ export default function SalesScreen({
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<(typeof statuses)[number]>("Semua status");
   const [method, setMethod] = useState<"Semua metode" | PaymentMethod>("Semua metode");
+  const [datePeriod, setDatePeriod] = useState<(typeof datePeriods)[number]>("Semua tanggal");
+  const [startDate, setStartDate] = useState(todayDateKey);
+  const [endDate, setEndDate] = useState(todayDateKey);
   const [page, setPage] = useState(1);
   const [customerId, setCustomerId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Tunai");
@@ -75,19 +82,29 @@ export default function SalesScreen({
   const customerName = (id: string) =>
     customers.find((customer) => customer.id === id)?.name ?? "Pelanggan";
   const selectedSale = sales.find((sale) => sale.no === selectedNo);
+  const today = todayDateKey();
+  const invalidDateRange = datePeriod === "Rentang tanggal" &&
+    (!startDate || !endDate || startDate > endDate);
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     return [...sales]
       .filter((sale) => {
         const searchText = `${sale.no} ${customerName(sale.customerId)}`.toLowerCase();
+        const date = saleDateKey(sale.date);
+        const matchesDate = datePeriod === "Semua tanggal" ? true
+          : datePeriod === "Hari ini" ? date === today
+            : datePeriod === "7 hari terakhir" ? date >= shiftDateKey(today, -6) && date <= today
+              : datePeriod === "Bulan ini" ? date.slice(0, 7) === today.slice(0, 7)
+                : !invalidDateRange && date >= startDate && date <= endDate;
         return (
           (!term || searchText.includes(term)) &&
           (status === "Semua status" || sale.status === status) &&
-          (method === "Semua metode" || sale.method === method)
+          (method === "Semua metode" || sale.method === method) &&
+          matchesDate
         );
       })
       .sort((a, b) => b.date.localeCompare(a.date));
-  }, [sales, query, status, method, customers]);
+  }, [sales, query, status, method, customers, datePeriod, today, startDate, endDate, invalidDateRange]);
 
   const pendingCount = sales.filter((sale) => sale.status === "Tertunda").length;
   const completedSales = sales.filter((sale) => sale.status === "Selesai");
@@ -297,16 +314,38 @@ export default function SalesScreen({
                 </select>
                 <Icon name="down" size={14} />
               </Filter>
+              <Filter label="Periode">
+                <select
+                  aria-label="Filter periode"
+                  value={datePeriod}
+                  onChange={(event) => {
+                    setDatePeriod(event.target.value as (typeof datePeriods)[number]);
+                    setPage(1);
+                  }}
+                >
+                  {datePeriods.map((item) => <option key={item}>{item}</option>)}
+                </select>
+                <Icon name="down" size={14} />
+              </Filter>
+              {datePeriod === "Rentang tanggal" && <>
+                <label className="sales-date-filter">Dari
+                  <input aria-label="Tanggal mulai transaksi" type="date" value={startDate} max={endDate} onChange={(event) => { setStartDate(event.target.value); setPage(1); }} />
+                </label>
+                <label className="sales-date-filter">Sampai
+                  <input aria-label="Tanggal akhir transaksi" type="date" value={endDate} min={startDate} onChange={(event) => { setEndDate(event.target.value); setPage(1); }} />
+                </label>
+              </>}
               <button
                 className="outline-button sales-export-button"
                 type="button"
                 onClick={exportFilteredSales}
-                disabled={filtered.length === 0}
+                disabled={filtered.length === 0 || invalidDateRange}
               >
                 <Icon name="download" size={15} />Ekspor CSV
               </button>
               <span className="sales-result-count">{filtered.length} transaksi</span>
             </div>
+            {invalidDateRange && <p className="sales-date-error" role="alert">Tanggal mulai tidak boleh melewati tanggal akhir.</p>}
             <div className="table-wrap">
               <table className="sales-table">
                 <thead>
