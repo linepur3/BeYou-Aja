@@ -877,6 +877,7 @@ td {
 /* Customer management */
 .customer-panel .panel-heading { align-items: center; }
 .customer-toolbar .search-field { max-width: 520px; }
+.customer-export-button { min-height: 36px; padding: 0 11px; font-size: 11px; }
 .customer-table { min-width: 760px; }
 .customer-name-cell { display: flex; align-items: center; gap: 10px; min-width: 190px; }
 .customer-name-cell > div { display: flex; flex-direction: column; gap: 4px; }
