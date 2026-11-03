@@ -164,49 +164,43 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <a className="brand" href="#produk" aria-label="BeYou Prestige Apparel">
-          <span className="brand-mark">B.</span>
-          <span className="brand-copy"><strong>BEYOU</strong><small>PRESTIGE APPAREL</small></span>
+          <span className="brand-mark"><Icon name="tag" size={19} /></span>
+          <span className="brand-copy"><strong>BeYou</strong><small>Prestige Apparel</small></span>
         </a>
 
         <div className="sidebar-label">MENU UTAMA</div>
         <nav className="side-nav" aria-label="Navigasi utama">
           <div className="nav-item"><Icon name="grid" /><span>Dashboard</span></div>
-          <div className="nav-item active" aria-current="page"><Icon name="box" /><span>Produk</span><span className="nav-indicator" /></div>
-          <div className="nav-item"><Icon name="users" /><span>Pelanggan</span></div>
+          <div className="nav-item active" aria-current="page"><Icon name="box" /><span>Pengelolaan Produk</span><span className="nav-indicator" /></div>
           <div className="nav-item"><Icon name="receipt" /><span>Penjualan</span></div>
-          <div className="nav-item"><Icon name="chart" /><span>Laporan</span></div>
+          <div className="nav-item"><Icon name="chart" /><span>Laporan Penjualan</span></div>
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="help-card">
-            <div className="help-icon"><Icon name="package" size={19} /></div>
-            <strong>Kelola inventaris</strong>
-            <p>Pantau ketersediaan produk dan perbarui informasi katalog.</p>
-          </div>
-          <div className="nav-item settings-item"><Icon name="settings" /><span>Pengaturan</span></div>
           <div className="profile">
             <div className="avatar">KF</div>
-            <div className="profile-copy"><strong>Kevin Federline</strong><span>Administrator</span></div>
-            <Icon name="more" size={18} />
+            <div className="profile-copy"><strong>Administrator</strong><span>BeYou Prestige Apparel</span></div>
+            <button className="profile-menu" type="button" aria-label="Opsi akun" onClick={() => notify("Pengaturan akun belum tersedia.")}><Icon name="more" size={18} /></button>
           </div>
+          <p className="sidebar-footnote">Sistem Informasi Penjualan Baju</p>
         </div>
       </aside>
 
       <main className="main-area" id="produk">
         <header className="topbar">
-          <div className="breadcrumbs"><span>Web Admin</span><Icon name="chevron" size={14} /><strong>Produk</strong></div>
+          <div className="breadcrumbs"><span>Workspace</span><Icon name="chevron" size={14} /><strong>Pengelolaan Produk</strong></div>
           <div className="topbar-actions">
-            <span className="store-status"><span className="status-dot" />Sistem operasional</span>
-            <button className="icon-button notification-button" type="button" aria-label="Notifikasi"><Icon name="bell" size={19} /><span /></button>
-            <div className="topbar-avatar">KF</div>
+            <span className="today-label">{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</span>
+            <button className="icon-button" type="button" aria-label="Fokus ke pencarian produk" onClick={() => document.getElementById("product-search")?.focus()}><Icon name="search" size={18} /></button>
+            <button className="icon-button notification-button" type="button" aria-label="Notifikasi" onClick={() => notify("Tidak ada notifikasi baru.")}><Icon name="bell" size={19} /><span /></button>
           </div>
         </header>
 
         <div className="content">
           <div className="page-heading">
             <div>
-              <div className="eyebrow">KATALOG & INVENTARIS</div>
-              <h1>Manajemen Produk</h1>
+              <div className="eyebrow">KATALOG</div>
+              <h1>Pengelolaan Produk</h1>
               <p className="page-description">Kelola informasi produk, harga jual, dan ketersediaan stok.</p>
             </div>
             <button className="primary-button" onClick={openCreate} type="button"><Icon name="plus" size={18} />Tambah produk</button>
@@ -257,7 +251,7 @@ export default function App() {
             <div className="filter-toolbar">
               <label className="search-field">
                 <Icon name="search" size={18} />
-                <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Cari nama produk atau SKU" aria-label="Cari nama produk atau SKU" />
+                <input id="product-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Cari nama produk atau SKU" aria-label="Cari nama produk atau SKU" />
                 {query && <button type="button" aria-label="Hapus pencarian" onClick={() => { setQuery(""); setPage(1); }}><Icon name="close" size={15} /></button>}
               </label>
               <div className="select-wrap">
