@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import DashboardScreen from "./DashboardScreen";
 import SalesScreen from "./SalesScreen";
 import ReportsScreen from "./ReportsScreen";
+import { demoCustomers, demoSales, saleTotal, type Sale } from "./salesData";
 
 type Product = {
   id: string;
@@ -23,7 +24,7 @@ const initialProducts: Product[] = [
   { id: "PRD-003", sku: "HDY-GRY-L", nama_produk: "Heavyweight Hoodie", kategori: "Hoodie", warna: "Abu-abu", ukuran: "L", harga_jual: 249000, stok: 4, is_aktif: true },
   { id: "PRD-004", sku: "OVS-NVY-M", nama_produk: "Oversized Box Shirt", kategori: "Kemeja", warna: "Navy", ukuran: "M", harga_jual: 179000, stok: 12, is_aktif: true },
   { id: "PRD-005", sku: "TSH-CRM-S", nama_produk: "Daily Relaxed Tee", kategori: "Kaos", warna: "Cream", ukuran: "S", harga_jual: 79000, stok: 0, is_aktif: true },
-  { id: "PRD-006", sku: "JKT-BLK-XL", nama_produk: "Utility Coach Jacket", kategori: "Jaket", warna: "Hitam", ukuran: "XL", harga_jual: 329000, stok: 7, is_aktif: true },
+  { id: "PRD-006", sku: "JKT-BLK-XL", nama_produk: "Utility Coach Jacket", kategori: "Jaket", warna: "Hitam", ukuran: "XL", harga_jual: 329000, stok: 6, is_aktif: true },
   { id: "PRD-007", sku: "CAP-OLV-OS", nama_produk: "Everyday Cap", kategori: "Aksesori", warna: "Olive", ukuran: "All Size", harga_jual: 99000, stok: 3, is_aktif: false },
   { id: "PRD-008", sku: "TSH-SND-XL", nama_produk: "Graphic Print Tee", kategori: "Kaos", warna: "Sand", ukuran: "XL", harga_jual: 119000, stok: 21, is_aktif: true },
 ];
@@ -75,6 +76,8 @@ export default function App() {
   const [screen, setScreen] = useState<"dashboard" | "products" | "sales" | "reports">("products");
   const [menuOpen, setMenuOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [customers] = useState(demoCustomers);
+  const [sales, setSales] = useState<Sale[]>(demoSales);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Semua kategori");
   const [status, setStatus] = useState("Semua status");
@@ -107,6 +110,54 @@ export default function App() {
   const notify = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(""), 2800);
+  };
+
+  const createSale = (sale: Sale) => {
+    setSales((current) => [sale, ...current]);
+    setProducts((current) =>
+      current.map((product) => {
+        const line = sale.lines.find((item) => item.productId === product.id);
+        return line ? { ...product, stok: product.stok - line.qty } : product;
+      }),
+    );
+  };
+
+  const cancelSale = (no: string) => {
+    const sale = sales.find((item) => item.no === no);
+    if (!sale || sale.status === "Dibatalkan") return;
+    setSales((current) =>
+      current.map((item) =>
+        item.no === no ? { ...item, status: "Dibatalkan" } : item,
+      ),
+    );
+    setProducts((current) =>
+      current.map((product) => {
+        const line = sale.lines.find((item) => item.productId === product.id);
+        return line ? { ...product, stok: product.stok + line.qty } : product;
+      }),
+    );
+  };
+
+  const completeSale = (no: string, additionalPayment: number) => {
+    const sale = sales.find((item) => item.no === no);
+    if (
+      !sale ||
+      sale.status !== "Tertunda" ||
+      !Number.isInteger(additionalPayment) ||
+      additionalPayment < 0 ||
+      sale.paid + additionalPayment < saleTotal(sale)
+    ) return;
+    setSales((current) =>
+      current.map((item) =>
+        item.no === no
+          ? {
+              ...item,
+              status: "Selesai",
+              paid: item.paid + additionalPayment,
+            }
+          : item,
+      ),
+    );
   };
 
   const openCreate = () => {
@@ -204,7 +255,7 @@ export default function App() {
           </div>
         </header>
 
-        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} products={products} loadingProducts={false} /> : screen === "sales" ? <SalesScreen /> : screen === "reports" ? <ReportsScreen /> : <div className="content">
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} products={products} loadingProducts={false} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onCancel={cancelSale} onComplete={completeSale} /> : screen === "reports" ? <ReportsScreen /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>

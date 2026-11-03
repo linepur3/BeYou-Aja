@@ -1,63 +1,427 @@
-import { useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  formatSaleDate,
+  rupiah,
+  saleTotal,
+  type PaymentMethod,
+  type Sale,
+  type SaleCustomer,
+  type SaleLine,
+  type SaleStatus,
+} from "./salesData";
 
-export default function SalesScreen() {
-  const [notice, setNotice] = useState("");
+type Product = {
+  id: string;
+  sku: string;
+  nama_produk: string;
+  kategori: string;
+  warna: string;
+  ukuran: string;
+  harga_jual: number;
+  stok: number;
+  is_aktif: boolean;
+};
 
-  return <div className="content sales-content">
-    <div className="page-heading">
-      <div>
-        <div className="eyebrow">OPERASIONAL TOKO</div>
-        <h1>Penjualan</h1>
-        <p className="page-description">Telusuri transaksi, periksa detail pembayaran, dan kelola riwayat penjualan.</p>
-      </div>
-      <button className="primary-button" type="button" onClick={() => setNotice("Pembuatan transaksi dilakukan melalui aplikasi Desktop Kasir.")}>
-        <Icon name="plus" size={18} />Transaksi baru
-      </button>
-    </div>
+type Props = {
+  products: Product[];
+  customers: SaleCustomer[];
+  sales: Sale[];
+  onCreate: (sale: Sale) => void;
+  onCancel: (no: string) => void;
+  onComplete: (no: string, additionalPayment: number) => void;
+};
 
-    {notice && <div className="sales-notice" role="status">
-      <span>{notice}</span>
-      <button type="button" onClick={() => setNotice("")} aria-label="Tutup pemberitahuan"><Icon name="close" size={14} /></button>
-    </div>}
+type Screen = "list" | "new" | "detail" | "receipt";
 
-    <div className="sales-data-notice" role="status">
-      <strong>Data transaksi belum tersedia</strong>
-      <span>Riwayat transaksi akan ditampilkan ketika data penjualan tersedia.</span>
-    </div>
+const methods: PaymentMethod[] = ["Tunai", "Debit", "Kredit", "QRIS"];
+const statuses: Array<"Semua status" | SaleStatus> = [
+  "Semua status",
+  "Tertunda",
+  "Selesai",
+  "Dibatalkan",
+];
+const statusClass: Record<SaleStatus, string> = {
+  Tertunda: "pending",
+  Selesai: "done",
+  Dibatalkan: "void",
+};
 
-    <section className="sales-summary-grid" aria-label="Ringkasan penjualan">
-      <article className="sales-summary-card"><span>Total transaksi</span><strong>—</strong><small className="sales-muted">Belum tersedia</small></article>
-      <article className="sales-summary-card"><span>Transaksi selesai</span><strong>—</strong><small className="sales-muted">Belum tersedia</small></article>
-      <article className="sales-summary-card"><span>Dibatalkan</span><strong>—</strong><small className="sales-muted">Belum tersedia</small></article>
-      <article className="sales-summary-card"><span>Omzet tercatat</span><strong>—</strong><small className="sales-muted">Belum tersedia</small></article>
-    </section>
+export default function SalesScreen({
+  products,
+  customers,
+  sales,
+  onCreate,
+  onCancel,
+  onComplete,
+}: Props) {
+  const [screen, setScreen] = useState<Screen>("list");
+  const [selectedNo, setSelectedNo] = useState<string>();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<(typeof statuses)[number]>("Semua status");
+  const [method, setMethod] = useState<"Semua metode" | PaymentMethod>("Semua metode");
+  const [page, setPage] = useState(1);
+  const [customerId, setCustomerId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Tunai");
+  const [saleStatus, setSaleStatus] = useState<"Tertunda" | "Selesai">("Selesai");
+  const [paidInput, setPaidInput] = useState("");
+  const [selectedProductId, setSelectedProductId] = useState("");
+  const [cart, setCart] = useState<SaleLine[]>([]);
+  const [formError, setFormError] = useState("");
+  const [paymentInput, setPaymentInput] = useState("");
+  const [paymentError, setPaymentError] = useState("");
+  const [cancelPrompt, setCancelPrompt] = useState(false);
 
-    <section className="sales-table-card">
-      <div className="sales-toolbar">
-        <label className="sales-search"><Icon name="search" size={17} /><input disabled placeholder="Cari transaksi" aria-label="Cari transaksi" /></label>
-        <div className="sales-filter"><label htmlFor="sales-status">Status</label><select id="sales-status" disabled defaultValue="Semua status"><option>Semua status</option></select><Icon name="down" size={14} /></div>
-        <div className="sales-filter"><label htmlFor="sales-method">Metode bayar</label><select id="sales-method" disabled defaultValue="Semua metode"><option>Semua metode</option></select><Icon name="down" size={14} /></div>
-        <span className="sales-result-count">0 transaksi</span>
-      </div>
-      <div className="table-wrap">
-        <table className="sales-table">
-          <thead><tr><th>NO. TRANSAKSI</th><th>TANGGAL & WAKTU</th><th>PELANGGAN</th><th>ITEM</th><th>TOTAL</th><th>METODE BAYAR</th><th>STATUS</th><th><span className="sr-only">Aksi</span></th></tr></thead>
-          <tbody><tr><td colSpan={8}>
-            <div className="empty-state sales-empty-state">
-              <div className="empty-icon"><Icon name="receipt" size={22} /></div>
-              <strong>Riwayat penjualan belum tersedia</strong>
-              <p>Transaksi akan muncul di sini ketika data penjualan tersedia.</p>
+  const customerName = (id: string) =>
+    customers.find((customer) => customer.id === id)?.name ?? "Pelanggan";
+  const selectedSale = sales.find((sale) => sale.no === selectedNo);
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return [...sales]
+      .filter((sale) => {
+        const searchText = `${sale.no} ${customerName(sale.customerId)}`.toLowerCase();
+        return (
+          (!term || searchText.includes(term)) &&
+          (status === "Semua status" || sale.status === status) &&
+          (method === "Semua metode" || sale.method === method)
+        );
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [sales, query, status, method, customers]);
+
+  const pendingCount = sales.filter((sale) => sale.status === "Tertunda").length;
+  const completedSales = sales.filter((sale) => sale.status === "Selesai");
+  const amountDue = selectedSale
+    ? Math.max(0, saleTotal(selectedSale) - selectedSale.paid)
+    : 0;
+  const cartTotal = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
+
+  const startSale = () => {
+    setCustomerId(customers[0]?.id ?? "");
+    setPaymentMethod("Tunai");
+    setSaleStatus("Selesai");
+    setPaidInput("");
+    setSelectedProductId(products.find((product) => product.is_aktif && product.stok > 0)?.id ?? "");
+    setCart([]);
+    setFormError("");
+    setScreen("new");
+  };
+
+  const addProduct = () => {
+    const product = products.find((item) => item.id === selectedProductId);
+    if (!product || !product.is_aktif || product.stok <= 0) return;
+    setCart((items) => {
+      const current = items.find((item) => item.productId === product.id);
+      if (current) {
+        if (current.qty >= product.stok) return items;
+        return items.map((item) =>
+          item.productId === product.id ? { ...item, qty: item.qty + 1 } : item,
+        );
+      }
+      return [
+        ...items,
+        {
+          productId: product.id,
+          sku: product.sku,
+          name: product.nama_produk,
+          category: product.kategori,
+          color: product.warna,
+          size: product.ukuran,
+          unitPrice: product.harga_jual,
+          qty: 1,
+        },
+      ];
+    });
+    setFormError("");
+  };
+
+  const changeQuantity = (productId: string, quantity: number) => {
+    const stock = products.find((product) => product.id === productId)?.stok ?? 0;
+    if (quantity <= 0) {
+      setCart((items) => items.filter((item) => item.productId !== productId));
+      return;
+    }
+    setCart((items) =>
+      items.map((item) =>
+        item.productId === productId
+          ? { ...item, qty: Math.min(quantity, stock) }
+          : item,
+      ),
+    );
+  };
+
+  const submitSale = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!customerId) return setFormError("Pilih pelanggan untuk transaksi ini.");
+    if (!cart.length) return setFormError("Tambahkan minimal satu produk.");
+    if (
+      cart.some(
+        (line) =>
+          !products.some(
+            (product) =>
+              product.id === line.productId &&
+              product.is_aktif &&
+              product.stok >= line.qty,
+          ),
+      )
+    ) {
+      return setFormError("Stok produk berubah atau tidak lagi mencukupi.");
+    }
+
+    const paid = saleStatus === "Selesai" ? cartTotal : Number(paidInput || 0);
+    if (
+      saleStatus === "Tertunda" &&
+      (!/^\d+$/.test(paidInput || "0") || paid > cartTotal)
+    ) {
+      return setFormError(`Pembayaran awal harus di antara Rp 0 dan ${rupiah(cartTotal)}.`);
+    }
+    const nextNumber =
+      Math.max(0, ...sales.map((sale) => Number(sale.no.replace(/\D/g, "")))) + 1;
+    const newSale: Sale = {
+      no: `PJ-${String(nextNumber).padStart(5, "0")}`,
+      date: new Date().toISOString(),
+      customerId,
+      method: paymentMethod,
+      status: saleStatus,
+      paid,
+      lines: cart,
+    };
+    onCreate(newSale);
+    setSelectedNo(newSale.no);
+    setScreen("detail");
+  };
+
+  const completeSale = () => {
+    const additional = Number(paymentInput);
+    if (!selectedSale || !/^\d+$/.test(paymentInput) || additional < amountDue) {
+      setPaymentError(`Pembayaran tambahan minimal ${rupiah(amountDue)}.`);
+      return;
+    }
+    onComplete(selectedSale.no, additional);
+    setPaymentError("");
+  };
+
+  return (
+    <div className="content sales-content">
+      {screen === "list" && (
+        <>
+          <div className="page-heading">
+            <div>
+              <div className="eyebrow">OPERASIONAL TOKO</div>
+              <h1>Penjualan</h1>
+              <p className="page-description">Catat transaksi demo dan kelola riwayat pembayaran tanpa koneksi backend.</p>
             </div>
-          </td></tr></tbody>
-        </table>
-      </div>
-      <div className="table-footer">
-        <span>Belum ada data transaksi untuk ditampilkan.</span>
-        <div className="pagination"><button type="button" className="page-button" disabled aria-label="Halaman sebelumnya"><Icon name="chevron" size={15} /></button><button type="button" className="page-button current" disabled>1</button><button type="button" className="page-button next-page" disabled aria-label="Halaman berikutnya"><Icon name="chevron" size={15} /></button></div>
-      </div>
-    </section>
-    <footer className="page-footer"><span>BeYou Prestige Apparel</span><span>Riwayat transaksi penjualan</span></footer>
-  </div>;
+            <button className="primary-button" type="button" onClick={startSale}>
+              <Icon name="plus" size={18} /> Transaksi baru
+            </button>
+          </div>
+
+          <section className="sales-summary-grid" aria-label="Ringkasan penjualan">
+            <Summary label="Total transaksi" value={sales.length.toString()} />
+            <Summary label="Transaksi selesai" value={completedSales.length.toString()} />
+            <Summary label="Tertunda" value={pendingCount.toString()} />
+            <Summary
+              label="Omzet tercatat"
+              value={rupiah(completedSales.reduce((sum, sale) => sum + saleTotal(sale), 0))}
+            />
+          </section>
+
+          <section className="sales-table-card">
+            <div className="sales-toolbar">
+              <label className="sales-search">
+                <Icon name="search" size={17} />
+                <input
+                  id="sales-search"
+                  placeholder="Cari no. transaksi atau pelanggan"
+                  aria-label="Cari transaksi"
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setPage(1);
+                  }}
+                />
+              </label>
+              <Filter label="Status">
+                <select
+                  aria-label="Filter status"
+                  value={status}
+                  onChange={(event) => {
+                    setStatus(event.target.value as (typeof statuses)[number]);
+                    setPage(1);
+                  }}
+                >
+                  {statuses.map((item) => <option key={item}>{item}</option>)}
+                </select>
+                <Icon name="down" size={14} />
+              </Filter>
+              <Filter label="Metode bayar">
+                <select
+                  aria-label="Filter metode bayar"
+                  value={method}
+                  onChange={(event) => {
+                    setMethod(event.target.value as "Semua metode" | PaymentMethod);
+                    setPage(1);
+                  }}
+                >
+                  {["Semua metode", ...methods].map((item) => <option key={item}>{item}</option>)}
+                </select>
+                <Icon name="down" size={14} />
+              </Filter>
+              <span className="sales-result-count">{filtered.length} transaksi</span>
+            </div>
+            <div className="table-wrap">
+              <table className="sales-table">
+                <thead>
+                  <tr>
+                    <th>NO. TRANSAKSI</th><th>TANGGAL &amp; WAKTU</th><th>PELANGGAN</th>
+                    <th>ITEM</th><th>TOTAL</th><th>METODE BAYAR</th><th>STATUS</th>
+                    <th><span className="sr-only">Aksi</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.slice((page - 1) * 6, page * 6).map((sale) => (
+                    <tr key={sale.no}>
+                      <td><button className="text-button sales-id" type="button" onClick={() => { setSelectedNo(sale.no); setScreen("detail"); }}>{sale.no}</button></td>
+                      <td className="sales-date">{formatSaleDate(sale.date)}</td>
+                      <td className="sales-customer">{customerName(sale.customerId)}</td>
+                      <td>{sale.lines.reduce((sum, line) => sum + line.qty, 0)}</td>
+                      <td className="sales-amount">{rupiah(saleTotal(sale))}</td>
+                      <td>{sale.method}</td>
+                      <td><span className={`sales-status ${statusClass[sale.status]}`}><span />{sale.status}</span></td>
+                      <td><div className="sales-row-actions"><button type="button" aria-label={`Lihat detail ${sale.no}`} onClick={() => { setSelectedNo(sale.no); setScreen("detail"); }}><Icon name="eye" /></button></div></td>
+                    </tr>
+                  ))}
+                  {filtered.length === 0 && <tr><td colSpan={8}><div className="empty-state sales-empty-state"><div className="empty-icon"><Icon name="receipt" size={22} /></div><strong>Transaksi tidak ditemukan</strong><p>Ubah kata pencarian atau filter yang dipilih.</p></div></td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <div className="table-footer">
+              <span>Menampilkan {filtered.length ? (page - 1) * 6 + 1 : 0}–{Math.min(page * 6, filtered.length)} dari {filtered.length} transaksi</span>
+              <div className="pagination">
+                <button type="button" className="page-button" aria-label="Halaman sebelumnya" disabled={page === 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><Icon name="chevron" size={15} /></button>
+                <button type="button" className="page-button current" disabled>{page}</button>
+                <button type="button" className="page-button next-page" aria-label="Halaman berikutnya" disabled={page * 6 >= filtered.length} onClick={() => setPage((value) => value + 1)}><Icon name="chevron" size={15} /></button>
+              </div>
+            </div>
+          </section>
+          <footer className="page-footer"><span>BeYou Prestige Apparel</span><span>Data demo tersimpan selama halaman terbuka</span></footer>
+        </>
+      )}
+
+      {screen === "new" && (
+        <>
+          <PageHeading eyebrow="TRANSAKSI BARU" title="Catat penjualan" onBack={() => setScreen("list")} />
+          <form className="sales-form-card" onSubmit={submitSale}>
+            <div className="sales-form-section">
+              <h2>Informasi transaksi</h2>
+              <div className="sales-form-grid">
+                <label className="form-field"><span>Pelanggan <b>*</b></span><select value={customerId} onChange={(event) => setCustomerId(event.target.value)}><option value="">Pilih pelanggan</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label>
+                <label className="form-field"><span>Metode bayar</span><select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)}>{methods.map((item) => <option key={item}>{item}</option>)}</select></label>
+              </div>
+              <div className="sales-status-select"><span>Status transaksi</span>{(["Selesai", "Tertunda"] as const).map((item) => <button key={item} type="button" aria-pressed={saleStatus === item} className={saleStatus === item ? "selected" : ""} onClick={() => { setSaleStatus(item); setFormError(""); }}>{item}</button>)}</div>
+            </div>
+            <div className="sales-form-section">
+              <h2>Produk</h2>
+              <div className="sales-add-product">
+                <select aria-label="Pilih produk" value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)}>
+                  {products.filter((product) => product.is_aktif && product.stok > 0).map((product) => <option key={product.id} value={product.id}>{product.nama_produk} · {product.warna}/{product.ukuran} · stok {product.stok}</option>)}
+                </select>
+                <button className="outline-button" type="button" onClick={addProduct}>Tambah produk</button>
+              </div>
+              <div className="table-wrap">
+                <table className="sales-table">
+                  <thead><tr><th>PRODUK</th><th>SKU</th><th>HARGA</th><th>JUMLAH</th><th>SUBTOTAL</th><th /></tr></thead>
+                  <tbody>
+                    {cart.map((item) => {
+                      const stock = products.find((product) => product.id === item.productId)?.stok ?? 0;
+                      return <tr key={item.productId}>
+                        <td>{item.name}<small className="sales-subtitle">{item.color} / {item.size}</small></td>
+                        <td>{item.sku}</td><td>{rupiah(item.unitPrice)}</td>
+                        <td><input className="sales-quantity" type="number" min="1" max={stock} value={item.qty} aria-label={`Jumlah ${item.name}`} onChange={(event) => changeQuantity(item.productId, Number(event.target.value))} /></td>
+                        <td>{rupiah(item.unitPrice * item.qty)}</td>
+                        <td><button className="text-button" type="button" onClick={() => changeQuantity(item.productId, 0)}>Hapus</button></td>
+                      </tr>;
+                    })}
+                    {cart.length === 0 && <tr><td colSpan={6}><p className="sales-cart-empty">Belum ada produk di transaksi.</p></td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <div className="sales-total-row"><span>Total transaksi</span><strong>{rupiah(cartTotal)}</strong></div>
+              {saleStatus === "Tertunda" && <label className="form-field sales-payment-field"><span>Jumlah dibayar saat ini (Rp)</span><input inputMode="numeric" value={paidInput} onChange={(event) => setPaidInput(event.target.value)} placeholder="0" /></label>}
+            </div>
+            {formError && <p className="form-error" role="alert">{formError}</p>}
+            <div className="sales-form-actions"><button className="outline-button" type="button" onClick={() => setScreen("list")}>Kembali</button><button className="primary-button" type="submit">{saleStatus === "Tertunda" ? "Simpan transaksi tertunda" : "Simpan transaksi"}</button></div>
+          </form>
+        </>
+      )}
+
+      {screen === "detail" && selectedSale && (
+        <>
+          <PageHeading eyebrow={selectedSale.no} title="Detail transaksi" onBack={() => setScreen("list")} />
+          <section className="sales-detail-card">
+            <div className="sales-detail-actions">
+              {selectedSale.status === "Tertunda" && <button className="primary-button" type="button" onClick={() => { setPaymentInput(String(amountDue)); setPaymentError(""); }}>Selesaikan pembayaran</button>}
+              {selectedSale.status !== "Dibatalkan" && <button className="danger-button" type="button" onClick={() => setCancelPrompt(true)}>Batalkan transaksi</button>}
+              <button className="outline-button" type="button" disabled={selectedSale.status !== "Selesai"} onClick={() => setScreen("receipt")}>Lihat nota</button>
+            </div>
+            <div className="sales-detail-list">
+              <Detail label="Status"><span className={`sales-status ${statusClass[selectedSale.status]}`}><span />{selectedSale.status}</span></Detail>
+              <Detail label="Tanggal penjualan">{formatSaleDate(selectedSale.date)}</Detail>
+              <Detail label="Pelanggan">{customerName(selectedSale.customerId)}</Detail>
+              <Detail label="Metode bayar">{selectedSale.method}</Detail>
+            </div>
+            <div className="table-wrap">
+              <table className="sales-table"><thead><tr><th>PRODUK</th><th>SKU</th><th>HARGA</th><th>QTY</th><th>SUBTOTAL</th></tr></thead>
+                <tbody>{selectedSale.lines.map((line) => <tr key={line.productId}><td>{line.name}<small className="sales-subtitle">{line.color} / {line.size}</small></td><td>{line.sku}</td><td>{rupiah(line.unitPrice)}</td><td>{line.qty}</td><td>{rupiah(line.unitPrice * line.qty)}</td></tr>)}</tbody>
+              </table>
+            </div>
+            <div className="sales-payment-summary">
+              <Detail label="Total">{rupiah(saleTotal(selectedSale))}</Detail>
+              <Detail label="Jumlah dibayar">{rupiah(selectedSale.paid)}</Detail>
+              {selectedSale.status === "Tertunda" && <Detail label="Sisa pembayaran">{rupiah(amountDue)}</Detail>}
+              {selectedSale.status === "Selesai" && <Detail label="Kembalian">{rupiah(Math.max(0, selectedSale.paid - saleTotal(selectedSale)))}</Detail>}
+            </div>
+            {selectedSale.status === "Tertunda" && paymentInput !== "" && (
+              <div className="sales-complete-panel">
+                <label className="form-field"><span>Pembayaran diterima sekarang (Rp)</span><input inputMode="numeric" value={paymentInput} onChange={(event) => setPaymentInput(event.target.value)} /></label>
+                {paymentError && <p className="form-error" role="alert">{paymentError}</p>}
+                <button className="primary-button" type="button" onClick={completeSale}>Tandai selesai</button>
+              </div>
+            )}
+          </section>
+          {cancelPrompt && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCancelPrompt(false); }}><section className="product-modal sales-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title"><div className="modal-header"><div><div className="eyebrow">KONFIRMASI</div><h2 id="cancel-title">Batalkan transaksi?</h2><p>Stok produk pada transaksi ini akan dikembalikan.</p></div><button className="icon-button modal-close" type="button" aria-label="Tutup" onClick={() => setCancelPrompt(false)}><Icon name="close" /></button></div><div className="modal-footer"><span /><div><button className="outline-button" type="button" onClick={() => setCancelPrompt(false)}>Kembali</button><button className="danger-button" type="button" onClick={() => { onCancel(selectedSale.no); setCancelPrompt(false); }}>Batalkan transaksi</button></div></div></section></div>}
+        </>
+      )}
+
+      {screen === "receipt" && selectedSale && (
+        <section className="sales-receipt">
+          <PageHeading eyebrow="NOTA PENJUALAN" title={selectedSale.no} onBack={() => setScreen("detail")} />
+          <div className="sales-receipt-body">
+            <h2>BeYou Prestige Apparel</h2><p>Nota penjualan pelanggan</p>
+            <Detail label="No. transaksi">{selectedSale.no}</Detail><Detail label="Tanggal">{formatSaleDate(selectedSale.date)}</Detail><Detail label="Pelanggan">{customerName(selectedSale.customerId)}</Detail>
+            <div className="table-wrap"><table className="sales-table"><thead><tr><th>PRODUK</th><th>QTY</th><th>SUBTOTAL</th></tr></thead><tbody>{selectedSale.lines.map((line) => <tr key={line.productId}><td>{line.name}<small className="sales-subtitle">{line.color} / {line.size}</small></td><td>{line.qty}</td><td>{rupiah(line.qty * line.unitPrice)}</td></tr>)}</tbody></table></div>
+            <div className="sales-total-row"><span>Total dibayar · {selectedSale.method}</span><strong>{rupiah(selectedSale.paid)}</strong></div>
+            <div className="sales-form-actions no-print"><button className="outline-button" type="button" onClick={() => setScreen("detail")}>Kembali</button><button className="primary-button" type="button" onClick={() => window.print()}>Cetak nota</button></div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Summary({ label, value }: { label: string; value: string }) {
+  return <article className="sales-summary-card"><span>{label}</span><strong>{value}</strong><small>Data demo penjualan</small></article>;
+}
+
+function Filter({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="sales-filter"><label>{label}</label>{children}</div>;
+}
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><span>{label}</span><strong>{children}</strong></div>;
+}
+
+function PageHeading({ eyebrow, title, onBack }: { eyebrow: string; title: string; onBack: () => void }) {
+  return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1></div><button className="outline-button" type="button" onClick={onBack}>Kembali</button></div>;
 }
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
@@ -68,6 +432,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
     plus: <><path d="M12 5v14M5 12h14" /></>,
     receipt: <><path d="M4 3h16v18l-3-2-3 2-4-2-3 2-3-2V3Z" /><path d="M8 8h8M8 12h8M8 16h4" /></>,
     chevron: <path d="m9 18 6-6-6-6" />,
+    eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></>,
   };
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] ?? paths.search}</svg>;
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] ?? paths.receipt}</svg>;
 }
