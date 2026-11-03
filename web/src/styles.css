@@ -778,6 +778,8 @@ td {
 
 
 /* ReportsScreen component styles */
+.report-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.report-export-button { gap: 7px; }
 .report-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -829,6 +831,8 @@ td {
 .report-table-panel .table-wrap { overflow-x: auto; }
 .report-table-panel table { min-width: 620px; }
 @media (max-width: 760px) {
+  .report-heading-actions { width: 100%; }
+  .report-heading-actions > button { flex: 1; }
   .report-toolbar { align-items: stretch; flex-direction: column; }
   .report-toolbar label { min-width: 0; }
   .report-preview-note { margin-left: 0; padding: 0; }
