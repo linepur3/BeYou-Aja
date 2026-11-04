@@ -368,7 +368,7 @@ export default function App() {
             <div className="profile-copy"><strong>Admin</strong><span>BeYou Aja</span></div>
             <button className="profile-menu" type="button" aria-label="Opsi akun" onClick={() => notify("Pengaturan akun belum tersedia.")}><Icon name="more" size={18} /></button>
           </div>
-          <p className="sidebar-footnote">Beyou Aja</p>
+          <p className="sidebar-footnote">Beyou Prestige Apparel</p>
         </div>
       </aside>
 
