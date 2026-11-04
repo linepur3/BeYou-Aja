@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   formatSaleDate,
   rupiah,
@@ -31,6 +31,7 @@ type Props = {
   customers: SaleCustomer[];
   sales: Sale[];
   onCreate: (sale: Sale, newCustomer?: SaleCustomer) => void;
+  onNotify: (message: string) => void;
   onCancel: (no: string) => void;
   onComplete: (no: string, additionalPayment: number) => void;
   initialSelectedNo?: string;
@@ -60,6 +61,7 @@ export default function SalesScreen({
   customers,
   sales,
   onCreate,
+  onNotify,
   onCancel,
   onComplete,
   initialSelectedNo,
@@ -76,6 +78,9 @@ export default function SalesScreen({
   const [page, setPage] = useState(1);
   const [saleSort, setSaleSort] = useState<{ key: SaleSortKey; direction: "asc" | "desc" } | null>(null);
   const [customerId, setCustomerId] = useState("");
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerListOpen, setCustomerListOpen] = useState(false);
+  const [highlightedCustomerIndex, setHighlightedCustomerIndex] = useState(0);
   const [customerMode, setCustomerMode] = useState<"existing" | "new">("existing");
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "", address: "" });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Tunai");
@@ -163,6 +168,12 @@ export default function SalesScreen({
     };
     return visible.sort(comparators[productSort]);
   }, [products, productQuery, productSort]);
+  const filteredCustomers = useMemo(() => {
+    const term = customerQuery.trim().toLocaleLowerCase("id");
+    return customers.filter((customer) =>
+      !term || `${customer.name} ${customer.phone}`.toLocaleLowerCase("id").includes(term),
+    );
+  }, [customers, customerQuery]);
 
   const pendingCount = sales.filter((sale) => sale.status === "Tertunda").length;
   const completedSales = sales.filter((sale) => sale.status === "Selesai");
@@ -172,7 +183,11 @@ export default function SalesScreen({
   const cartTotal = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
 
   const startSale = () => {
-    setCustomerId(customers[0]?.id ?? "");
+    const firstCustomer = customers[0];
+    setCustomerId(firstCustomer?.id ?? "");
+    setCustomerQuery(firstCustomer ? `${firstCustomer.name} · ${firstCustomer.phone}` : "");
+    setCustomerListOpen(false);
+    setHighlightedCustomerIndex(0);
     setCustomerMode("existing");
     setNewCustomer({ name: "", phone: "", address: "" });
     setPaymentMethod("Tunai");
@@ -229,6 +244,9 @@ export default function SalesScreen({
 
   const submitSale = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saleStatus === "Tertunda" && paymentMethod !== "Tunai") {
+      return setFormError("Transaksi tertunda hanya dapat menggunakan metode pembayaran Tunai.");
+    }
     if (customerMode === "existing" && !customerId) return setFormError("Pilih pelanggan untuk transaksi ini.");
     if (customerMode === "new" && (!newCustomer.name.trim() || !newCustomer.phone.trim())) {
       return setFormError("Isi nama dan nomor telepon pelanggan baru.");
@@ -277,13 +295,46 @@ export default function SalesScreen({
       lines: cart,
     };
     onCreate(newSale, createdCustomer);
+    onNotify(`Transaksi ${newSale.no} berhasil dibuat.`);
     setSelectedNo(newSale.no);
     setScreen("detail");
   };
 
+  const selectCustomer = (customer: SaleCustomer) => {
+    setCustomerId(customer.id);
+    setCustomerQuery(`${customer.name} · ${customer.phone}`);
+    setCustomerListOpen(false);
+    setHighlightedCustomerIndex(0);
+    setFormError("");
+  };
+
+  const handleCustomerKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      setCustomerListOpen(false);
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setCustomerListOpen(true);
+      if (!filteredCustomers.length) return;
+      setHighlightedCustomerIndex((current) => event.key === "ArrowDown"
+        ? (current + 1) % filteredCustomers.length
+        : (current - 1 + filteredCustomers.length) % filteredCustomers.length);
+      return;
+    }
+    if (event.key === "Enter" && customerListOpen && filteredCustomers.length) {
+      event.preventDefault();
+      selectCustomer(filteredCustomers[highlightedCustomerIndex] ?? filteredCustomers[0]);
+    }
+  };
+
   const completeSale = () => {
+    if (!selectedSale || selectedSale.method !== "Tunai") {
+      setPaymentError("Transaksi tertunda hanya berlaku untuk pembayaran Tunai.");
+      return;
+    }
     const additional = Number(paymentInput);
-    if (!selectedSale || !/^\d+$/.test(paymentInput) || additional < amountDue) {
+    if (!/^\d+$/.test(paymentInput) || additional < amountDue) {
       setPaymentError(`Pembayaran tambahan minimal ${rupiah(amountDue)}.`);
       return;
     }
@@ -534,7 +585,52 @@ export default function SalesScreen({
                   <button type="button" aria-pressed={customerMode === "new"} className={customerMode === "new" ? "selected" : ""} onClick={() => { setCustomerMode("new"); setFormError(""); }}>Pelanggan baru</button>
                 </div>
                 {customerMode === "existing"
-                  ? <label className="form-field"><span>Pilih pelanggan <b>*</b></span><select value={customerId} onChange={(event) => setCustomerId(event.target.value)}><option value="">Pilih pelanggan</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} · {customer.phone}</option>)}</select></label>
+                  ? <div className="form-field sales-customer-picker">
+                    <span id="sales-customer-label">Pilih pelanggan <b>*</b></span>
+                    <input
+                      id="sales-customer-search"
+                      aria-labelledby="sales-customer-label"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded={customerListOpen}
+                      aria-controls="sales-customer-options"
+                      aria-activedescendant={customerListOpen && filteredCustomers[highlightedCustomerIndex] ? `sales-customer-option-${filteredCustomers[highlightedCustomerIndex].id}` : undefined}
+                      autoComplete="off"
+                      value={customerQuery}
+                      placeholder="Ketik nama atau nomor telepon"
+                      onFocus={(event) => {
+                        if (customerId) event.currentTarget.select();
+                        setCustomerListOpen(true);
+                      }}
+                      onBlur={() => window.setTimeout(() => setCustomerListOpen(false), 120)}
+                      onKeyDown={handleCustomerKeyDown}
+                      onChange={(event) => {
+                        setCustomerQuery(event.target.value);
+                        setCustomerId("");
+                        setCustomerListOpen(true);
+                        setHighlightedCustomerIndex(0);
+                        setFormError("");
+                      }}
+                    />
+                    {customerListOpen && <div className="sales-customer-options" id="sales-customer-options" role="listbox" aria-label="Pelanggan terdaftar">
+                      {filteredCustomers.length
+                        ? filteredCustomers.map((customer, index) => (
+                          <button
+                            id={`sales-customer-option-${customer.id}`}
+                            key={customer.id}
+                            type="button"
+                            role="option"
+                            aria-selected={customer.id === customerId}
+                            className={index === highlightedCustomerIndex ? "highlighted" : ""}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => selectCustomer(customer)}
+                          >
+                            <strong>{customer.name}</strong><small>{customer.phone}</small>
+                          </button>
+                        ))
+                        : <div className="sales-customer-empty">Pelanggan tidak ditemukan.</div>}
+                    </div>}
+                  </div>
                   : <div className="sales-new-customer-fields">
                     <label className="form-field"><span>Nama pelanggan <b>*</b></span><input value={newCustomer.name} onChange={(event) => setNewCustomer((current) => ({ ...current, name: event.target.value }))} placeholder="Nama lengkap" /></label>
                     <label className="form-field"><span>Nomor telepon <b>*</b></span><input type="tel" value={newCustomer.phone} onChange={(event) => setNewCustomer((current) => ({ ...current, phone: event.target.value }))} placeholder="08xx-xxxx-xxxx" /></label>
@@ -545,9 +641,17 @@ export default function SalesScreen({
               <div className="sales-checkout-section">
                 <h3>Metode pembayaran</h3>
                 <div className="sales-payment-methods" role="group" aria-label="Metode pembayaran">
-                  {methods.map((item) => <button key={item} type="button" aria-pressed={paymentMethod === item} className={paymentMethod === item ? "selected" : ""} onClick={() => setPaymentMethod(item)}>{item}</button>)}
+                  {methods.map((item) => <button key={item} type="button" aria-pressed={paymentMethod === item} className={paymentMethod === item ? "selected" : ""} onClick={() => {
+                    setPaymentMethod(item);
+                    if (item !== "Tunai" && saleStatus === "Tertunda") {
+                      setSaleStatus("Selesai");
+                      setPaidInput("");
+                    }
+                    setFormError("");
+                  }}>{item}</button>)}
                 </div>
-                <div className="sales-status-select"><span>Status transaksi</span>{(["Selesai", "Tertunda"] as const).map((item) => <button key={item} type="button" aria-pressed={saleStatus === item} className={saleStatus === item ? "selected" : ""} onClick={() => { setSaleStatus(item); setFormError(""); }}>{item}</button>)}</div>
+                <div className="sales-status-select"><span>Status transaksi</span>{(["Selesai", "Tertunda"] as const).map((item) => <button key={item} type="button" disabled={item === "Tertunda" && paymentMethod !== "Tunai"} aria-pressed={saleStatus === item} className={saleStatus === item ? "selected" : ""} onClick={() => { setSaleStatus(item); setFormError(""); }}>{item}</button>)}</div>
+                {paymentMethod !== "Tunai" && <small className="sales-pending-hint">Transaksi tertunda hanya tersedia untuk pembayaran Tunai.</small>}
                 {saleStatus === "Tertunda"
                   ? <label className="form-field sales-payment-field"><span>Jumlah dibayar saat ini (Rp)</span><input inputMode="numeric" value={paidInput} onChange={(event) => setPaidInput(event.target.value)} placeholder="0" /></label>
                   : paymentMethod === "Tunai" && <label className="form-field sales-payment-field"><span>Uang diterima (Rp)</span><input inputMode="numeric" value={paidInput} onChange={(event) => setPaidInput(event.target.value)} placeholder={String(cartTotal)} /></label>}
@@ -609,10 +713,16 @@ export default function SalesScreen({
         <section className="sales-receipt">
           <PageHeading eyebrow="NOTA PENJUALAN" title={selectedSale.no} onBack={() => setScreen("detail")} />
           <div className="sales-receipt-body">
-            <h2>BeYou Prestige Apparel</h2><p>Nota penjualan pelanggan</p>
-            <Detail label="No. transaksi">{selectedSale.no}</Detail><Detail label="Tanggal">{formatSaleDate(selectedSale.date)}</Detail><Detail label="Pelanggan">{customerName(selectedSale.customerId)}</Detail>
-            <div className="table-wrap"><table className="sales-table"><thead><tr><th>PRODUK</th><th>QTY</th><th>SUBTOTAL</th></tr></thead><tbody>{selectedSale.lines.map((line) => <tr key={line.productId}><td>{line.name}<small className="sales-subtitle">{line.color} / {line.size}</small></td><td>{line.qty}</td><td>{rupiah(line.qty * line.unitPrice)}</td></tr>)}</tbody></table></div>
-            <div className="sales-total-row"><span>Total dibayar · {selectedSale.method}</span><strong>{rupiah(selectedSale.paid)}</strong></div>
+            <header className="sales-receipt-header"><h2>BeYou Prestige Apparel</h2><p>Nota penjualan pelanggan</p></header>
+            <div className="sales-receipt-meta">
+              <Detail label="No. transaksi">{selectedSale.no}</Detail><Detail label="Tanggal">{formatSaleDate(selectedSale.date)}</Detail><Detail label="Pelanggan">{customerName(selectedSale.customerId)}</Detail><Detail label="Metode pembayaran">{selectedSale.method}</Detail>
+            </div>
+            <div className="table-wrap sales-receipt-items"><table className="sales-table"><thead><tr><th>PRODUK</th><th>QTY</th><th>SUBTOTAL</th></tr></thead><tbody>{selectedSale.lines.map((line) => <tr key={line.productId}><td>{line.name}<small className="sales-subtitle">{line.color} / {line.size}</small></td><td>{line.qty}</td><td>{rupiah(line.qty * line.unitPrice)}</td></tr>)}</tbody></table></div>
+            <div className="sales-receipt-summary">
+              <div><span>Total transaksi</span><strong>{rupiah(saleTotal(selectedSale))}</strong></div>
+              <div><span>{selectedSale.method === "Tunai" ? "Uang diterima" : "Total dibayar"} · {selectedSale.method}</span><strong>{rupiah(selectedSale.paid)}</strong></div>
+              {selectedSale.method === "Tunai" && <div className="sales-receipt-change"><span>Kembalian</span><strong>{rupiah(Math.max(0, selectedSale.paid - saleTotal(selectedSale)))}</strong></div>}
+            </div>
             <div className="sales-form-actions no-print"><button className="outline-button" type="button" onClick={() => setScreen("detail")}>Kembali</button><button className="primary-button" type="button" onClick={() => window.print()}>Cetak nota</button></div>
           </div>
         </section>
