@@ -7,6 +7,7 @@ Ringkasan ini mengikuti rancangan data dalam dokumen tugas PBAD. Gunakan sebagai
 - Harga dan nominal transaksi bertipe `INTEGER` dalam rupiah bulat.
 - `tanggal_penjualan` disimpan sebagai teks ISO 8601.
 - Satu baris Produk merepresentasikan satu SKU/kombinasi model, warna, dan ukuran.
+- File gambar produk disimpan di layanan penyimpanan file; SQLite hanya menyimpan URL/path pada `gambar_url`.
 - Harga satuan disalin ke Penjualan Detail ketika transaksi dibuat.
 - Semua client menggunakan REST API, bukan akses langsung ke SQLite.
 
@@ -19,9 +20,15 @@ Ringkasan ini mengikuti rancangan data dalam dokumen tugas PBAD. Gunakan sebagai
 | `kategori` | TEXT | Kategori |
 | `warna` | TEXT | Warna |
 | `ukuran` | TEXT | Ukuran |
+| `gambar_url` | TEXT | Opsional; URL/path gambar produk, `NULL` jika belum ada |
 | `harga_jual` | INTEGER | Rupiah bulat, >= 0 |
 | `stok` | INTEGER | Bilangan bulat, >= 0 |
 | `is_aktif` | INTEGER | 1 aktif, 0 nonaktif |
+
+Untuk database yang sudah dibuat sebelum `gambar_url` ditambahkan, jalankan migrasi satu kali:
+```sql
+ALTER TABLE produk ADD COLUMN gambar_url TEXT;
+```
 
 ## Pelanggan
 | Atribut | Tipe | Aturan awal |
