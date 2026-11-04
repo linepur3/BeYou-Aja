@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import DashboardScreen from "./DashboardScreen";
 import SalesScreen from "./SalesScreen";
 import ReportsScreen from "./ReportsScreen";
@@ -70,9 +70,9 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return <svg {...common}>{paths[name] ?? paths.box}</svg>;
 }
 
-function ProductGlyph({ category }: { category: string }) {
+function ProductGlyph({ category, image }: { category: string; image?: string }) {
   const mark = category === "Hoodie" ? "H" : category === "Kemeja" ? "K" : category === "Jaket" ? "J" : category === "Aksesori" ? "A" : "T";
-  return <div className={"product-glyph glyph-" + category.toLowerCase()} aria-hidden="true"><span>{mark}</span></div>;
+  return <div className={"product-glyph glyph-" + category.toLowerCase()} aria-hidden="true">{image ? <img src={image} alt="" /> : <span>{mark}</span>}</div>;
 }
 
 export default function App() {
@@ -100,6 +100,9 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
+  const [productImages, setProductImages] = useState<Record<string, string>>({});
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const imageReadId = useRef(0);
   const [formError, setFormError] = useState("");
   const [toast, setToast] = useState("");
   const selectedProduct = products.find((product) => product.id === selectedProductId);
@@ -240,17 +243,57 @@ export default function App() {
   };
 
   const openCreate = () => {
+    imageReadId.current += 1;
     setEditing(null);
     setForm(emptyForm);
+    setImagePreview(null);
     setFormError("");
     setModalOpen(true);
   };
 
   const openEdit = (product: Product) => {
+    imageReadId.current += 1;
     setEditing(product);
     setForm({ sku: product.sku, nama_produk: product.nama_produk, kategori: product.kategori, warna: product.warna, ukuran: product.ukuran, harga_jual: product.harga_jual, stok: product.stok, is_aktif: product.is_aktif });
+    setImagePreview(productImages[product.id] ?? null);
     setFormError("");
     setModalOpen(true);
+  };
+
+  const closeProductModal = () => {
+    imageReadId.current += 1;
+    setModalOpen(false);
+    setImagePreview(null);
+  };
+
+  const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    const readId = ++imageReadId.current;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setFormError("Pilih gambar berformat JPG, PNG, atau WebP.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setFormError("Ukuran gambar maksimal 2 MB.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (readId !== imageReadId.current) return;
+      if (typeof reader.result !== "string") {
+        setFormError("Gambar tidak dapat dibaca. Coba pilih file lain.");
+        return;
+      }
+      setImagePreview(reader.result);
+      setFormError("");
+    };
+    reader.onerror = () => {
+      if (readId === imageReadId.current) setFormError("Gambar tidak dapat dibaca. Coba pilih file lain.");
+    };
+    reader.readAsDataURL(file);
   };
 
   const openProductDetail = (product: Product) => {
@@ -287,14 +330,21 @@ export default function App() {
 
     if (editing) {
       setProducts((current) => current.map((product) => product.id === editing.id ? { ...product, ...form, sku, nama_produk: name } : product));
+      setProductImages((current) => {
+        if (imagePreview) return { ...current, [editing.id]: imagePreview };
+        const remaining = { ...current };
+        delete remaining[editing.id];
+        return remaining;
+      });
       notify("Perubahan produk disimpan.");
     } else {
       const newProduct: Product = { ...form, sku, nama_produk: name, id: "PRD-" + String(Date.now()).slice(-6) };
       setProducts((current) => [newProduct, ...current]);
+      if (imagePreview) setProductImages((current) => ({ ...current, [newProduct.id]: imagePreview }));
       setPage(1);
       notify("Produk berhasil ditambahkan.");
     }
-    setModalOpen(false);
+    closeProductModal();
   };
 
   const toggleStatus = (product: Product) => {
@@ -397,7 +447,7 @@ export default function App() {
           </button>
         </div>}
 
-        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onCancel={cancelSale} onComplete={completeSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} /> : <div className="content">
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onCancel={cancelSale} onComplete={completeSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} image={productImages[selectedProduct.id]} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>
@@ -504,7 +554,7 @@ export default function App() {
                       <td><input type="checkbox" aria-label={"Pilih " + product.nama_produk} checked={selectedProductIds.includes(product.id)} onChange={() => setSelectedProductIds((current) => current.includes(product.id)
                         ? current.filter((id) => id !== product.id)
                         : [...current, product.id])} /></td>
-                      <td><div className="product-cell"><ProductGlyph category={product.kategori} /><div className="product-info"><strong><button className="product-detail-link" type="button" onClick={() => openProductDetail(product)}>{product.nama_produk}</button></strong><span>{product.sku}</span></div></div></td>
+                      <td><div className="product-cell"><ProductGlyph category={product.kategori} image={productImages[product.id]} /><div className="product-info"><strong><button className="product-detail-link" type="button" onClick={() => openProductDetail(product)}>{product.nama_produk}</button></strong><span>{product.sku}</span></div></div></td>
                       <td><span className="category-label">{product.kategori}</span></td>
                       <td><div className="variant-cell"><span className={"color-dot color-" + product.warna.toLowerCase().replaceAll(" ", "-")} /><span>{product.warna}</span></div></td>
                       <td>{product.ukuran}</td>
@@ -532,12 +582,24 @@ export default function App() {
         </div>}
       </main>
 
-      {modalOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}>
+      {modalOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeProductModal(); }}>
         <section className="product-modal product-modal-wide" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
-          <div className="modal-header"><div><span className="eyebrow">{editing ? "PERBARUI KATALOG" : "KATALOG PRODUK"}</span><h2 id="product-modal-title">{editing ? "Edit produk" : "Tambah produk"}</h2><p>{editing ? "Perbarui informasi produk yang dipilih." : "Isi informasi berikut untuk menambahkan produk ke katalog."}</p></div><button className="icon-button modal-close" type="button" onClick={() => setModalOpen(false)} aria-label="Tutup"><Icon name="close" size={19} /></button></div>
+          <div className="modal-header"><div><span className="eyebrow">{editing ? "PERBARUI KATALOG" : "KATALOG PRODUK"}</span><h2 id="product-modal-title">{editing ? "Edit produk" : "Tambah produk"}</h2><p>{editing ? "Perbarui informasi produk yang dipilih." : "Isi informasi berikut untuk menambahkan produk ke katalog."}</p></div><button className="icon-button modal-close" type="button" onClick={closeProductModal} aria-label="Tutup"><Icon name="close" size={19} /></button></div>
           <form className="product-modal-form" onSubmit={handleSave}>
             <div className="form-grid product-form-grid">
               <label className="form-field full-field"><span>Nama produk <b>*</b></span><input autoFocus value={form.nama_produk} onChange={(event) => setForm({ ...form, nama_produk: event.target.value })} placeholder="Contoh: Essential Cotton Tee" required /></label>
+              <div className="form-field full-field">
+                <span>Gambar produk <small>(opsional)</small></span>
+                <div className="product-image-upload">
+                  <div className="product-image-preview">{imagePreview ? <img src={imagePreview} alt="Pratinjau gambar produk" /> : <><Icon name="box" size={24} /><span>Belum ada gambar</span></>}</div>
+                  <div className="product-image-actions">
+                    <label className="outline-button" htmlFor="product-image-input">{imagePreview ? "Ganti gambar" : "Pilih gambar"}</label>
+                    <input id="product-image-input" className="product-image-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImageChange} />
+                    {imagePreview && <button className="clear-filter" type="button" onClick={() => { imageReadId.current += 1; setImagePreview(null); setFormError(""); }}>Hapus gambar</button>}
+                    <small>JPG, PNG, atau WebP · Maks. 2 MB. Gambar hanya tersimpan selama sesi demo.</small>
+                  </div>
+                </div>
+              </div>
               <label className="form-field"><span>Kategori <b>*</b></span><select value={form.kategori} onChange={(event) => setForm({ ...form, kategori: event.target.value })}><option>Kaos</option><option>Hoodie</option><option>Kemeja</option><option>Jaket</option><option>Aksesori</option></select></label>
               <div className="form-field"><span>Status produk</span><div className="product-status-options" role="group" aria-label="Status produk"><button type="button" aria-pressed={form.is_aktif} className={form.is_aktif ? "selected" : ""} onClick={() => setForm({ ...form, is_aktif: true })}>Aktif</button><button type="button" aria-pressed={!form.is_aktif} className={!form.is_aktif ? "selected" : ""} onClick={() => setForm({ ...form, is_aktif: false })}>Nonaktif</button></div></div>
               <label className="form-field"><span>Warna <b>*</b></span><select value={form.warna} onChange={(event) => setForm({ ...form, warna: event.target.value })} required><option value="">Pilih warna</option>{Array.from(new Set([...productColorOptions, ...(form.warna && !productColorOptions.includes(form.warna) ? [form.warna] : [])])).map((colorOption) => <option key={colorOption}>{colorOption}</option>)}</select></label>
@@ -553,7 +615,7 @@ export default function App() {
               <label className="form-field"><span>{editing ? "Stok" : "Stok awal"} <b>*</b></span><input type="number" min="0" step="1" value={form.stok} onChange={(event) => setForm({ ...form, stok: Number(event.target.value) })} required /></label>
             </div>
             {formError && <p className="form-error" role="alert">{formError}</p>}
-            <div className="modal-footer"><span><b>*</b> Wajib diisi</span><div><button className="outline-button" type="button" onClick={() => setModalOpen(false)}>Batal</button><button className="primary-button" type="submit">{editing ? "Simpan perubahan" : "Simpan produk"}</button></div></div>
+            <div className="modal-footer"><span><b>*</b> Wajib diisi</span><div><button className="outline-button" type="button" onClick={closeProductModal}>Batal</button><button className="primary-button" type="submit">{editing ? "Simpan perubahan" : "Simpan produk"}</button></div></div>
           </form>
         </section>
       </div>}
@@ -565,12 +627,14 @@ export default function App() {
 
 function ProductDetailScreen({
   product,
+  image,
   sales,
   onBack,
   onEdit,
   onOpenSale,
 }: {
   product: Product;
+  image?: string;
   sales: Sale[];
   onBack: () => void;
   onEdit: () => void;
@@ -600,7 +664,7 @@ function ProductDetailScreen({
 
       <section className="product-detail-hero" aria-label="Informasi produk">
         <div className="product-detail-identity">
-          <ProductGlyph category={product.kategori} />
+          <ProductGlyph category={product.kategori} image={image} />
           <div>
             <span className="product-detail-sku">{product.sku}</span>
             <h2>{product.nama_produk}</h2>

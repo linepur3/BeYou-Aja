@@ -157,7 +157,8 @@ h1 { margin: 0; color: #203047; font-size: 27px; line-height: 1.25; letter-spaci
 .search-field input::placeholder { color: #a2adba; }
 .search-field button { display: grid; place-items: center; padding: 2px; color: #8391a1; background: transparent; border: 0; }
 .select-wrap { height: 36px; display: flex; align-items: center; gap: 7px; padding: 0 9px; color: #8492a1; border: 1px solid #dfe7ef; border-radius: 7px; background: #fff; }
-.select-wrap select { max-width: 145px; color: #596b7e; background: transparent; border: 0; outline: 0; font-size: 11px; appearance: none; cursor: pointer; }
+.select-wrap select { max-width: 145px; padding-left: 8px; color: #596b7e; background: transparent; border: 0; outline: 0; font-size: 11px; appearance: none; cursor: pointer; }
+.select-wrap select option, .sales-filter select option, .reports-field select option, .report-toolbar select option { padding: 6px 10px; }
 .select-wrap select:focus-visible { outline: none; }
 .clear-filter { padding: 7px 3px; color: var(--color-primary-strong); background: transparent; border: 0; font-size: 11px; font-weight: 600; white-space: nowrap; }
 
@@ -283,6 +284,15 @@ tbody tr:hover { background: #fbfdff; }
 .product-sku-field { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 7px; }
 .product-sku-field small { color: #8290a1; font-size: 10px; line-height: 1.5; }
 .sku-suggestion-button { min-height: 39px; flex: 0 0 auto; white-space: nowrap; }
+.product-image-upload { display: flex; align-items: center; gap: 14px; min-height: 112px; padding: 10px; border: 1px dashed #d3dde9; border-radius: 8px; background: #fbfdff; }
+.product-image-upload:focus-within { outline: 3px solid rgb(63 120 179 / .18); outline-offset: 2px; }
+.product-image-preview { display: grid; place-items: center; flex: 0 0 auto; width: 90px; height: 90px; overflow: hidden; border: 1px solid #e2eaf3; border-radius: 7px; background: #f3f7fb; color: #8797aa; }
+.product-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.product-image-preview > span { margin-top: 5px; font-size: 9px; }
+.product-image-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.product-image-actions > label { min-height: 34px; padding: 0 11px; font-size: 10px; cursor: pointer; }
+.product-image-actions > small { flex-basis: 100%; color: #8290a1; font-size: 10px; line-height: 1.5; }
+.product-image-input { position: absolute; width: 1px !important; height: 1px !important; padding: 0 !important; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
 .form-error { margin: -6px 0 14px; padding: 9px 11px; color: #b84851; background: #fff1f2; border: 1px solid #f4d7da; border-radius: 6px; font-size: 11px; }
 .modal-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 17px; border-top: 1px solid #edf1f5; }
 .modal-footer > span { color: #95a1ae; font-size: 10px; }
@@ -559,6 +569,7 @@ td {
   border-radius: 8px;
   background: #f7fafd;
 }
+.product-glyph img { width: 100%; height: 100%; object-fit: cover; }
 .product-info strong { color: #263a55; font-size: 12px; }
 .product-info span { color: #7c8fa9; font-size: 10px; }
 .category-label { background: #f2f6fb; color: #667d99; }
@@ -711,7 +722,7 @@ td {
 .sales-search input::placeholder { color: #98a4b3; }
 .sales-filter { position: relative; display: flex; align-items: center; gap: 8px; height: 39px; padding: 0 10px; border: 1px solid #d3dde9; border-radius: 8px; color: #8290a1; }
 .sales-filter label { font-size: 10px; white-space: nowrap; }
-.sales-filter select { max-width: 120px; appearance: none; border: 0; outline: 0; padding-right: 12px; background: transparent; color: #33445a; font: inherit; font-size: 11px; cursor: pointer; }
+.sales-filter select { max-width: 120px; appearance: none; border: 0; outline: 0; padding: 0 20px 0 8px; background: transparent; color: #33445a; font: inherit; font-size: 11px; cursor: pointer; }
 .sales-filter > svg { position: absolute; right: 8px; pointer-events: none; }
 .sales-filter select { padding-right: 20px; }
 .sales-date-filter { display: flex; align-items: center; gap: 7px; height: 39px; padding: 0 9px; border: 1px solid #d3dde9; border-radius: 8px; color: #8290a1; font-size: 10px; white-space: nowrap; }
