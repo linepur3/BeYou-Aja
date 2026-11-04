@@ -79,6 +79,7 @@ export default function App() {
   const [storageIssue, setStorageIssue] = useState<StorageIssue | null>(loadedDemoState.issue);
   const [persistenceEnabled, setPersistenceEnabled] = useState(loadedDemoState.issue === null);
   const [query, setQuery] = useState("");
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [category, setCategory] = useState("Semua kategori");
   const [status, setStatus] = useState("Semua status");
   const [stock, setStock] = useState("Semua stok");
@@ -122,6 +123,8 @@ export default function App() {
   const pageSize = 6;
   const totalPages = Math.max(1, Math.ceil(sortedProducts.length / pageSize));
   const visibleProducts = sortedProducts.slice((page - 1) * pageSize, page * pageSize);
+  const allVisibleProductsSelected = visibleProducts.length > 0 &&
+    visibleProducts.every((product) => selectedProductIds.includes(product.id));
   const lowStockCount = products.filter((product) => product.stok > 0 && product.stok <= 5).length;
   const outOfStockCount = products.filter((product) => product.stok === 0).length;
   const totalStock = products.reduce((total, product) => total + product.stok, 0);
@@ -283,6 +286,30 @@ export default function App() {
     notify(product.is_aktif ? "Produk dinonaktifkan." : "Produk diaktifkan.");
   };
 
+  const removeOrDeactivateSelected = () => {
+    const selected = products.filter((product) => selectedProductIds.includes(product.id));
+    if (selected.length === 0) return;
+    const productIdsWithSales = new Set(sales.flatMap((sale) => sale.lines.map((line) => line.productId)));
+    const deleteIds = new Set(selected.filter((product) => !productIdsWithSales.has(product.id)).map((product) => product.id));
+    const deactivateIds = new Set(selected.filter((product) => productIdsWithSales.has(product.id) && product.is_aktif).map((product) => product.id));
+    const preservedCount = selected.length - deleteIds.size - deactivateIds.size;
+    const confirmation = [
+      `${deleteIds.size} produk tanpa riwayat penjualan akan dihapus.`,
+      `${deactivateIds.size} produk dengan riwayat penjualan akan dinonaktifkan.`,
+      preservedCount ? `${preservedCount} produk yang sudah nonaktif akan tetap dipertahankan.` : "",
+      "Lanjutkan?",
+    ].filter(Boolean).join("\n");
+    if (!window.confirm(confirmation)) return;
+    setProducts((current) => current
+      .filter((product) => !deleteIds.has(product.id))
+      .map((product) => deactivateIds.has(product.id) ? { ...product, is_aktif: false } : product));
+    setSelectedProductIds([]);
+    setPage(1);
+    notify(deleteIds.size || deactivateIds.size
+      ? `${deleteIds.size} produk dihapus; ${deactivateIds.size} produk dinonaktifkan.`
+      : "Produk dengan riwayat transaksi tetap dipertahankan.");
+  };
+
   const resetFilters = () => {
     setQuery("");
     setCategory("Semua kategori");
@@ -440,12 +467,27 @@ export default function App() {
               {(query || category !== "Semua kategori" || status !== "Semua status" || stock !== "Semua stok" || color !== "Semua warna" || size !== "Semua ukuran") && <button className="clear-filter" type="button" onClick={resetFilters}>Reset</button>}
             </div>
 
+            <div className="product-selection-toolbar">
+              {selectedProductIds.length > 0 ? <>
+                <span><strong>{selectedProductIds.length}</strong> produk dipilih</span>
+                <div>
+                  <button className="clear-filter" type="button" onClick={removeOrDeactivateSelected}>Hapus / nonaktifkan terpilih</button>
+                  <button className="clear-filter" type="button" onClick={() => setSelectedProductIds([])}>Batal pilih</button>
+                </div>
+              </> : <span>Menampilkan <strong>{filteredProducts.length}</strong> dari {products.length} produk</span>}
+            </div>
+
             <div className="table-wrap">
               <table>
-                <thead><tr>{sortHeading("PRODUK", "nama_produk")}{sortHeading("KATEGORI", "kategori")}{sortHeading("WARNA", "warna")}{sortHeading("UKURAN", "ukuran")}{sortHeading("HARGA JUAL", "harga_jual")}{sortHeading("STOK", "stok")}<th>STATUS</th><th><span className="sr-only">Aksi</span></th></tr></thead>
+                <thead><tr><th><input type="checkbox" aria-label="Pilih semua produk di halaman ini" checked={allVisibleProductsSelected} disabled={visibleProducts.length === 0} onChange={() => setSelectedProductIds((current) => allVisibleProductsSelected
+                  ? current.filter((id) => !visibleProducts.some((product) => product.id === id))
+                  : [...new Set([...current, ...visibleProducts.map((product) => product.id)])])} /></th>{sortHeading("PRODUK", "nama_produk")}{sortHeading("KATEGORI", "kategori")}{sortHeading("WARNA", "warna")}{sortHeading("UKURAN", "ukuran")}{sortHeading("HARGA JUAL", "harga_jual")}{sortHeading("STOK", "stok")}<th>STATUS</th><th><span className="sr-only">Aksi</span></th></tr></thead>
                 <tbody>
                   {visibleProducts.map((product) => (
-                    <tr key={product.id}>
+                    <tr key={product.id} className={selectedProductIds.includes(product.id) ? "product-row-selected" : undefined}>
+                      <td><input type="checkbox" aria-label={"Pilih " + product.nama_produk} checked={selectedProductIds.includes(product.id)} onChange={() => setSelectedProductIds((current) => current.includes(product.id)
+                        ? current.filter((id) => id !== product.id)
+                        : [...current, product.id])} /></td>
                       <td><div className="product-cell"><ProductGlyph category={product.kategori} /><div className="product-info"><strong><button className="product-detail-link" type="button" onClick={() => openProductDetail(product)}>{product.nama_produk}</button></strong><span>{product.sku}</span></div></div></td>
                       <td><span className="category-label">{product.kategori}</span></td>
                       <td><div className="variant-cell"><span className={"color-dot color-" + product.warna.toLowerCase().replaceAll(" ", "-")} /><span>{product.warna}</span></div></td>
@@ -456,7 +498,7 @@ export default function App() {
                       <td><div className="row-actions"><button type="button" className="row-action" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk} title="Lihat detail"><Icon name="eye" size={16} /></button><button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button><button type="button" className="row-action" onClick={() => toggleStatus(product)} aria-label={(product.is_aktif ? "Nonaktifkan " : "Aktifkan ") + product.nama_produk} title={product.is_aktif ? "Nonaktifkan produk" : "Aktifkan produk"}><Icon name="more" size={17} /></button></div></td>
                     </tr>
                   ))}
-                  {visibleProducts.length === 0 && <tr><td colSpan={8}><div className="empty-state"><div className="empty-icon"><Icon name="search" size={22} /></div><strong>Produk tidak ditemukan</strong><p>Coba ubah kata kunci atau filter pencarian.</p><button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button></div></td></tr>}
+                  {visibleProducts.length === 0 && <tr><td colSpan={9}><div className="empty-state"><div className="empty-icon"><Icon name="search" size={22} /></div><strong>Produk tidak ditemukan</strong><p>Coba ubah kata kunci atau filter pencarian.</p><button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button></div></td></tr>}
                 </tbody>
               </table>
             </div>
