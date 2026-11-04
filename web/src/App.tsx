@@ -8,7 +8,7 @@ import { loadDemoState, saveDemoState, type DemoProduct, type StorageIssue } fro
 import { downloadCsv } from "./csv";
 
 type Product = DemoProduct;
-type ProductForm = Omit<DemoProduct, "id" | "is_aktif">;
+type ProductForm = Omit<DemoProduct, "id">;
 
 const initialProducts: Product[] = [
   { id: "PRD-001", sku: "TSH-BLK-M", nama_produk: "Essential Cotton Tee", kategori: "Kaos", warna: "Hitam", ukuran: "M", harga_jual: 89000, stok: 28, is_aktif: true },
@@ -29,6 +29,16 @@ const emptyForm: ProductForm = {
   ukuran: "M",
   harga_jual: 0,
   stok: 0,
+  is_aktif: true,
+};
+
+const productColorOptions = ["Hitam", "Putih", "Abu-abu", "Navy", "Cream", "Olive", "Sand"];
+
+const suggestProductSku = (form: ProductForm) => {
+  const model = form.nama_produk.trim().split(/\s+/).filter(Boolean).map((word) => word[0]).join("").slice(0, 3);
+  const color = form.warna.trim().replace(/[^a-zA-Z0-9]/g, "").slice(0, 3);
+  const size = form.ukuran === "All Size" ? "ALL" : form.ukuran.trim();
+  return model && color && size ? `${model}-${color}-${size}`.toUpperCase() : "";
 };
 
 const formatRupiah = (value: number) =>
@@ -93,6 +103,7 @@ export default function App() {
   const [formError, setFormError] = useState("");
   const [toast, setToast] = useState("");
   const selectedProduct = products.find((product) => product.id === selectedProductId);
+  const skuSuggestion = suggestProductSku(form);
 
   const filteredProducts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -237,7 +248,7 @@ export default function App() {
 
   const openEdit = (product: Product) => {
     setEditing(product);
-    setForm({ sku: product.sku, nama_produk: product.nama_produk, kategori: product.kategori, warna: product.warna, ukuran: product.ukuran, harga_jual: product.harga_jual, stok: product.stok });
+    setForm({ sku: product.sku, nama_produk: product.nama_produk, kategori: product.kategori, warna: product.warna, ukuran: product.ukuran, harga_jual: product.harga_jual, stok: product.stok, is_aktif: product.is_aktif });
     setFormError("");
     setModalOpen(true);
   };
@@ -261,12 +272,16 @@ export default function App() {
       setFormError("Lengkapi semua informasi produk yang wajib diisi.");
       return;
     }
+    if (!/^[A-Z0-9-]+$/.test(sku)) {
+      setFormError("SKU hanya boleh berisi huruf kapital, angka, dan tanda hubung.");
+      return;
+    }
     if (duplicate) {
       setFormError("SKU sudah digunakan. Masukkan SKU yang berbeda.");
       return;
     }
-    if (!Number.isInteger(form.harga_jual) || form.harga_jual < 0 || !Number.isInteger(form.stok) || form.stok < 0) {
-      setFormError("Harga dan stok harus berupa bilangan bulat minimal 0.");
+    if (!Number.isInteger(form.harga_jual) || form.harga_jual < 1000 || !Number.isInteger(form.stok) || form.stok < 0) {
+      setFormError("Harga minimal Rp 1.000 dan stok harus bilangan bulat minimal 0.");
       return;
     }
 
@@ -274,7 +289,7 @@ export default function App() {
       setProducts((current) => current.map((product) => product.id === editing.id ? { ...product, ...form, sku, nama_produk: name } : product));
       notify("Perubahan produk disimpan.");
     } else {
-      const newProduct: Product = { ...form, sku, nama_produk: name, id: "PRD-" + String(Date.now()).slice(-6), is_aktif: true };
+      const newProduct: Product = { ...form, sku, nama_produk: name, id: "PRD-" + String(Date.now()).slice(-6) };
       setProducts((current) => [newProduct, ...current]);
       setPage(1);
       notify("Produk berhasil ditambahkan.");
@@ -518,17 +533,24 @@ export default function App() {
       </main>
 
       {modalOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}>
-        <section className="product-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+        <section className="product-modal product-modal-wide" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
           <div className="modal-header"><div><span className="eyebrow">{editing ? "PERBARUI KATALOG" : "KATALOG PRODUK"}</span><h2 id="product-modal-title">{editing ? "Edit produk" : "Tambah produk"}</h2><p>{editing ? "Perbarui informasi produk yang dipilih." : "Isi informasi berikut untuk menambahkan produk ke katalog."}</p></div><button className="icon-button modal-close" type="button" onClick={() => setModalOpen(false)} aria-label="Tutup"><Icon name="close" size={19} /></button></div>
-          <form onSubmit={handleSave}>
-            <div className="form-grid">
+          <form className="product-modal-form" onSubmit={handleSave}>
+            <div className="form-grid product-form-grid">
               <label className="form-field full-field"><span>Nama produk <b>*</b></span><input autoFocus value={form.nama_produk} onChange={(event) => setForm({ ...form, nama_produk: event.target.value })} placeholder="Contoh: Essential Cotton Tee" required /></label>
-              <label className="form-field"><span>SKU <b>*</b></span><input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value.toUpperCase() })} placeholder="Contoh: TSH-BLK-M" required /></label>
               <label className="form-field"><span>Kategori <b>*</b></span><select value={form.kategori} onChange={(event) => setForm({ ...form, kategori: event.target.value })}><option>Kaos</option><option>Hoodie</option><option>Kemeja</option><option>Jaket</option><option>Aksesori</option></select></label>
-              <label className="form-field"><span>Warna <b>*</b></span><input value={form.warna} onChange={(event) => setForm({ ...form, warna: event.target.value })} placeholder="Contoh: Hitam" required /></label>
+              <div className="form-field"><span>Status produk</span><div className="product-status-options" role="group" aria-label="Status produk"><button type="button" aria-pressed={form.is_aktif} className={form.is_aktif ? "selected" : ""} onClick={() => setForm({ ...form, is_aktif: true })}>Aktif</button><button type="button" aria-pressed={!form.is_aktif} className={!form.is_aktif ? "selected" : ""} onClick={() => setForm({ ...form, is_aktif: false })}>Nonaktif</button></div></div>
+              <label className="form-field"><span>Warna <b>*</b></span><select value={form.warna} onChange={(event) => setForm({ ...form, warna: event.target.value })} required><option value="">Pilih warna</option>{Array.from(new Set([...productColorOptions, ...(form.warna && !productColorOptions.includes(form.warna) ? [form.warna] : [])])).map((colorOption) => <option key={colorOption}>{colorOption}</option>)}</select></label>
               <label className="form-field"><span>Ukuran <b>*</b></span><select value={form.ukuran} onChange={(event) => setForm({ ...form, ukuran: event.target.value })}><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>All Size</option></select></label>
-              <label className="form-field"><span>Harga jual (Rp) <b>*</b></span><input type="number" min="0" step="1" value={form.harga_jual} onChange={(event) => setForm({ ...form, harga_jual: Number(event.target.value) })} required /></label>
-              <label className="form-field"><span>Stok awal <b>*</b></span><input type="number" min="0" step="1" value={form.stok} onChange={(event) => setForm({ ...form, stok: Number(event.target.value) })} required /></label>
+              <div className="form-field full-field">
+                <span>SKU <b>*</b></span>
+                <div className="product-sku-input-row">
+                  <div className="product-sku-field"><input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value.toUpperCase() })} placeholder="Contoh: ESS-HIT-M" required /><small>Format: kode model-warna-ukuran. SKU harus unik.</small></div>
+                  {skuSuggestion && skuSuggestion !== form.sku && <button className="outline-button sku-suggestion-button" type="button" onClick={() => { setForm({ ...form, sku: skuSuggestion }); setFormError(""); }}>Gunakan {skuSuggestion}</button>}
+                </div>
+              </div>
+              <label className="form-field"><span>Harga jual (Rp) <b>*</b></span><input type="number" min="1000" step="1" value={form.harga_jual} onChange={(event) => setForm({ ...form, harga_jual: Number(event.target.value) })} required /></label>
+              <label className="form-field"><span>{editing ? "Stok" : "Stok awal"} <b>*</b></span><input type="number" min="0" step="1" value={form.stok} onChange={(event) => setForm({ ...form, stok: Number(event.target.value) })} required /></label>
             </div>
             {formError && <p className="form-error" role="alert">{formError}</p>}
             <div className="modal-footer"><span><b>*</b> Wajib diisi</span><div><button className="outline-button" type="button" onClick={() => setModalOpen(false)}>Batal</button><button className="primary-button" type="submit">{editing ? "Simpan perubahan" : "Simpan produk"}</button></div></div>

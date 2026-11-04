@@ -261,6 +261,7 @@ tbody tr:hover { background: #fbfdff; }
 
 .modal-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: var(--color-overlay); backdrop-filter: blur(2px); }
 .product-modal { width: min(570px, 100%); max-height: min(92vh, 760px); overflow: auto; padding: 24px; background: #fff; border: 1px solid rgb(255 255 255 / .7); border-radius: 13px; box-shadow: var(--shadow-modal); }
+.product-modal-wide { width: min(850px, 100%); min-width: 0; max-height: min(92vh, 820px); }
 .modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding-bottom: 20px; border-bottom: 1px solid #edf1f5; }
 .modal-header .eyebrow { margin-bottom: 5px; }
 .modal-header h2 { margin: 0; color: #24364b; font-size: 21px; letter-spacing: -.4px; font-weight: 680; }
@@ -274,6 +275,14 @@ tbody tr:hover { background: #fbfdff; }
 .form-field input::placeholder { color: #a5b0bc; }
 .form-field input:focus, .form-field select:focus { border-color: #8dbde8; box-shadow: 0 0 0 3px rgb(141 189 232 / .16); }
 .full-field { grid-column: 1 / -1; }
+.product-modal-form .product-form-grid { gap: 20px 18px; }
+.product-status-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.product-status-options button { min-height: 39px; border: 1px solid #dce5ed; border-radius: 8px; background: #fff; color: #63758a; font: inherit; font-size: 11px; cursor: pointer; }
+.product-status-options button.selected { border-color: #8dbde8; background: #eef6ff; color: #2563a8; font-weight: 650; }
+.product-sku-input-row { display: flex; align-items: flex-start; gap: 10px; }
+.product-sku-field { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 7px; }
+.product-sku-field small { color: #8290a1; font-size: 10px; line-height: 1.5; }
+.sku-suggestion-button { min-height: 39px; flex: 0 0 auto; white-space: nowrap; }
 .form-error { margin: -6px 0 14px; padding: 9px 11px; color: #b84851; background: #fff1f2; border: 1px solid #f4d7da; border-radius: 6px; font-size: 11px; }
 .modal-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 17px; border-top: 1px solid #edf1f5; }
 .modal-footer > span { color: #95a1ae; font-size: 10px; }
@@ -1098,6 +1107,8 @@ td {
   .customer-content { padding: 22px 16px; }
   .customer-toolbar .search-field { max-width: none; }
   .customer-footer { align-items: flex-start; flex-direction: column; padding: 12px 14px; }
+  .product-sku-input-row { flex-direction: column; }
+  .sku-suggestion-button { width: 100%; }
 }
 
 /* Sales screen empty state while the transaction API is unavailable */
