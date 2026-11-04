@@ -179,7 +179,8 @@ export default function App() {
     notify("Pelanggan berhasil ditambahkan.");
   };
 
-  const createSale = (sale: Sale) => {
+  const createSale = (sale: Sale, newCustomer?: SaleCustomer) => {
+    if (newCustomer) setCustomers((current) => [...current, newCustomer]);
     setSales((current) => [sale, ...current]);
     setProducts((current) =>
       current.map((product) => {
