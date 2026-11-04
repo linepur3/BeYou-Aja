@@ -834,14 +834,24 @@ td {
 .sales-cart-panel .form-field > span small { color: #8290a1; font-weight: 400; }
 .sales-cart-panel .form-field input, .sales-cart-panel .form-field select { width: 100%; min-height: 37px; padding: 0 10px; border: 1px solid #dce5ed; border-radius: 7px; outline: 0; background: #fff; color: #35485d; font: inherit; font-size: 10px; }
 .sales-cart-panel .form-field input:focus, .sales-cart-panel .form-field select:focus { border-color: #6aa8e0; box-shadow: 0 0 0 3px #e6f1fd; }
+.sales-customer-picker { position: relative; }
+.sales-customer-options { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; left: 0; max-height: 220px; overflow-y: auto; padding: 4px; border: 1px solid #dce5ed; border-radius: 8px; background: #fff; box-shadow: var(--shadow-modal); }
+.sales-customer-options button { display: flex; width: 100%; flex-direction: column; gap: 4px; padding: 9px 10px; border: 0; border-radius: 5px; background: #fff; color: #35485d; text-align: left; font: inherit; cursor: pointer; }
+.sales-customer-options button:hover, .sales-customer-options button.highlighted { background: #eef6ff; }
+.sales-customer-options button strong { font-size: 11px; font-weight: 620; }
+.sales-customer-options button small { color: #8290a1; font-size: 10px; }
+.sales-customer-empty { padding: 12px 10px; color: #8290a1; font-size: 10px; }
 .sales-payment-methods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .sales-status-select { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; color: #526477; font-size: 11px; }
 .sales-status-select > span { margin-right: 5px; font-weight: 620; }
 .sales-status-select button { padding: 8px 12px; border: 1px solid #dce5ed; border-radius: 7px; color: #6b7b8d; background: #fff; font: inherit; font-size: 11px; }
 .sales-status-select button.selected { border-color: #8dbde8; color: #2563a8; background: #eef6ff; }
+.sales-status-select button:disabled { cursor: not-allowed; opacity: .5; }
 .sales-cart-panel .sales-status-select { margin-top: 0; gap: 6px; font-size: 10px; }
 .sales-cart-panel .sales-status-select > span { flex-basis: 100%; }
 .sales-cart-panel .sales-status-select button { padding: 7px 10px; font-size: 10px; cursor: pointer; }
+.sales-cart-panel .sales-status-select button:disabled { cursor: not-allowed; }
+.sales-pending-hint { color: #8290a1; font-size: 10px; line-height: 1.5; }
 .sales-add-product { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; }
 .sales-add-product select { min-width: 220px; flex: 1; min-height: 39px; padding: 0 11px; border: 1px solid #dce5ed; border-radius: 7px; background: #fff; color: #35485d; font: inherit; font-size: 11px; }
 .sales-subtitle { display: block; margin-top: 4px; color: #8290a1; font-size: 10px; }
@@ -873,10 +883,25 @@ td {
 .sales-complete-panel .form-error { flex-basis: 100%; margin: 0; }
 .sales-confirm-modal { width: min(460px, 100%); }
 .sales-receipt { width: min(700px, 100%); margin: 0 auto; }
-.sales-receipt-body { padding: 24px; }
+.sales-receipt-body { display: flex; flex-direction: column; gap: 20px; padding: 32px; }
 .sales-receipt-body h2 { margin: 0; color: #20324d; font-size: 20px; }
-.sales-receipt-body > p { margin: 5px 0 18px; color: #8290a1; font-size: 11px; }
-.sales-receipt-body > .sales-total-row { border-top: 1px solid #e7edf4; }
+.sales-receipt-header { padding-bottom: 16px; border-bottom: 1px solid #e7edf4; }
+.sales-receipt-header p { margin: 6px 0 0; color: #8290a1; font-size: 11px; }
+.sales-receipt-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; }
+.sales-receipt-meta > div { display: flex; flex-direction: column; gap: 5px; padding: 8px 0; }
+.sales-receipt-meta > div > span { color: #8290a1; font-size: 10px; }
+.sales-receipt-meta > div > strong { color: #26374c; font-size: 11px; font-weight: 620; }
+.sales-receipt-items { margin: 0 -8px; }
+.sales-receipt-items .sales-table { white-space: normal; }
+.sales-receipt-items .sales-table th { padding: 12px 16px; }
+.sales-receipt-items .sales-table td { padding: 15px 16px; line-height: 1.5; }
+.sales-receipt-items .sales-table th:nth-child(n + 2), .sales-receipt-items .sales-table td:nth-child(n + 2) { text-align: right; }
+.sales-receipt-summary { display: grid; gap: 0; padding-top: 6px; border-top: 1px solid #e7edf4; }
+.sales-receipt-summary > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; color: #63758a; font-size: 11px; }
+.sales-receipt-summary strong { color: #33475e; font-size: 12px; font-weight: 620; font-variant-numeric: tabular-nums; }
+.sales-receipt-summary .sales-receipt-change { margin-top: 4px; padding-top: 14px; border-top: 1px dashed #dce5ed; color: #2563a8; font-weight: 650; }
+.sales-receipt-summary .sales-receipt-change strong { color: #2563a8; font-size: 15px; }
+.sales-receipt-body .sales-form-actions { gap: 10px; padding: 8px 0 0; }
 @media (max-width: 760px) {
   .sales-new-grid { grid-template-columns: minmax(0, 1fr); gap: 13px; }
   .sales-cart-panel { position: static; }
@@ -896,7 +921,12 @@ td {
   .sales-payment-summary { grid-template-columns: 1fr; padding: 0 18px 14px; }
   .sales-form-actions { padding: 14px; }
   .sales-form-actions > button { flex: 1; }
-  .sales-receipt-body { padding: 18px 14px; }
+  .sales-receipt-body { gap: 16px; padding: 22px 16px; }
+  .sales-receipt-meta { gap: 2px 14px; }
+  .sales-receipt-items { margin: 0 -6px; }
+  .sales-receipt-items .sales-table th { padding: 11px 9px; }
+  .sales-receipt-items .sales-table td { padding: 13px 9px; }
+  .sales-receipt-body .sales-form-actions { padding: 4px 0 0; }
 }
 @media (min-width: 761px) and (max-width: 1020px) {
   .sales-new-grid { grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); gap: 12px; }
@@ -909,7 +939,7 @@ td {
 @media print {
   .sidebar, .topbar, .page-heading, .no-print, .page-footer { display: none !important; }
   .main-area, .sales-content, .sales-receipt { width: 100%; max-width: none; padding: 0; margin: 0; }
-  .sales-receipt-body { border: 0; box-shadow: none; }
+  .sales-receipt-body { gap: 14px; padding: 0; border: 0; box-shadow: none; }
 }
 
 /* API feedback states */
