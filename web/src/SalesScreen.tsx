@@ -30,7 +30,7 @@ type Props = {
   products: Product[];
   customers: SaleCustomer[];
   sales: Sale[];
-  onCreate: (sale: Sale) => void;
+  onCreate: (sale: Sale, newCustomer?: SaleCustomer) => void;
   onCancel: (no: string) => void;
   onComplete: (no: string, additionalPayment: number) => void;
   initialSelectedNo?: string;
@@ -39,6 +39,7 @@ type Props = {
 
 type Screen = "list" | "new" | "detail" | "receipt";
 type SaleSortKey = "no" | "date" | "customer" | "qty" | "total" | "method" | "status";
+type ProductSortKey = "Nama A–Z" | "Nama Z–A" | "Harga terendah" | "Harga tertinggi" | "Stok terbanyak" | "Stok tersedikit";
 
 const methods: PaymentMethod[] = ["Tunai", "Debit", "Kredit", "QRIS"];
 const datePeriods = ["Semua tanggal", "Hari ini", "7 hari terakhir", "Bulan ini", "Rentang tanggal"] as const;
@@ -75,10 +76,13 @@ export default function SalesScreen({
   const [page, setPage] = useState(1);
   const [saleSort, setSaleSort] = useState<{ key: SaleSortKey; direction: "asc" | "desc" } | null>(null);
   const [customerId, setCustomerId] = useState("");
+  const [customerMode, setCustomerMode] = useState<"existing" | "new">("existing");
+  const [newCustomer, setNewCustomer] = useState({ name: "", phone: "", address: "" });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Tunai");
   const [saleStatus, setSaleStatus] = useState<"Tertunda" | "Selesai">("Selesai");
   const [paidInput, setPaidInput] = useState("");
-  const [selectedProductId, setSelectedProductId] = useState("");
+  const [productQuery, setProductQuery] = useState("");
+  const [productSort, setProductSort] = useState<ProductSortKey>("Nama A–Z");
 
   useEffect(() => {
     if (!initialSelectedNo) return;
@@ -143,6 +147,22 @@ export default function SalesScreen({
       return comparison * direction;
     });
   }, [filtered, saleSort, customers]);
+  const availableProducts = useMemo(() => {
+    const term = productQuery.trim().toLowerCase();
+    const visible = products.filter((product) =>
+      product.is_aktif &&
+      (!term || `${product.nama_produk} ${product.sku}`.toLowerCase().includes(term)),
+    );
+    const comparators: Record<ProductSortKey, (left: Product, right: Product) => number> = {
+      "Nama A–Z": (left, right) => left.nama_produk.localeCompare(right.nama_produk, "id"),
+      "Nama Z–A": (left, right) => right.nama_produk.localeCompare(left.nama_produk, "id"),
+      "Harga terendah": (left, right) => left.harga_jual - right.harga_jual,
+      "Harga tertinggi": (left, right) => right.harga_jual - left.harga_jual,
+      "Stok terbanyak": (left, right) => right.stok - left.stok,
+      "Stok tersedikit": (left, right) => left.stok - right.stok,
+    };
+    return visible.sort(comparators[productSort]);
+  }, [products, productQuery, productSort]);
 
   const pendingCount = sales.filter((sale) => sale.status === "Tertunda").length;
   const completedSales = sales.filter((sale) => sale.status === "Selesai");
@@ -153,17 +173,19 @@ export default function SalesScreen({
 
   const startSale = () => {
     setCustomerId(customers[0]?.id ?? "");
+    setCustomerMode("existing");
+    setNewCustomer({ name: "", phone: "", address: "" });
     setPaymentMethod("Tunai");
     setSaleStatus("Selesai");
     setPaidInput("");
-    setSelectedProductId(products.find((product) => product.is_aktif && product.stok > 0)?.id ?? "");
+    setProductQuery("");
+    setProductSort("Nama A–Z");
     setCart([]);
     setFormError("");
     setScreen("new");
   };
 
-  const addProduct = () => {
-    const product = products.find((item) => item.id === selectedProductId);
+  const addProduct = (product: Product) => {
     if (!product || !product.is_aktif || product.stok <= 0) return;
     setCart((items) => {
       const current = items.find((item) => item.productId === product.id);
@@ -207,7 +229,10 @@ export default function SalesScreen({
 
   const submitSale = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!customerId) return setFormError("Pilih pelanggan untuk transaksi ini.");
+    if (customerMode === "existing" && !customerId) return setFormError("Pilih pelanggan untuk transaksi ini.");
+    if (customerMode === "new" && (!newCustomer.name.trim() || !newCustomer.phone.trim())) {
+      return setFormError("Isi nama dan nomor telepon pelanggan baru.");
+    }
     if (!cart.length) return setFormError("Tambahkan minimal satu produk.");
     if (
       cart.some(
@@ -223,25 +248,35 @@ export default function SalesScreen({
       return setFormError("Stok produk berubah atau tidak lagi mencukupi.");
     }
 
-    const paid = saleStatus === "Selesai" ? cartTotal : Number(paidInput || 0);
-    if (
-      saleStatus === "Tertunda" &&
-      (!/^\d+$/.test(paidInput || "0") || paid > cartTotal)
-    ) {
+    const paid = saleStatus === "Selesai"
+      ? paymentMethod === "Tunai" && paidInput ? Number(paidInput) : cartTotal
+      : Number(paidInput || 0);
+    if (saleStatus === "Tertunda" && (!/^\d+$/.test(paidInput || "0") || paid > cartTotal)) {
       return setFormError(`Pembayaran awal harus di antara Rp 0 dan ${rupiah(cartTotal)}.`);
+    }
+    if (saleStatus === "Selesai" && paymentMethod === "Tunai" && paidInput && (!/^\d+$/.test(paidInput) || paid < cartTotal)) {
+      return setFormError(`Uang diterima minimal ${rupiah(cartTotal)}.`);
     }
     const nextNumber =
       Math.max(0, ...sales.map((sale) => Number(sale.no.replace(/\D/g, "")))) + 1;
+    const createdCustomer: SaleCustomer | undefined = customerMode === "new"
+      ? {
+          id: `CUS-${String(Math.max(0, ...customers.map((customer) => Number(customer.id.replace(/\D/g, "")))) + 1).padStart(3, "0")}`,
+          name: newCustomer.name.trim(),
+          phone: newCustomer.phone.trim(),
+          address: newCustomer.address.trim(),
+        }
+      : undefined;
     const newSale: Sale = {
       no: `PJ-${String(nextNumber).padStart(5, "0")}`,
       date: new Date().toISOString(),
-      customerId,
+      customerId: createdCustomer?.id ?? customerId,
       method: paymentMethod,
       status: saleStatus,
       paid,
       lines: cart,
     };
-    onCreate(newSale);
+    onCreate(newSale, createdCustomer);
     setSelectedNo(newSale.no);
     setScreen("detail");
   };
@@ -442,46 +477,92 @@ export default function SalesScreen({
       {screen === "new" && (
         <>
           <PageHeading eyebrow="TRANSAKSI BARU" title="Catat penjualan" onBack={() => setScreen("list")} />
-          <form className="sales-form-card" onSubmit={submitSale}>
-            <div className="sales-form-section">
-              <h2>Informasi transaksi</h2>
-              <div className="sales-form-grid">
-                <label className="form-field"><span>Pelanggan <b>*</b></span><select value={customerId} onChange={(event) => setCustomerId(event.target.value)}><option value="">Pilih pelanggan</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label>
-                <label className="form-field"><span>Metode bayar</span><select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)}>{methods.map((item) => <option key={item}>{item}</option>)}</select></label>
+          <form className="sales-new-grid" onSubmit={submitSale}>
+            <section className="sales-product-panel" aria-labelledby="sales-products-title">
+              <header className="sales-panel-header">
+                <div><h2 id="sales-products-title">Pilih produk</h2><p>Cari produk aktif untuk ditambahkan ke transaksi.</p></div>
+                <span className="sales-panel-count">{availableProducts.length} produk</span>
+              </header>
+              <div className="sales-product-toolbar">
+                <label className="sales-search">
+                  <Icon name="search" size={17} />
+                  <input aria-label="Cari produk" placeholder="Cari nama atau SKU produk" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} />
+                </label>
+                <label className="sales-product-sort"><span>Urutkan</span><select aria-label="Urutkan produk" value={productSort} onChange={(event) => setProductSort(event.target.value as ProductSortKey)}>{(["Nama A–Z", "Nama Z–A", "Harga terendah", "Harga tertinggi", "Stok terbanyak", "Stok tersedikit"] as const).map((option) => <option key={option}>{option}</option>)}</select></label>
               </div>
-              <div className="sales-status-select"><span>Status transaksi</span>{(["Selesai", "Tertunda"] as const).map((item) => <button key={item} type="button" aria-pressed={saleStatus === item} className={saleStatus === item ? "selected" : ""} onClick={() => { setSaleStatus(item); setFormError(""); }}>{item}</button>)}</div>
-            </div>
-            <div className="sales-form-section">
-              <h2>Produk</h2>
-              <div className="sales-add-product">
-                <select aria-label="Pilih produk" value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)}>
-                  {products.filter((product) => product.is_aktif && product.stok > 0).map((product) => <option key={product.id} value={product.id}>{product.nama_produk} · {product.warna}/{product.ukuran} · stok {product.stok}</option>)}
-                </select>
-                <button className="outline-button" type="button" onClick={addProduct}>Tambah produk</button>
+              <div className="sales-product-list">
+                {availableProducts.map((product) => {
+                  const quantityInCart = cart.find((item) => item.productId === product.id)?.qty ?? 0;
+                  const remainingStock = product.stok - quantityInCart;
+                  return (
+                    <button className="sales-product-option" key={product.id} type="button" disabled={remainingStock <= 0} onClick={() => addProduct(product)} aria-label={`Tambah ${product.nama_produk} ke keranjang`}>
+                      <span className="sales-product-avatar" aria-hidden="true">{product.nama_produk.slice(0, 1)}</span>
+                      <span className="sales-product-info"><strong>{product.nama_produk}</strong><small>{product.sku} · {product.warna} / {product.ukuran}</small></span>
+                      <span className="sales-product-price"><strong>{rupiah(product.harga_jual)}</strong><small>{remainingStock > 0 ? `Stok ${remainingStock}` : "Stok habis"}</small></span>
+                      <span className="sales-product-add" aria-hidden="true"><Icon name="plus" size={16} /></span>
+                    </button>
+                  );
+                })}
+                {availableProducts.length === 0 && <div className="sales-product-empty"><strong>Produk tidak ditemukan</strong><span>Coba kata kunci atau SKU yang lain.</span></div>}
               </div>
-              <div className="table-wrap">
-                <table className="sales-table">
-                  <thead><tr><th>PRODUK</th><th>SKU</th><th>HARGA</th><th>JUMLAH</th><th>SUBTOTAL</th><th /></tr></thead>
-                  <tbody>
-                    {cart.map((item) => {
-                      const stock = products.find((product) => product.id === item.productId)?.stok ?? 0;
-                      return <tr key={item.productId}>
-                        <td>{item.name}<small className="sales-subtitle">{item.color} / {item.size}</small></td>
-                        <td>{item.sku}</td><td>{rupiah(item.unitPrice)}</td>
-                        <td><input className="sales-quantity" type="number" min="1" max={stock} value={item.qty} aria-label={`Jumlah ${item.name}`} onChange={(event) => changeQuantity(item.productId, Number(event.target.value))} /></td>
-                        <td>{rupiah(item.unitPrice * item.qty)}</td>
-                        <td><button className="text-button" type="button" onClick={() => changeQuantity(item.productId, 0)}>Hapus</button></td>
-                      </tr>;
-                    })}
-                    {cart.length === 0 && <tr><td colSpan={6}><p className="sales-cart-empty">Belum ada produk di transaksi.</p></td></tr>}
-                  </tbody>
-                </table>
+            </section>
+
+            <aside className="sales-cart-panel" aria-labelledby="sales-cart-title">
+              <header className="sales-panel-header sales-cart-header">
+                <div><h2 id="sales-cart-title">Keranjang</h2><p>{cart.reduce((total, item) => total + item.qty, 0)} item dalam transaksi</p></div>
+                {cart.length > 0 && <button className="text-button" type="button" onClick={() => { setCart([]); setFormError(""); }}>Kosongkan</button>}
+              </header>
+              <div className="sales-cart-items">
+                {cart.map((item) => {
+                  const stock = products.find((product) => product.id === item.productId)?.stok ?? 0;
+                  return <div className="sales-cart-item" key={item.productId}>
+                    <div className="sales-cart-item-info"><strong>{item.name}</strong><small>{item.color} / {item.size} · {rupiah(item.unitPrice)}</small></div>
+                    <div className="sales-cart-item-controls">
+                      <input className="sales-quantity" type="number" min="1" max={stock} value={item.qty} aria-label={`Jumlah ${item.name}`} onChange={(event) => changeQuantity(item.productId, Number(event.target.value))} />
+                      <button className="text-button" type="button" onClick={() => changeQuantity(item.productId, 0)} aria-label={`Hapus ${item.name}`}>Hapus</button>
+                    </div>
+                    <strong className="sales-cart-item-total">{rupiah(item.unitPrice * item.qty)}</strong>
+                  </div>;
+                })}
+                {cart.length === 0 && <p className="sales-cart-empty">Belum ada produk. Pilih produk dari daftar untuk memulai.</p>}
               </div>
-              <div className="sales-total-row"><span>Total transaksi</span><strong>{rupiah(cartTotal)}</strong></div>
-              {saleStatus === "Tertunda" && <label className="form-field sales-payment-field"><span>Jumlah dibayar saat ini (Rp)</span><input inputMode="numeric" value={paidInput} onChange={(event) => setPaidInput(event.target.value)} placeholder="0" /></label>}
-            </div>
-            {formError && <p className="form-error" role="alert">{formError}</p>}
-            <div className="sales-form-actions"><button className="outline-button" type="button" onClick={() => setScreen("list")}>Kembali</button><button className="primary-button" type="submit">{saleStatus === "Tertunda" ? "Simpan transaksi tertunda" : "Simpan transaksi"}</button></div>
+
+              <div className="sales-checkout-section">
+                <h3>Pelanggan</h3>
+                <div className="sales-choice-tabs" role="group" aria-label="Jenis pelanggan">
+                  <button type="button" aria-pressed={customerMode === "existing"} className={customerMode === "existing" ? "selected" : ""} onClick={() => { setCustomerMode("existing"); setFormError(""); }}>Pelanggan lama</button>
+                  <button type="button" aria-pressed={customerMode === "new"} className={customerMode === "new" ? "selected" : ""} onClick={() => { setCustomerMode("new"); setFormError(""); }}>Pelanggan baru</button>
+                </div>
+                {customerMode === "existing"
+                  ? <label className="form-field"><span>Pilih pelanggan <b>*</b></span><select value={customerId} onChange={(event) => setCustomerId(event.target.value)}><option value="">Pilih pelanggan</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} · {customer.phone}</option>)}</select></label>
+                  : <div className="sales-new-customer-fields">
+                    <label className="form-field"><span>Nama pelanggan <b>*</b></span><input value={newCustomer.name} onChange={(event) => setNewCustomer((current) => ({ ...current, name: event.target.value }))} placeholder="Nama lengkap" /></label>
+                    <label className="form-field"><span>Nomor telepon <b>*</b></span><input type="tel" value={newCustomer.phone} onChange={(event) => setNewCustomer((current) => ({ ...current, phone: event.target.value }))} placeholder="08xx-xxxx-xxxx" /></label>
+                    <label className="form-field"><span>Alamat <small>(opsional)</small></span><input value={newCustomer.address} onChange={(event) => setNewCustomer((current) => ({ ...current, address: event.target.value }))} placeholder="Alamat pelanggan" /></label>
+                  </div>}
+              </div>
+
+              <div className="sales-checkout-section">
+                <h3>Metode pembayaran</h3>
+                <div className="sales-payment-methods" role="group" aria-label="Metode pembayaran">
+                  {methods.map((item) => <button key={item} type="button" aria-pressed={paymentMethod === item} className={paymentMethod === item ? "selected" : ""} onClick={() => setPaymentMethod(item)}>{item}</button>)}
+                </div>
+                <div className="sales-status-select"><span>Status transaksi</span>{(["Selesai", "Tertunda"] as const).map((item) => <button key={item} type="button" aria-pressed={saleStatus === item} className={saleStatus === item ? "selected" : ""} onClick={() => { setSaleStatus(item); setFormError(""); }}>{item}</button>)}</div>
+                {saleStatus === "Tertunda"
+                  ? <label className="form-field sales-payment-field"><span>Jumlah dibayar saat ini (Rp)</span><input inputMode="numeric" value={paidInput} onChange={(event) => setPaidInput(event.target.value)} placeholder="0" /></label>
+                  : paymentMethod === "Tunai" && <label className="form-field sales-payment-field"><span>Uang diterima (Rp)</span><input inputMode="numeric" value={paidInput} onChange={(event) => setPaidInput(event.target.value)} placeholder={String(cartTotal)} /></label>}
+              </div>
+
+              <div className="sales-cart-summary">
+                <div><span>Subtotal</span><strong>{rupiah(cartTotal)}</strong></div>
+                <div className="sales-cart-grand-total"><span>Total transaksi</span><strong>{rupiah(cartTotal)}</strong></div>
+              </div>
+              {formError && <p className="form-error sales-cart-error" role="alert">{formError}</p>}
+              <div className="sales-cart-actions">
+                <button className="outline-button" type="button" onClick={() => setScreen("list")}>Batal</button>
+                <button className="primary-button" type="submit">{saleStatus === "Tertunda" ? "Simpan transaksi tertunda" : "Simpan transaksi"}</button>
+              </div>
+            </aside>
           </form>
         </>
       )}
