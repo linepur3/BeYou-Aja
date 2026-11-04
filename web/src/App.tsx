@@ -66,6 +66,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
     bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></>,
     arrow: <><path d="M7 17 17 7M7 7h10v10" /></>,
     package: <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m4.5 7.8 7.5 4.4 7.5-4.4M12 12.2V21" /></>,
+    trash: <><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6" /><path d="M10 11v5m4-5v5" /></>,
   };
   return <svg {...common}>{paths[name] ?? paths.box}</svg>;
 }
@@ -81,6 +82,8 @@ export default function App() {
   );
   const [screen, setScreen] = useState<"dashboard" | "products" | "product-detail" | "customers" | "sales" | "reports">("dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarTooltip, setSidebarTooltip] = useState<{ label: string; left: number; top: number } | null>(null);
   const [products, setProducts] = useState<Product[]>(loadedDemoState.state.products);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [customers, setCustomers] = useState<SaleCustomer[]>(loadedDemoState.state.customers);
@@ -98,6 +101,7 @@ export default function App() {
   const [productSort, setProductSort] = useState<{ key: keyof Product; direction: "asc" | "desc" } | null>(null);
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
+  const [productDeleteRequest, setProductDeleteRequest] = useState<{ ids: string[]; bulk: boolean } | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [productImages, setProductImages] = useState<Record<string, string>>({});
@@ -137,8 +141,17 @@ export default function App() {
   const pageSize = 6;
   const totalPages = Math.max(1, Math.ceil(sortedProducts.length / pageSize));
   const visibleProducts = sortedProducts.slice((page - 1) * pageSize, page * pageSize);
+  const productIdsWithSales = new Set(sales.flatMap((sale) => sale.lines.map((line) => line.productId)));
   const allVisibleProductsSelected = visibleProducts.length > 0 &&
     visibleProducts.every((product) => selectedProductIds.includes(product.id));
+  const requestedProducts = products.filter((product) => productDeleteRequest?.ids.includes(product.id));
+  const deletableRequestedProducts = requestedProducts.filter((product) => !productIdsWithSales.has(product.id));
+  const deactivatableRequestedProducts = requestedProducts.filter(
+    (product) => productIdsWithSales.has(product.id) && product.is_aktif,
+  );
+  const unchangedRequestedProducts = requestedProducts.filter(
+    (product) => productIdsWithSales.has(product.id) && !product.is_aktif,
+  );
   const lowStockCount = products.filter((product) => product.stok > 0 && product.stok <= 5).length;
   const outOfStockCount = products.filter((product) => product.stok === 0).length;
   const totalStock = products.reduce((total, product) => total + product.stok, 0);
@@ -154,6 +167,18 @@ export default function App() {
   const notify = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(""), 2800);
+  };
+
+  const showSidebarTooltip = (label: string, target: HTMLButtonElement) => {
+    if (!sidebarCollapsed || window.innerWidth <= 800) return;
+    const bounds = target.getBoundingClientRect();
+    const tooltipWidth = Math.min(220, label.length * 7 + 20);
+    const centeredLeft = bounds.left + bounds.width / 2;
+    const left = Math.max(
+      tooltipWidth / 2 + 8,
+      Math.min(window.innerWidth - tooltipWidth / 2 - 8, centeredLeft),
+    );
+    setSidebarTooltip({ label, left, top: bounds.top - 8 });
   };
 
   useEffect(() => {
@@ -191,6 +216,17 @@ export default function App() {
       { ...customer, id: `CUS-${String(nextId).padStart(3, "0")}` },
     ]);
     notify("Pelanggan berhasil ditambahkan.");
+  };
+
+  const deleteCustomers = (customerIds: string[]) => {
+    const selected = customers.filter((customer) => customerIds.includes(customer.id));
+    if (selected.length === 0) return;
+
+    const customerIdsWithSales = new Set(sales.map((sale) => sale.customerId));
+    const deletableIds = new Set(
+      selected.filter((customer) => !customerIdsWithSales.has(customer.id)).map((customer) => customer.id),
+    );
+    setCustomers((current) => current.filter((customer) => !deletableIds.has(customer.id)));
   };
 
   const createSale = (sale: Sale, newCustomer?: SaleCustomer) => {
@@ -349,31 +385,26 @@ export default function App() {
 
   const toggleStatus = (product: Product) => {
     setProducts((current) => current.map((item) => item.id === product.id ? { ...item, is_aktif: !item.is_aktif } : item));
-    notify(product.is_aktif ? "Produk dinonaktifkan." : "Produk diaktifkan.");
+    if (product.is_aktif && productIdsWithSales.has(product.id)) {
+      setSelectedProductIds((current) => current.filter((id) => id !== product.id));
+    }
   };
 
-  const removeOrDeactivateSelected = () => {
-    const selected = products.filter((product) => selectedProductIds.includes(product.id));
-    if (selected.length === 0) return;
-    const productIdsWithSales = new Set(sales.flatMap((sale) => sale.lines.map((line) => line.productId)));
-    const deleteIds = new Set(selected.filter((product) => !productIdsWithSales.has(product.id)).map((product) => product.id));
-    const deactivateIds = new Set(selected.filter((product) => productIdsWithSales.has(product.id) && product.is_aktif).map((product) => product.id));
-    const preservedCount = selected.length - deleteIds.size - deactivateIds.size;
-    const confirmation = [
-      `${deleteIds.size} produk tanpa riwayat penjualan akan dihapus.`,
-      `${deactivateIds.size} produk dengan riwayat penjualan akan dinonaktifkan.`,
-      preservedCount ? `${preservedCount} produk yang sudah nonaktif akan tetap dipertahankan.` : "",
-      "Lanjutkan?",
-    ].filter(Boolean).join("\n");
-    if (!window.confirm(confirmation)) return;
+  const confirmProductDeletion = () => {
+    if (!productDeleteRequest) return;
+    const deleteIds = new Set(deletableRequestedProducts.map((product) => product.id));
+    const deactivateIds = new Set(
+      productDeleteRequest.bulk ? deactivatableRequestedProducts.map((product) => product.id) : [],
+    );
     setProducts((current) => current
       .filter((product) => !deleteIds.has(product.id))
       .map((product) => deactivateIds.has(product.id) ? { ...product, is_aktif: false } : product));
-    setSelectedProductIds([]);
+    setProductImages((current) => Object.fromEntries(
+      Object.entries(current).filter(([id]) => !deleteIds.has(id)),
+    ));
+    setSelectedProductIds((current) => current.filter((id) => !productDeleteRequest.ids.includes(id)));
     setPage(1);
-    notify(deleteIds.size || deactivateIds.size
-      ? `${deleteIds.size} produk dihapus; ${deactivateIds.size} produk dinonaktifkan.`
-      : "Produk dengan riwayat transaksi tetap dipertahankan.");
+    setProductDeleteRequest(null);
   };
 
   const resetFilters = () => {
@@ -397,19 +428,33 @@ export default function App() {
   return (
     <div className="app-shell">
       {menuOpen && <button className="sidebar-overlay" type="button" aria-label="Tutup menu" onClick={() => setMenuOpen(false)} />}
-      <aside className={"sidebar" + (menuOpen ? " sidebar-open" : "")}>
-        <a className="brand" href="#produk" aria-label="BeYou Prestige Apparel">
-          <span className="brand-mark"><Icon name="tag" size={19} /></span>
-          <span className="brand-copy"><strong>BeYou</strong><small>Prestige Apparel</small></span>
-        </a>
+      <aside className={"sidebar" + (menuOpen ? " sidebar-open" : "") + (sidebarCollapsed ? " sidebar-collapsed" : "")}>
+        <div className="sidebar-brand-row">
+          <div className="brand">
+            <span className="brand-mark"><Icon name="tag" size={19} /></span>
+            <span className="brand-copy"><strong>BeYou</strong><small>Prestige Apparel</small></span>
+          </div>
+          <button
+            className="sidebar-toggle"
+            type="button"
+            aria-label={sidebarCollapsed ? "Lebarkan sidebar" : "Ciutkan sidebar"}
+            aria-expanded={!sidebarCollapsed}
+            onClick={() => {
+              setSidebarTooltip(null);
+              setSidebarCollapsed((collapsed) => !collapsed);
+            }}
+          >
+            <Icon name="chevron" size={16} />
+          </button>
+        </div>
 
         <div className="sidebar-label">MENU UTAMA</div>
         <nav className="side-nav" aria-label="Navigasi utama" onClick={() => setMenuOpen(false)}>
-          <button className={"nav-item" + (screen === "dashboard" ? " active" : "")} type="button" onClick={() => setScreen("dashboard")}><Icon name="grid" /><span>Dashboard</span>{screen === "dashboard" && <span className="nav-indicator" />}</button>
-          <button className={"nav-item" + (screen === "products" || screen === "product-detail" ? " active" : "")} aria-current={screen === "products" || screen === "product-detail" ? "page" : undefined} type="button" onClick={() => setScreen("products")}><Icon name="box" /><span>Pengelolaan Produk</span>{(screen === "products" || screen === "product-detail") && <span className="nav-indicator" />}</button>
-          <button className={"nav-item" + (screen === "customers" ? " active" : "")} type="button" onClick={() => setScreen("customers")} aria-current={screen === "customers" ? "page" : undefined}><Icon name="users" /><span>Pelanggan</span>{screen === "customers" && <span className="nav-indicator" />}</button>
-          <button className={"nav-item" + (screen === "sales" ? " active" : "")} type="button" onClick={() => setScreen("sales")} aria-current={screen === "sales" ? "page" : undefined}><Icon name="receipt" /><span>Penjualan</span>{screen === "sales" && <span className="nav-indicator" />}</button>
-          <button className={"nav-item" + (screen === "reports" ? " active" : "")} type="button" onClick={() => setScreen("reports")} aria-current={screen === "reports" ? "page" : undefined}><Icon name="chart" /><span>Laporan Penjualan</span>{screen === "reports" && <span className="nav-indicator" />}</button>
+          <button className={"nav-item" + (screen === "dashboard" ? " active" : "")} type="button" aria-label="Dashboard" onMouseEnter={(event) => showSidebarTooltip("Dashboard", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Dashboard", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} onClick={() => setScreen("dashboard")}><Icon name="grid" /><span>Dashboard</span>{screen === "dashboard" && <span className="nav-indicator" />}</button>
+          <button className={"nav-item" + (screen === "products" || screen === "product-detail" ? " active" : "")} aria-label="Pengelolaan Produk" onMouseEnter={(event) => showSidebarTooltip("Pengelolaan Produk", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Pengelolaan Produk", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} aria-current={screen === "products" || screen === "product-detail" ? "page" : undefined} type="button" onClick={() => setScreen("products")}><Icon name="box" /><span>Pengelolaan Produk</span>{(screen === "products" || screen === "product-detail") && <span className="nav-indicator" />}</button>
+          <button className={"nav-item" + (screen === "customers" ? " active" : "")} aria-label="Pelanggan" onMouseEnter={(event) => showSidebarTooltip("Pelanggan", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Pelanggan", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("customers")} aria-current={screen === "customers" ? "page" : undefined}><Icon name="users" /><span>Pelanggan</span>{screen === "customers" && <span className="nav-indicator" />}</button>
+          <button className={"nav-item" + (screen === "sales" ? " active" : "")} aria-label="Penjualan" onMouseEnter={(event) => showSidebarTooltip("Penjualan", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Penjualan", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("sales")} aria-current={screen === "sales" ? "page" : undefined}><Icon name="receipt" /><span>Penjualan</span>{screen === "sales" && <span className="nav-indicator" />}</button>
+          <button className={"nav-item" + (screen === "reports" ? " active" : "")} aria-label="Laporan Penjualan" onMouseEnter={(event) => showSidebarTooltip("Laporan Penjualan", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Laporan Penjualan", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("reports")} aria-current={screen === "reports" ? "page" : undefined}><Icon name="chart" /><span>Laporan Penjualan</span>{screen === "reports" && <span className="nav-indicator" />}</button>
         </nav>
 
         <div className="sidebar-bottom">
@@ -421,6 +466,7 @@ export default function App() {
           <p className="sidebar-footnote">Beyou Prestige Apparel</p>
         </div>
       </aside>
+      {sidebarCollapsed && sidebarTooltip && window.innerWidth > 800 && <div className="sidebar-tooltip" style={{ left: sidebarTooltip.left, top: sidebarTooltip.top }} role="tooltip">{sidebarTooltip.label}</div>}
 
       <main className="main-area" id="produk">
         <header className="topbar">
@@ -447,7 +493,7 @@ export default function App() {
           </button>
         </div>}
 
-        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onNotify={notify} onCancel={cancelSale} onComplete={completeSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} image={productImages[selectedProduct.id]} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} /> : <div className="content">
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} onDelete={deleteCustomers} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onNotify={notify} onCancel={cancelSale} onComplete={completeSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} image={productImages[selectedProduct.id]} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>
@@ -533,12 +579,12 @@ export default function App() {
               {(query || category !== "Semua kategori" || status !== "Semua status" || stock !== "Semua stok" || color !== "Semua warna" || size !== "Semua ukuran") && <button className="clear-filter" type="button" onClick={resetFilters}>Reset</button>}
             </div>
 
-            <div className="product-selection-toolbar">
+            <div className="product-selection-toolbar product-selection-toolbar-products">
               {selectedProductIds.length > 0 ? <>
                 <span><strong>{selectedProductIds.length}</strong> produk dipilih</span>
                 <div>
-                  <button className="clear-filter" type="button" onClick={removeOrDeactivateSelected}>Hapus / nonaktifkan terpilih</button>
-                  <button className="clear-filter" type="button" onClick={() => setSelectedProductIds([])}>Batal pilih</button>
+                  <button className="selection-action selection-action-danger" type="button" onClick={() => setProductDeleteRequest({ ids: selectedProductIds, bulk: true })}><Icon name="trash" size={15} />Hapus / nonaktifkan produk</button>
+                  <button className="selection-action" type="button" onClick={() => setSelectedProductIds([])}>Batal pilih</button>
                 </div>
               </> : <span>Menampilkan <strong>{filteredProducts.length}</strong> dari {products.length} produk</span>}
             </div>
@@ -560,8 +606,8 @@ export default function App() {
                       <td>{product.ukuran}</td>
                       <td className="price-cell">{formatRupiah(product.harga_jual)}</td>
                       <td><span className={"stock-value" + (product.stok === 0 ? " stock-empty" : product.stok <= 5 ? " stock-low" : "")}>{product.stok}</span><span className="stock-unit"> unit</span></td>
-                      <td><span className={"status-pill " + (product.is_aktif ? "is-active" : "is-inactive")}><span />{product.is_aktif ? "Aktif" : "Nonaktif"}</span></td>
-                      <td><div className="row-actions"><button type="button" className="row-action" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk} title="Lihat detail"><Icon name="eye" size={16} /></button><button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button><button type="button" className="row-action" onClick={() => toggleStatus(product)} aria-label={(product.is_aktif ? "Nonaktifkan " : "Aktifkan ") + product.nama_produk} title={product.is_aktif ? "Nonaktifkan produk" : "Aktifkan produk"}><Icon name="more" size={17} /></button></div></td>
+                      <td><button type="button" role="switch" aria-checked={product.is_aktif} className={"product-status-switch" + (product.is_aktif ? " is-on" : "")} onClick={() => toggleStatus(product)} aria-label={`${product.is_aktif ? "Nonaktifkan" : "Aktifkan"} ${product.nama_produk}`}><span /></button></td>
+                      <td><div className="row-actions"><button type="button" className="row-action" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk} title="Lihat detail"><Icon name="eye" size={16} /></button><button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button><button type="button" className="row-action row-action-danger" onClick={() => setProductDeleteRequest({ ids: [product.id], bulk: false })} aria-label={"Hapus " + product.nama_produk} title="Hapus produk"><Icon name="trash" size={16} /></button></div></td>
                     </tr>
                   ))}
                   {visibleProducts.length === 0 && <tr><td colSpan={9}><div className="empty-state"><div className="empty-icon"><Icon name="search" size={22} /></div><strong>Produk tidak ditemukan</strong><p>Coba ubah kata kunci atau filter pencarian.</p><button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button></div></td></tr>}
@@ -617,6 +663,42 @@ export default function App() {
             {formError && <p className="form-error" role="alert">{formError}</p>}
             <div className="modal-footer"><span><b>*</b> Wajib diisi</span><div><button className="outline-button" type="button" onClick={closeProductModal}>Batal</button><button className="primary-button" type="submit">{editing ? "Simpan perubahan" : "Simpan produk"}</button></div></div>
           </form>
+        </section>
+      </div>}
+
+      {productDeleteRequest && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProductDeleteRequest(null); }}>
+        <section className="product-modal confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="product-delete-title">
+          <div className="modal-header">
+            <div>
+              <span className="eyebrow">KONFIRMASI AKSI PRODUK</span>
+              <h2 id="product-delete-title">
+                {deletableRequestedProducts.length || (productDeleteRequest.bulk && deactivatableRequestedProducts.length)
+                  ? productDeleteRequest.bulk ? "Lanjutkan aksi produk terpilih?" : `Hapus "${requestedProducts[0]?.nama_produk}"?`
+                  : "Produk tidak dapat dihapus"}
+              </h2>
+              <p>
+                {productDeleteRequest.bulk
+                  ? deletableRequestedProducts.length || deactivatableRequestedProducts.length
+                    ? `${deletableRequestedProducts.length} produk tanpa riwayat akan dihapus dan ${deactivatableRequestedProducts.length} produk dengan riwayat akan dinonaktifkan.${unchangedRequestedProducts.length ? ` ${unchangedRequestedProducts.length} produk nonaktif dengan riwayat akan tetap disimpan.` : ""}`
+                    : "Produk terpilih sudah nonaktif dan memiliki riwayat penjualan, sehingga tidak ada perubahan yang dapat dilakukan."
+                  : productIdsWithSales.has(requestedProducts[0]?.id ?? "")
+                    ? "Produk dengan riwayat penjualan tidak dapat dihapus. Gunakan sakelar status untuk menonaktifkannya."
+                    : "Produk ini akan dihapus dari katalog. Tindakan ini tidak dapat dibatalkan."}
+              </p>
+            </div>
+            <button className="icon-button modal-close" type="button" onClick={() => setProductDeleteRequest(null)} aria-label="Tutup"><Icon name="close" size={19} /></button>
+          </div>
+          <div className="modal-footer">
+            <span>{unchangedRequestedProducts.length ? "Riwayat transaksi tetap aman." : "Pastikan produk yang dipilih sudah benar."}</span>
+            <div>
+              <button className="outline-button" type="button" onClick={() => setProductDeleteRequest(null)}>Batal</button>
+              {deletableRequestedProducts.length || (productDeleteRequest.bulk && deactivatableRequestedProducts.length)
+                ? <button className="danger-button" type="button" onClick={confirmProductDeletion}>
+                    <Icon name="trash" size={15} />{productDeleteRequest.bulk ? "Lanjutkan" : "Hapus produk"}
+                  </button>
+                : <button className="primary-button" type="button" onClick={() => setProductDeleteRequest(null)}>Mengerti</button>}
+            </div>
+          </div>
         </section>
       </div>}
 
