@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS produk (
     kategori TEXT NOT NULL,
     warna TEXT NOT NULL,
     ukuran TEXT NOT NULL,
+    gambar_url TEXT,
     harga_jual INTEGER NOT NULL CHECK (harga_jual >= 0),
     stok INTEGER NOT NULL CHECK (stok >= 0),
     is_aktif INTEGER NOT NULL DEFAULT 1
