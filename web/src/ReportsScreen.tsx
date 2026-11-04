@@ -9,32 +9,62 @@ type Props = {
 
 type ReportGroup = {
   label: string;
+  sub?: string;
   transactions: Set<string>;
   units: number;
   gross: number;
   refund: number;
 };
 
+type ReportMetricKey = "transactions" | "units" | "gross" | "refund" | "net";
+type ReportRow = ReportGroup & { net: number };
+type ReportSortKey = "label" | ReportMetricKey;
+
+const reportDimensions = [
+  { value: "Produk", label: "Per produk (SKU)", column: "Produk", title: "Penjualan Bruto oleh Produk (SKU)" },
+  { value: "Model", label: "Per nama produk", column: "Nama produk", title: "Penjualan Bruto oleh Nama Produk" },
+  { value: "Kategori", label: "Per kategori", column: "Kategori", title: "Penjualan Bruto oleh Kategori" },
+  { value: "Metode pembayaran", label: "Per metode bayar", column: "Metode bayar", title: "Penjualan oleh Metode Bayar" },
+] as const;
+
+const reportMetrics: Array<{ key: ReportMetricKey; label: string }> = [
+  { key: "transactions", label: "Transaksi" },
+  { key: "units", label: "Unit terjual" },
+  { key: "gross", label: "Penjualan kotor" },
+  { key: "refund", label: "Pengembalian dana" },
+  { key: "net", label: "Penjualan bersih" },
+];
+
+const formatDateKey = (dateKey: string) => {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+};
+
 export default function ReportsScreen({ sales }: Props) {
   const [period, setPeriod] = useState("Bulan ini");
-  const [dimension, setDimension] = useState("Produk");
+  const [dimension, setDimension] = useState<(typeof reportDimensions)[number]["value"]>("Produk");
+  const [method, setMethod] = useState<"Semua metode" | Sale["method"]>("Semua metode");
   const [startDate, setStartDate] = useState(() => `${todayDateKey().slice(0, 7)}-01`);
   const [endDate, setEndDate] = useState(todayDateKey);
+  const [visibleMetrics, setVisibleMetrics] = useState<ReportMetricKey[]>(reportMetrics.map((metric) => metric.key));
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [reportSort, setReportSort] = useState<{ key: ReportSortKey; direction: "asc" | "desc" } | null>(null);
   const today = todayDateKey();
   const invalidDateRange = period === "Rentang tanggal" && (!startDate || !endDate || startDate > endDate);
   const periodSales = sales.filter((sale) => {
     const date = saleDateKey(sale.date);
     if (period === "Hari ini") return date === today;
+    if (period === "Kemarin") return date === shiftDateKey(today, -1);
     if (period === "7 hari terakhir") return date >= shiftDateKey(today, -6) && date <= today;
     if (period === "Bulan ini") return date.slice(0, 7) === today.slice(0, 7);
     return date >= startDate && date <= endDate;
-  }).filter((sale) => sale.status !== "Tertunda" && !invalidDateRange);
+  }).filter((sale) => (method === "Semua metode" || sale.method === method) && sale.status !== "Tertunda" && !invalidDateRange);
   const completedSales = periodSales.filter((sale) => sale.status === "Selesai");
-  const cancelledSales = periodSales.filter((sale) => sale.status === "Dibatalkan");
-  const gross = completedSales.reduce((total, sale) => total + saleTotal(sale), 0);
-  const refund = cancelledSales.reduce((total, sale) => total + sale.paid, 0);
-  const units = completedSales.reduce((total, sale) =>
-    total + sale.lines.reduce((lineTotal, line) => lineTotal + line.qty, 0), 0);
 
   const groups = new Map<string, ReportGroup>();
   periodSales.forEach((sale) => {
@@ -46,11 +76,17 @@ export default function ReportsScreen({ sales }: Props) {
         : index === sale.lines.length - 1 ? remainingRefund
           : total > 0 ? Math.floor(sale.paid * lineTotal / total) : 0;
       remainingRefund -= lineRefund;
-      const label = dimension === "Kategori" ? line.category
+      const key = dimension === "Kategori" ? line.category
+        : dimension === "Model" ? line.name
+          : dimension === "Metode pembayaran" ? sale.method
+            : line.sku;
+      const label = dimension === "Produk" ? `${line.name} — ${line.color} / ${line.size}`
         : dimension === "Metode pembayaran" ? sale.method
-          : `${line.name} · ${line.sku}`;
-      const group = groups.get(label) ?? {
+          : dimension === "Kategori" ? line.category
+            : line.name;
+      const group = groups.get(key) ?? {
         label,
+        sub: dimension === "Produk" ? line.sku : undefined,
         transactions: new Set<string>(),
         units: 0,
         gross: 0,
@@ -62,32 +98,62 @@ export default function ReportsScreen({ sales }: Props) {
         group.gross += lineTotal;
       }
       group.refund += lineRefund;
-      groups.set(label, group);
+      groups.set(key, group);
     });
   });
-  const reportRows = [...groups.values()].sort((left, right) =>
-    right.gross + right.refund - left.gross - left.refund);
-  const chartRows = reportRows.filter((row) => row.gross > 0).slice(0, 6);
-  const highestGross = Math.max(...chartRows.map((row) => row.gross), 1);
+  const reportRows: ReportRow[] = [...groups.values()]
+    .map((row) => ({ ...row, net: row.gross - row.refund }))
+    .sort((left, right) => right.gross - left.gross);
+  const sortedReportRows = reportSort
+    ? [...reportRows].sort((left, right) => {
+        const leftValue = reportSort.key === "label" ? left.label
+          : reportSort.key === "transactions" ? left.transactions.size
+            : left[reportSort.key];
+        const rightValue = reportSort.key === "label" ? right.label
+          : reportSort.key === "transactions" ? right.transactions.size
+            : right[reportSort.key];
+        const comparison = typeof leftValue === "number" && typeof rightValue === "number"
+          ? leftValue - rightValue
+          : String(leftValue).localeCompare(String(rightValue), "id");
+        return comparison * (reportSort.direction === "asc" ? 1 : -1);
+      })
+    : reportRows;
+  const totals = reportRows.reduce((total, row) => ({
+    units: total.units + row.units,
+    gross: total.gross + row.gross,
+    refund: total.refund + row.refund,
+    net: total.net + row.net,
+  }), { units: 0, gross: 0, refund: 0, net: 0 });
+  const periodTransactionCount = new Set(periodSales.map((sale) => sale.no)).size;
+  const dimensionLabel = reportDimensions.find((item) => item.value === dimension)?.column ?? "Produk";
+  const dimensionTitle = reportDimensions.find((item) => item.value === dimension)?.title ?? "Laporan Penjualan";
+  const metricValue = (row: ReportRow, key: ReportMetricKey) =>
+    key === "transactions" ? row.transactions.size : row[key];
+  const totalMetricValue = (key: ReportMetricKey) =>
+    key === "transactions" ? periodTransactionCount : totals[key];
+  const formatMetric = (key: ReportMetricKey, value: number) =>
+    key === "gross" || key === "refund" || key === "net" ? rupiah(value) : value.toLocaleString("id-ID");
   const periodLabel = period === "Rentang tanggal"
-    ? `${startDate || "…"} – ${endDate || "…"}`
+    ? `${startDate ? formatDateKey(startDate) : "Awal"} – ${endDate ? formatDateKey(endDate) : "Akhir"}`
     : period.toLowerCase();
 
   const exportReport = () => {
     const rows = [
       ["Periode", periodLabel],
+      ["Metode pembayaran", method],
       ["Kelompokkan berdasarkan", dimension],
       [],
-      [dimension, "Jumlah transaksi", "Unit terjual", "Penjualan kotor (Rp)", "Refund (Rp)"],
-      ...reportRows.map((row) => [
+      [dimensionLabel, "Jumlah transaksi", "Unit terjual", "Penjualan kotor (Rp)", "Refund (Rp)", "Penjualan bersih (Rp)"],
+      ...sortedReportRows.map((row) => [
         row.label,
         row.transactions.size,
         row.units,
         row.gross,
         row.refund,
+        row.net,
       ]),
       [],
-      ["TOTAL", periodSales.length, units, gross, refund],
+      ["TOTAL", periodTransactionCount, totals.units, totals.gross, totals.refund, totals.net],
     ];
     const filenamePeriod = period === "Rentang tanggal"
       ? `${startDate}-${endDate}`
@@ -95,12 +161,27 @@ export default function ReportsScreen({ sales }: Props) {
     downloadCsv(rows, `laporan-penjualan-${filenamePeriod}.csv`);
   };
 
+  const sortBy = (key: ReportSortKey) => {
+    setReportSort((current) => ({
+      key,
+      direction: current?.key === key && current.direction === "asc" ? "desc" : "asc",
+    }));
+  };
+
+  const sortHeading = (label: string, key: ReportSortKey, numeric = false) => (
+    <th key={key} aria-sort={reportSort?.key === key ? reportSort.direction === "asc" ? "ascending" : "descending" : "none"} className={numeric ? "report-number-heading" : undefined}>
+      <button className="report-sort-heading" type="button" onClick={() => sortBy(key)}>
+        {label}<span aria-hidden="true">{reportSort?.key === key ? reportSort.direction === "asc" ? " ↑" : " ↓" : " ↕"}</span>
+      </button>
+    </th>
+  );
+
   return <div className="content reports-content">
     <div className="page-heading">
       <div>
         <div className="eyebrow">ANALITIK</div>
-        <h1>Laporan Penjualan</h1>
-        <p className="page-description">Pantau performa penjualan dan ringkasan transaksi berdasarkan periode.</p>
+        <h1>{dimensionTitle}</h1>
+        <p className="page-description">Periode: {periodLabel} · Sumber: transaksi penjualan demo · Nilai dalam Rupiah.</p>
       </div>
       <div className="report-heading-actions">
         <button className="outline-button report-export-button" type="button" onClick={exportReport} disabled={invalidDateRange}>
@@ -114,6 +195,7 @@ export default function ReportsScreen({ sales }: Props) {
       <label>Periode
         <select id="reports-period" value={period} onChange={(event) => setPeriod(event.target.value)}>
           <option>Hari ini</option>
+          <option>Kemarin</option>
           <option>7 hari terakhir</option>
           <option>Bulan ini</option>
           <option>Rentang tanggal</option>
@@ -127,88 +209,68 @@ export default function ReportsScreen({ sales }: Props) {
           <input type="date" aria-label="Tanggal akhir" value={endDate} min={startDate} onChange={(event) => setEndDate(event.target.value)} />
         </label>
       </>}
-      <label>Kelompokkan berdasarkan
-        <select value={dimension} onChange={(event) => setDimension(event.target.value)}>
-          <option>Produk</option>
-          <option>Kategori</option>
-          <option>Metode pembayaran</option>
+      <label>Metode bayar
+        <select aria-label="Filter metode bayar laporan" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}>
+          {["Semua metode", "Tunai", "Debit", "Kredit", "QRIS"].map((item) => <option key={item}>{item}</option>)}
         </select>
       </label>
       <span className="report-preview-note">{completedSales.length} transaksi selesai · data demo lokal</span>
     </div>
     {invalidDateRange && <div className="report-date-error" role="alert">Tanggal mulai tidak boleh melewati tanggal akhir.</div>}
 
-    <section className="summary-grid report-summary" aria-label="Ringkasan laporan">
-      <article className="summary-card">
-        <div className="summary-top"><span>Penjualan kotor</span><span className="summary-icon blue">Rp</span></div>
-        <div className="summary-value report-value">{rupiah(gross)}</div>
-        <div className="summary-foot"><span className="foot-neutral">Transaksi selesai</span></div>
-      </article>
-      <article className="summary-card">
-        <div className="summary-top"><span>Pengembalian dana</span><span className="summary-icon amber">↩</span></div>
-        <div className="summary-value report-value">{rupiah(refund)}</div>
-        <div className="summary-foot"><span className="foot-neutral">Pembayaran transaksi batal</span></div>
-      </article>
-      <article className="summary-card">
-        <div className="summary-top"><span>Penjualan bersih</span><span className="summary-icon green">↗</span></div>
-        <div className="summary-value report-value">{rupiah(gross - refund)}</div>
-        <div className="summary-foot"><span className="foot-green">Kotor dikurangi refund</span></div>
-      </article>
-      <article className="summary-card">
-        <div className="summary-top"><span>Unit terjual</span><span className="summary-icon blue">#</span></div>
-        <div className="summary-value">{units.toLocaleString("id-ID")}</div>
-        <div className="summary-foot"><span className="foot-neutral">Transaksi selesai</span></div>
-      </article>
-    </section>
+    <section className="report-data-card" aria-label="Rincian laporan penjualan">
+      <div className="report-data-toolbar">
+        <div className="report-dimension-tabs" role="tablist" aria-label="Kelompok laporan">
+          {reportDimensions.map((item) => <button key={item.value} type="button" role="tab" aria-selected={dimension === item.value} onClick={() => { setDimension(item.value); setReportSort(null); }}>
+            {item.label}
+          </button>)}
+        </div>
+        <div className="report-metric-control">
+          <button className="outline-button" type="button" aria-expanded={columnsOpen} aria-controls="report-metric-menu" onClick={() => setColumnsOpen((open) => !open)}>
+            Atur metrik<Icon name="down" size={14} />
+          </button>
+          {columnsOpen && <div className="report-metric-menu" id="report-metric-menu" role="group" aria-label="Kolom laporan">
+            {reportMetrics.map((metric) => {
+              const checked = visibleMetrics.includes(metric.key);
+              return <label key={metric.key}>
+                <input type="checkbox" checked={checked} disabled={checked && visibleMetrics.length === 1} onChange={() => setVisibleMetrics((current) => checked ? current.filter((key) => key !== metric.key) : reportMetrics.map((item) => item.key).filter((key) => current.includes(key) || key === metric.key))} />
+                <span>{metric.label}</span>
+              </label>;
+            })}
+          </div>}
+        </div>
+      </div>
 
-    <section className="report-panels">
-      <article className="panel report-chart-panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Penjualan berdasarkan {dimension.toLowerCase()}</h2>
-            <p>Kontribusi transaksi selesai untuk {periodLabel}.</p>
-          </div>
-        </div>
-        {chartRows.length === 0 ? <div className="reports-chart-empty">
-          <div className="reports-empty-icon"><Icon name="chart" size={20} /></div>
-          <strong>Belum ada penjualan selesai</strong>
-          <p>Transaksi yang selesai pada periode ini akan dirangkum di sini.</p>
-        </div> : <div className="report-bars">
-          {chartRows.map((row) => <div className="report-bar-row" key={row.label}>
-            <div className="report-bar-label"><span>{row.label}</span><strong>{rupiah(row.gross)}</strong></div>
-            <div className="report-bar-track" role="img" aria-label={`${row.label}: ${rupiah(row.gross)}`}>
-              <span style={{ width: `${row.gross / highestGross * 100}%` }} />
-            </div>
-          </div>)}
-        </div>}
-      </article>
-
-      <article className="panel report-table-panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Rincian penjualan</h2>
-            <p>Rincian sesuai pengelompokan yang dipilih.</p>
-          </div>
-          <span className="table-count">{reportRows.length} data</span>
-        </div>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>{dimension}</th><th>Transaksi</th><th>Unit</th><th>Penjualan kotor</th><th>Refund</th></tr></thead>
-            <tbody>{reportRows.length === 0 ? <tr><td colSpan={5}>
-              <div className="reports-table-empty">
-                <strong>Tidak ada transaksi pada periode ini</strong>
-                <p>Pilih periode lain untuk melihat ringkasan.</p>
-              </div>
-            </td></tr> : reportRows.map((row) => <tr key={row.label}>
-              <td>{row.label}</td>
-              <td>{row.transactions.size}</td>
-              <td>{row.units}</td>
-              <td>{rupiah(row.gross)}</td>
-              <td>{rupiah(row.refund)}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>
-      </article>
+      <div className="panel-heading report-table-heading">
+        <div><h2>Rincian penjualan</h2><p>Rincian transaksi untuk {periodLabel}.</p></div>
+        <span className="table-count">{reportRows.length} data</span>
+      </div>
+      {reportRows.length === 0 ? <div className="report-table-empty">
+        <strong>Tidak ada penjualan</strong>
+        <p>Belum ada transaksi pada periode dan filter yang dipilih.</p>
+      </div> : <div className="table-wrap report-table-wrap">
+        <table className="report-data-table">
+          <thead><tr>
+            {sortHeading(dimensionLabel, "label")}
+            {reportMetrics.filter((metric) => visibleMetrics.includes(metric.key)).map((metric) => sortHeading(metric.label + (["gross", "refund", "net"].includes(metric.key) ? " (Rp)" : ""), metric.key, true))}
+          </tr></thead>
+          <tbody>{sortedReportRows.map((row) => <tr key={row.label}>
+            <td><span className="report-row-label">{row.label}</span>{row.sub && <small>{row.sub}</small>}</td>
+            {reportMetrics.filter((metric) => visibleMetrics.includes(metric.key)).map((metric) => {
+              const value = metricValue(row, metric.key);
+              return <td className={metric.key === "refund" && value > 0 ? "report-refund" : ""} key={metric.key}>{metric.key === "refund" && value > 0 ? "− " : ""}{formatMetric(metric.key, value)}</td>;
+            })}
+          </tr>)}</tbody>
+          <tfoot><tr>
+            <th>Total</th>
+            {reportMetrics.filter((metric) => visibleMetrics.includes(metric.key)).map((metric) => {
+              const value = totalMetricValue(metric.key);
+              return <td className={metric.key === "refund" && value > 0 ? "report-refund" : ""} key={metric.key}>{metric.key === "refund" && value > 0 ? "− " : ""}{formatMetric(metric.key, value)}</td>;
+            })}
+          </tr></tfoot>
+        </table>
+      </div>}
+      <div className="report-table-footer"><span>{reportRows.length} baris</span><span>Refund adalah pembayaran transaksi yang dibatalkan.</span></div>
     </section>
   </div>;
 }

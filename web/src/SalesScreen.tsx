@@ -38,6 +38,7 @@ type Props = {
 };
 
 type Screen = "list" | "new" | "detail" | "receipt";
+type SaleSortKey = "no" | "date" | "customer" | "qty" | "total" | "method" | "status";
 
 const methods: PaymentMethod[] = ["Tunai", "Debit", "Kredit", "QRIS"];
 const datePeriods = ["Semua tanggal", "Hari ini", "7 hari terakhir", "Bulan ini", "Rentang tanggal"] as const;
@@ -72,6 +73,7 @@ export default function SalesScreen({
   const [startDate, setStartDate] = useState(todayDateKey);
   const [endDate, setEndDate] = useState(todayDateKey);
   const [page, setPage] = useState(1);
+  const [saleSort, setSaleSort] = useState<{ key: SaleSortKey; direction: "asc" | "desc" } | null>(null);
   const [customerId, setCustomerId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Tunai");
   const [saleStatus, setSaleStatus] = useState<"Tertunda" | "Selesai">("Selesai");
@@ -118,6 +120,29 @@ export default function SalesScreen({
       })
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [sales, query, status, method, customers, datePeriod, today, startDate, endDate, invalidDateRange]);
+  const sortedFiltered = useMemo(() => {
+    if (!saleSort) return filtered;
+    const valueFor = (sale: Sale, key: SaleSortKey): string | number => {
+      switch (key) {
+        case "no": return sale.no;
+        case "date": return Date.parse(sale.date);
+        case "customer": return customerName(sale.customerId);
+        case "qty": return sale.lines.reduce((total, line) => total + line.qty, 0);
+        case "total": return saleTotal(sale);
+        case "method": return sale.method;
+        case "status": return sale.status;
+      }
+    };
+    const direction = saleSort.direction === "asc" ? 1 : -1;
+    return [...filtered].sort((left, right) => {
+      const leftValue = valueFor(left, saleSort.key);
+      const rightValue = valueFor(right, saleSort.key);
+      const comparison = typeof leftValue === "number" && typeof rightValue === "number"
+        ? leftValue - rightValue
+        : String(leftValue).localeCompare(String(rightValue), "id");
+      return comparison * direction;
+    });
+  }, [filtered, saleSort, customers]);
 
   const pendingCount = sales.filter((sale) => sale.status === "Tertunda").length;
   const completedSales = sales.filter((sale) => sale.status === "Selesai");
@@ -261,6 +286,22 @@ export default function SalesScreen({
     downloadCsv(rows, "transaksi-penjualan.csv");
   };
 
+  const sortBy = (key: SaleSortKey) => {
+    setSaleSort((current) => ({
+      key,
+      direction: current?.key === key && current.direction === "asc" ? "desc" : "asc",
+    }));
+    setPage(1);
+  };
+
+  const sortHeading = (label: string, key: SaleSortKey) => (
+    <th aria-sort={saleSort?.key === key ? saleSort.direction === "asc" ? "ascending" : "descending" : "none"}>
+      <button className="sales-sort-heading" type="button" onClick={() => sortBy(key)}>
+        {label}<span aria-hidden="true">{saleSort?.key === key ? saleSort.direction === "asc" ? " ↑" : " ↓" : " ↕"}</span>
+      </button>
+    </th>
+  );
+
   return (
     <div className="content sales-content">
       {screen === "list" && (
@@ -363,13 +404,13 @@ export default function SalesScreen({
               <table className="sales-table">
                 <thead>
                   <tr>
-                    <th>NO. TRANSAKSI</th><th>TANGGAL &amp; WAKTU</th><th>PELANGGAN</th>
-                    <th>ITEM</th><th>TOTAL</th><th>METODE BAYAR</th><th>STATUS</th>
+                    {sortHeading("NO. TRANSAKSI", "no")}{sortHeading("TANGGAL & WAKTU", "date")}{sortHeading("PELANGGAN", "customer")}
+                      {sortHeading("ITEM", "qty")}{sortHeading("TOTAL", "total")}{sortHeading("METODE BAYAR", "method")}{sortHeading("STATUS", "status")}
                     <th><span className="sr-only">Aksi</span></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.slice((page - 1) * 6, page * 6).map((sale) => (
+                    {sortedFiltered.slice((page - 1) * 6, page * 6).map((sale) => (
                     <tr key={sale.no}>
                       <td><button className="text-button sales-id" type="button" onClick={() => { setSelectedNo(sale.no); setScreen("detail"); }}>{sale.no}</button></td>
                       <td className="sales-date">{formatSaleDate(sale.date)}</td>
@@ -378,7 +419,7 @@ export default function SalesScreen({
                       <td className="sales-amount">{rupiah(saleTotal(sale))}</td>
                       <td>{sale.method}</td>
                       <td><span className={`sales-status ${statusClass[sale.status]}`}><span />{sale.status}</span></td>
-                      <td><div className="sales-row-actions"><button type="button" aria-label={`Lihat detail ${sale.no}`} onClick={() => { setSelectedNo(sale.no); setScreen("detail"); }}><Icon name="eye" /></button></div></td>
+                      <td><div className="sales-row-actions"><button type="button" aria-label={`Lihat detail ${sale.no}`} onClick={() => { setSelectedNo(sale.no); setScreen("detail"); }}><Icon name="eye" /></button><button type="button" aria-label={`Lihat nota ${sale.no}`} disabled={sale.status !== "Selesai"} onClick={() => { setSelectedNo(sale.no); setScreen("receipt"); }}><Icon name="receipt" /></button></div></td>
                     </tr>
                   ))}
                   {filtered.length === 0 && <tr><td colSpan={8}><div className="empty-state sales-empty-state"><div className="empty-icon"><Icon name="receipt" size={22} /></div><strong>Transaksi tidak ditemukan</strong><p>Ubah kata pencarian atau filter yang dipilih.</p></div></td></tr>}
