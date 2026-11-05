@@ -111,10 +111,19 @@ const updateProductStatus = async (id, isActive) => {
   return result.changes ? findProductById(id) : null;
 };
 
+const deleteProduct = async (id) => {
+  const result = await dbRun(
+    'DELETE FROM produk WHERE id_produk = ?',
+    [id]
+  );
+  return result.changes > 0;
+};
+
 module.exports = {
   findAllProducts,
   findProductById,
   createProduct,
   updateProduct,
   updateProductStatus,
+  deleteProduct,
 };
