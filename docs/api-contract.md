@@ -104,7 +104,6 @@ Bentuk objek produk:
   "kategori": "Kaos",
   "warna": "Hitam",
   "ukuran": "M",
-  "gambar_url": null,
   "harga_jual": 85000,
   "stok": 20,
   "is_aktif": true
@@ -130,21 +129,19 @@ Contoh body `POST /api/produk`:
   "kategori": "Kaos",
   "warna": "Hitam",
   "ukuran": "M",
-  "gambar_url": "https://storage.example.com/produk/PRD-001.jpg",
   "harga_jual": 85000,
   "stok": 20
 }
 ```
-`gambar_url` opsional dan dapat bernilai `null`. File gambar diunggah ke layanan penyimpanan secara terpisah; API menyimpan URL/path file ini. Server membuat `id_produk` dan menetapkan `is_aktif=true` secara default.
+Server membuat `id_produk` dan menetapkan `is_aktif=true` secara default.
 
 Aturan:
 - `sku`, `nama_produk`, `kategori`, `warna`, dan `ukuran` wajib berupa string nonkosong setelah trim.
 - `harga_jual` dan `stok` harus integer >= 0.
-- `gambar_url` opsional; jika diberikan, harus berupa URL/path string nonkosong atau `null`.
 - SKU harus unik; duplikat menghasilkan `409 DUPLICATE_SKU`.
 - Produk yang sudah dipakai pada detail penjualan tidak dihapus permanen; gunakan status nonaktif.
 - Produk nonaktif tidak boleh ditambahkan ke transaksi baru.
-- `stok` dapat disunting melalui endpoint produk hanya jika tim menyetujui bahwa penyesuaian stok manual memang termasuk ruang lingkup. Perubahan stok akibat transaksi tetap dikelola modul Penjualan agar konsisten.
+- `stok` dapat disunting melalui endpoint produk sesuai persetujuan tim untuk penyesuaian stok manual. Perubahan stok akibat transaksi tetap dikelola modul Penjualan agar konsisten.
 
 ## 4. Modul Pelanggan — Jeffrey
 

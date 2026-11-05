@@ -5,9 +5,9 @@ import ReportsScreen from "./ReportsScreen";
 import CustomersScreen from "./CustomersScreen";
 import { demoCustomers, demoSales, formatSaleDate, saleTotal, type Sale, type SaleCustomer } from "./salesData";
 import { loadDemoState, saveDemoState, type DemoProduct, type StorageIssue } from "./demoStorage";
+import { createProduct as createApiProduct, getProducts, updateProduct as updateApiProduct, updateProductStatus, type Product } from "./productApi";
 import { downloadCsv } from "./csv";
 
-type Product = DemoProduct;
 type ProductForm = Omit<DemoProduct, "id">;
 
 const initialProducts: Product[] = [
@@ -84,7 +84,9 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarTooltip, setSidebarTooltip] = useState<{ label: string; left: number; top: number } | null>(null);
-  const [products, setProducts] = useState<Product[]>(loadedDemoState.state.products);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [productApiError, setProductApiError] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [customers, setCustomers] = useState<SaleCustomer[]>(loadedDemoState.state.customers);
   const [sales, setSales] = useState<Sale[]>(loadedDemoState.state.sales);
@@ -104,10 +106,10 @@ export default function App() {
   const [productDeleteRequest, setProductDeleteRequest] = useState<{ ids: string[]; bulk: boolean } | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
-  const [productImages, setProductImages] = useState<Record<string, string>>({});
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const imageReadId = useRef(0);
   const [formError, setFormError] = useState("");
+  const [savingProduct, setSavingProduct] = useState(false);
   const [toast, setToast] = useState("");
   const selectedProduct = products.find((product) => product.id === selectedProductId);
   const skuSuggestion = suggestProductSku(form);
@@ -141,17 +143,10 @@ export default function App() {
   const pageSize = 6;
   const totalPages = Math.max(1, Math.ceil(sortedProducts.length / pageSize));
   const visibleProducts = sortedProducts.slice((page - 1) * pageSize, page * pageSize);
-  const productIdsWithSales = new Set(sales.flatMap((sale) => sale.lines.map((line) => line.productId)));
   const allVisibleProductsSelected = visibleProducts.length > 0 &&
     visibleProducts.every((product) => selectedProductIds.includes(product.id));
   const requestedProducts = products.filter((product) => productDeleteRequest?.ids.includes(product.id));
-  const deletableRequestedProducts = requestedProducts.filter((product) => !productIdsWithSales.has(product.id));
-  const deactivatableRequestedProducts = requestedProducts.filter(
-    (product) => productIdsWithSales.has(product.id) && product.is_aktif,
-  );
-  const unchangedRequestedProducts = requestedProducts.filter(
-    (product) => productIdsWithSales.has(product.id) && !product.is_aktif,
-  );
+  const activeRequestedProducts = requestedProducts.filter((product) => product.is_aktif);
   const lowStockCount = products.filter((product) => product.stok > 0 && product.stok <= 5).length;
   const outOfStockCount = products.filter((product) => product.stok === 0).length;
   const totalStock = products.reduce((total, product) => total + product.stok, 0);
@@ -182,15 +177,37 @@ export default function App() {
   };
 
   useEffect(() => {
+    let active = true;
+    getProducts()
+      .then((loadedProducts) => {
+        if (!active) return;
+        setProducts(loadedProducts);
+        setProductApiError(null);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setProductApiError(error instanceof Error ? error.message : "Produk gagal dimuat dari API.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingProducts(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!persistenceEnabled) return;
     try {
-      saveDemoState({ customers, products, sales });
+      saveDemoState({ customers, products: loadedDemoState.state.products, sales });
       setStorageIssue(null);
     } catch {
       setStorageIssue("write");
       setPersistenceEnabled(false);
     }
-  }, [persistenceEnabled, customers, products, sales]);
+  }, [persistenceEnabled, customers, loadedDemoState.state.products, sales]);
 
   const recoverStorage = () => {
     if (!window.confirm("Data demo saat ini akan menggantikan data yang tidak dapat dibaca di browser. Lanjutkan?")) return;
@@ -201,6 +218,18 @@ export default function App() {
   const retryStorage = () => {
     setStorageIssue(null);
     setPersistenceEnabled(true);
+  };
+
+  const reloadProducts = async () => {
+    setLoadingProducts(true);
+    try {
+      setProducts(await getProducts());
+      setProductApiError(null);
+    } catch (error) {
+      setProductApiError(error instanceof Error ? error.message : "Produk gagal dimuat dari API.");
+    } finally {
+      setLoadingProducts(false);
+    }
   };
 
   const saveCustomer = (customer: Omit<SaleCustomer, "id">, id?: string) => {
@@ -232,12 +261,6 @@ export default function App() {
   const createSale = (sale: Sale, newCustomer?: SaleCustomer) => {
     if (newCustomer) setCustomers((current) => [...current, newCustomer]);
     setSales((current) => [sale, ...current]);
-    setProducts((current) =>
-      current.map((product) => {
-        const line = sale.lines.find((item) => item.productId === product.id);
-        return line ? { ...product, stok: product.stok - line.qty } : product;
-      }),
-    );
   };
 
   const cancelSale = (no: string) => {
@@ -247,12 +270,6 @@ export default function App() {
       current.map((item) =>
         item.no === no ? { ...item, status: "Dibatalkan" } : item,
       ),
-    );
-    setProducts((current) =>
-      current.map((product) => {
-        const line = sale.lines.find((item) => item.productId === product.id);
-        return line ? { ...product, stok: product.stok + line.qty } : product;
-      }),
     );
   };
 
@@ -291,7 +308,7 @@ export default function App() {
     imageReadId.current += 1;
     setEditing(product);
     setForm({ sku: product.sku, nama_produk: product.nama_produk, kategori: product.kategori, warna: product.warna, ukuran: product.ukuran, harga_jual: product.harga_jual, stok: product.stok, is_aktif: product.is_aktif });
-    setImagePreview(productImages[product.id] ?? null);
+    setImagePreview(product.gambar_url ?? null);
     setFormError("");
     setModalOpen(true);
   };
@@ -342,69 +359,98 @@ export default function App() {
     setScreen("sales");
   };
 
-  const handleSave = (event: FormEvent<HTMLFormElement>) => {
+  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const sku = form.sku.trim().toUpperCase();
     const name = form.nama_produk.trim();
-    const duplicate = products.some((product) => product.sku.toLowerCase() === sku.toLowerCase() && product.id !== editing?.id);
     if (!sku || !name || !form.kategori || !form.warna.trim() || !form.ukuran.trim()) {
       setFormError("Lengkapi semua informasi produk yang wajib diisi.");
       return;
     }
-    if (!/^[A-Z0-9-]+$/.test(sku)) {
-      setFormError("SKU hanya boleh berisi huruf kapital, angka, dan tanda hubung.");
-      return;
-    }
-    if (duplicate) {
-      setFormError("SKU sudah digunakan. Masukkan SKU yang berbeda.");
-      return;
-    }
-    if (!Number.isInteger(form.harga_jual) || form.harga_jual < 1000 || !Number.isInteger(form.stok) || form.stok < 0) {
-      setFormError("Harga minimal Rp 1.000 dan stok harus bilangan bulat minimal 0.");
+    if (!Number.isInteger(form.harga_jual) || form.harga_jual < 0 || !Number.isInteger(form.stok) || form.stok < 0) {
+      setFormError("Harga dan stok harus berupa bilangan bulat minimal 0.");
       return;
     }
 
-    if (editing) {
-      setProducts((current) => current.map((product) => product.id === editing.id ? { ...product, ...form, sku, nama_produk: name } : product));
-      setProductImages((current) => {
-        if (imagePreview) return { ...current, [editing.id]: imagePreview };
-        const remaining = { ...current };
-        delete remaining[editing.id];
-        return remaining;
-      });
-      notify("Perubahan produk disimpan.");
-    } else {
-      const newProduct: Product = { ...form, sku, nama_produk: name, id: "PRD-" + String(Date.now()).slice(-6) };
-      setProducts((current) => [newProduct, ...current]);
-      if (imagePreview) setProductImages((current) => ({ ...current, [newProduct.id]: imagePreview }));
-      setPage(1);
-      notify("Produk berhasil ditambahkan.");
+    setSavingProduct(true);
+    setFormError("");
+    const fields = {
+      sku,
+      nama_produk: name,
+      kategori: form.kategori,
+      warna: form.warna.trim(),
+      ukuran: form.ukuran.trim(),
+      gambar_url: imagePreview,
+      harga_jual: form.harga_jual,
+      stok: form.stok,
+    };
+
+    try {
+      let savedProduct: Product;
+      if (editing) {
+        savedProduct = await updateApiProduct(editing.id, fields);
+        if (form.is_aktif !== editing.is_aktif) {
+          savedProduct = await updateProductStatus(editing.id, form.is_aktif);
+        }
+        setProducts((current) => current.map((product) => product.id === savedProduct.id ? savedProduct : product));
+        notify("Perubahan produk disimpan.");
+      } else {
+        savedProduct = await createApiProduct(fields);
+        if (!form.is_aktif) {
+          savedProduct = await updateProductStatus(savedProduct.id, false);
+        }
+        setProducts((current) => [savedProduct, ...current]);
+        setPage(1);
+        notify("Produk berhasil ditambahkan.");
+      }
+      setProductApiError(null);
+      closeProductModal();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Produk gagal disimpan ke server.");
     }
-    closeProductModal();
+    setSavingProduct(false);
   };
 
-  const toggleStatus = (product: Product) => {
-    setProducts((current) => current.map((item) => item.id === product.id ? { ...item, is_aktif: !item.is_aktif } : item));
-    if (product.is_aktif && productIdsWithSales.has(product.id)) {
-      setSelectedProductIds((current) => current.filter((id) => id !== product.id));
+  const toggleStatus = async (product: Product) => {
+    try {
+      const updatedProduct = await updateProductStatus(product.id, !product.is_aktif);
+      setProducts((current) => current.map((item) => item.id === product.id ? updatedProduct : item));
+      setProductApiError(null);
+      if (product.is_aktif) {
+        setSelectedProductIds((current) => current.filter((id) => id !== product.id));
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Status produk gagal diubah.";
+      setProductApiError(message);
+      notify(message);
     }
   };
 
-  const confirmProductDeletion = () => {
+  const confirmProductDeletion = async () => {
     if (!productDeleteRequest) return;
-    const deleteIds = new Set(deletableRequestedProducts.map((product) => product.id));
-    const deactivateIds = new Set(
-      productDeleteRequest.bulk ? deactivatableRequestedProducts.map((product) => product.id) : [],
-    );
-    setProducts((current) => current
-      .filter((product) => !deleteIds.has(product.id))
-      .map((product) => deactivateIds.has(product.id) ? { ...product, is_aktif: false } : product));
-    setProductImages((current) => Object.fromEntries(
-      Object.entries(current).filter(([id]) => !deleteIds.has(id)),
-    ));
-    setSelectedProductIds((current) => current.filter((id) => !productDeleteRequest.ids.includes(id)));
-    setPage(1);
-    setProductDeleteRequest(null);
+    try {
+      const updatedProducts = await Promise.all(
+        activeRequestedProducts.map((product) => updateProductStatus(product.id, false)),
+      );
+      const updatedById = new Map(updatedProducts.map((product) => [product.id, product]));
+      setProducts((current) => current.map((product) => updatedById.get(product.id) ?? product));
+      setSelectedProductIds((current) => current.filter((id) => !productDeleteRequest.ids.includes(id)));
+      setPage(1);
+      setProductApiError(null);
+      setProductDeleteRequest(null);
+      notify(`${updatedProducts.length} produk dinonaktifkan.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Produk gagal dinonaktifkan.";
+      let refreshError = "";
+      try {
+        setProducts(await getProducts());
+      } catch (reloadError) {
+        refreshError = reloadError instanceof Error ? ` ${reloadError.message}` : " Daftar produk gagal dimuat ulang.";
+      }
+      setProductApiError(`${message} Periksa status katalog sebelum mengulangi aksi.${refreshError}`);
+      notify("Tidak semua perubahan status berhasil.");
+      setProductDeleteRequest(null);
+    }
   };
 
   const resetFilters = () => {
@@ -493,7 +539,12 @@ export default function App() {
           </button>
         </div>}
 
-        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={false} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} onDelete={deleteCustomers} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onNotify={notify} onCancel={cancelSale} onComplete={completeSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} image={productImages[selectedProduct.id]} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} /> : <div className="content">
+        {productApiError && <div className="storage-notice" role="alert">
+          <div><strong>Masalah koneksi produk</strong><span>{productApiError}</span></div>
+          <button type="button" onClick={() => void reloadProducts()}>Coba lagi</button>
+        </div>}
+
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={loadingProducts} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} onDelete={deleteCustomers} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onNotify={notify} onCancel={cancelSale} onComplete={completeSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} image={selectedProduct.gambar_url ?? undefined} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>
@@ -583,7 +634,7 @@ export default function App() {
               {selectedProductIds.length > 0 ? <>
                 <span><strong>{selectedProductIds.length}</strong> produk dipilih</span>
                 <div>
-                  <button className="selection-action selection-action-danger" type="button" onClick={() => setProductDeleteRequest({ ids: selectedProductIds, bulk: true })}><Icon name="trash" size={15} />Hapus / nonaktifkan produk</button>
+                  <button className="selection-action selection-action-danger" type="button" onClick={() => setProductDeleteRequest({ ids: selectedProductIds, bulk: true })}><Icon name="trash" size={15} />Nonaktifkan produk</button>
                   <button className="selection-action" type="button" onClick={() => setSelectedProductIds([])}>Batal pilih</button>
                 </div>
               </> : <span>Menampilkan <strong>{filteredProducts.length}</strong> dari {products.length} produk</span>}
@@ -600,17 +651,17 @@ export default function App() {
                       <td><input type="checkbox" aria-label={"Pilih " + product.nama_produk} checked={selectedProductIds.includes(product.id)} onChange={() => setSelectedProductIds((current) => current.includes(product.id)
                         ? current.filter((id) => id !== product.id)
                         : [...current, product.id])} /></td>
-                      <td><div className="product-cell"><ProductGlyph category={product.kategori} image={productImages[product.id]} /><div className="product-info"><strong><button className="product-detail-link" type="button" onClick={() => openProductDetail(product)}>{product.nama_produk}</button></strong><span>{product.sku}</span></div></div></td>
+                      <td><div className="product-cell"><ProductGlyph category={product.kategori} image={product.gambar_url ?? undefined} /><div className="product-info"><strong><button className="product-detail-link" type="button" onClick={() => openProductDetail(product)}>{product.nama_produk}</button></strong><span>{product.sku}</span></div></div></td>
                       <td><span className="category-label">{product.kategori}</span></td>
                       <td><div className="variant-cell"><span className={"color-dot color-" + product.warna.toLowerCase().replaceAll(" ", "-")} /><span>{product.warna}</span></div></td>
                       <td>{product.ukuran}</td>
                       <td className="price-cell">{formatRupiah(product.harga_jual)}</td>
                       <td><span className={"stock-value" + (product.stok === 0 ? " stock-empty" : product.stok <= 5 ? " stock-low" : "")}>{product.stok}</span><span className="stock-unit"> unit</span></td>
                       <td><button type="button" role="switch" aria-checked={product.is_aktif} className={"product-status-switch" + (product.is_aktif ? " is-on" : "")} onClick={() => toggleStatus(product)} aria-label={`${product.is_aktif ? "Nonaktifkan" : "Aktifkan"} ${product.nama_produk}`}><span /></button></td>
-                      <td><div className="row-actions"><button type="button" className="row-action" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk} title="Lihat detail"><Icon name="eye" size={16} /></button><button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button><button type="button" className="row-action row-action-danger" onClick={() => setProductDeleteRequest({ ids: [product.id], bulk: false })} aria-label={"Hapus " + product.nama_produk} title="Hapus produk"><Icon name="trash" size={16} /></button></div></td>
+                      <td><div className="row-actions"><button type="button" className="row-action" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk} title="Lihat detail"><Icon name="eye" size={16} /></button><button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button><button type="button" className="row-action row-action-danger" onClick={() => setProductDeleteRequest({ ids: [product.id], bulk: false })} aria-label={"Nonaktifkan " + product.nama_produk} title="Nonaktifkan produk"><Icon name="trash" size={16} /></button></div></td>
                     </tr>
                   ))}
-                  {visibleProducts.length === 0 && <tr><td colSpan={9}><div className="empty-state"><div className="empty-icon"><Icon name="search" size={22} /></div><strong>Produk tidak ditemukan</strong><p>Coba ubah kata kunci atau filter pencarian.</p><button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button></div></td></tr>}
+                  {visibleProducts.length === 0 && <tr><td colSpan={9}><div className="empty-state">{loadingProducts ? <strong>Memuat produk…</strong> : <><div className="empty-icon"><Icon name="search" size={22} /></div><strong>{products.length ? "Produk tidak ditemukan" : "Belum ada produk"}</strong><p>{products.length ? "Coba ubah kata kunci atau filter pencarian." : "Tambahkan produk untuk mulai mengelola katalog."}</p>{products.length > 0 && <button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button>}</>}</div></td></tr>}
                 </tbody>
               </table>
             </div>
@@ -642,12 +693,12 @@ export default function App() {
                     <label className="outline-button" htmlFor="product-image-input">{imagePreview ? "Ganti gambar" : "Pilih gambar"}</label>
                     <input id="product-image-input" className="product-image-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImageChange} />
                     {imagePreview && <button className="clear-filter" type="button" onClick={() => { imageReadId.current += 1; setImagePreview(null); setFormError(""); }}>Hapus gambar</button>}
-                    <small>JPG, PNG, atau WebP · Maks. 2 MB. Gambar hanya tersimpan selama sesi demo.</small>
+                    <small>JPG, PNG, atau WebP · Maks. 2 MB. Gambar tersimpan bersama data produk.</small>
                   </div>
                 </div>
               </div>
               <label className="form-field"><span>Kategori <b>*</b></span><select value={form.kategori} onChange={(event) => setForm({ ...form, kategori: event.target.value })}><option>Kaos</option><option>Hoodie</option><option>Kemeja</option><option>Jaket</option><option>Aksesori</option></select></label>
-              <div className="form-field"><span>Status produk</span><div className="product-status-options" role="group" aria-label="Status produk"><button type="button" aria-pressed={form.is_aktif} className={form.is_aktif ? "selected" : ""} onClick={() => setForm({ ...form, is_aktif: true })}>Aktif</button><button type="button" aria-pressed={!form.is_aktif} className={!form.is_aktif ? "selected" : ""} onClick={() => setForm({ ...form, is_aktif: false })}>Nonaktif</button></div></div>
+              {editing && <div className="form-field"><span>Status produk</span><div className="product-status-options" role="group" aria-label="Status produk"><button type="button" aria-pressed={form.is_aktif} className={form.is_aktif ? "selected" : ""} onClick={() => setForm({ ...form, is_aktif: true })}>Aktif</button><button type="button" aria-pressed={!form.is_aktif} className={!form.is_aktif ? "selected" : ""} onClick={() => setForm({ ...form, is_aktif: false })}>Nonaktif</button></div></div>}
               <label className="form-field"><span>Warna <b>*</b></span><select value={form.warna} onChange={(event) => setForm({ ...form, warna: event.target.value })} required><option value="">Pilih warna</option>{Array.from(new Set([...productColorOptions, ...(form.warna && !productColorOptions.includes(form.warna) ? [form.warna] : [])])).map((colorOption) => <option key={colorOption}>{colorOption}</option>)}</select></label>
               <label className="form-field"><span>Ukuran <b>*</b></span><select value={form.ukuran} onChange={(event) => setForm({ ...form, ukuran: event.target.value })}><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>All Size</option></select></label>
               <div className="form-field full-field">
@@ -657,11 +708,11 @@ export default function App() {
                   {skuSuggestion && skuSuggestion !== form.sku && <button className="outline-button sku-suggestion-button" type="button" onClick={() => { setForm({ ...form, sku: skuSuggestion }); setFormError(""); }}>Gunakan {skuSuggestion}</button>}
                 </div>
               </div>
-              <label className="form-field"><span>Harga jual (Rp) <b>*</b></span><input type="number" min="1000" step="1" value={form.harga_jual} onChange={(event) => setForm({ ...form, harga_jual: Number(event.target.value) })} required /></label>
+              <label className="form-field"><span>Harga jual (Rp) <b>*</b></span><input type="number" min="0" step="1" value={form.harga_jual} onChange={(event) => setForm({ ...form, harga_jual: Number(event.target.value) })} required /></label>
               <label className="form-field"><span>{editing ? "Stok" : "Stok awal"} <b>*</b></span><input type="number" min="0" step="1" value={form.stok} onChange={(event) => setForm({ ...form, stok: Number(event.target.value) })} required /></label>
             </div>
             {formError && <p className="form-error" role="alert">{formError}</p>}
-            <div className="modal-footer"><span><b>*</b> Wajib diisi</span><div><button className="outline-button" type="button" onClick={closeProductModal}>Batal</button><button className="primary-button" type="submit">{editing ? "Simpan perubahan" : "Simpan produk"}</button></div></div>
+            <div className="modal-footer"><span><b>*</b> Wajib diisi</span><div><button className="outline-button" type="button" onClick={closeProductModal} disabled={savingProduct}>Batal</button><button className="primary-button" type="submit" disabled={savingProduct}>{savingProduct ? "Menyimpan…" : editing ? "Simpan perubahan" : "Simpan produk"}</button></div></div>
           </form>
         </section>
       </div>}
@@ -670,31 +721,27 @@ export default function App() {
         <section className="product-modal confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="product-delete-title">
           <div className="modal-header">
             <div>
-              <span className="eyebrow">KONFIRMASI AKSI PRODUK</span>
+              <span className="eyebrow">KONFIRMASI NONAKTIF PRODUK</span>
               <h2 id="product-delete-title">
-                {deletableRequestedProducts.length || (productDeleteRequest.bulk && deactivatableRequestedProducts.length)
-                  ? productDeleteRequest.bulk ? "Lanjutkan aksi produk terpilih?" : `Hapus "${requestedProducts[0]?.nama_produk}"?`
-                  : "Produk tidak dapat dihapus"}
+                {activeRequestedProducts.length
+                  ? productDeleteRequest.bulk ? "Nonaktifkan produk terpilih?" : `Nonaktifkan "${requestedProducts[0]?.nama_produk}"?`
+                  : "Produk sudah nonaktif"}
               </h2>
               <p>
                 {productDeleteRequest.bulk
-                  ? deletableRequestedProducts.length || deactivatableRequestedProducts.length
-                    ? `${deletableRequestedProducts.length} produk tanpa riwayat akan dihapus dan ${deactivatableRequestedProducts.length} produk dengan riwayat akan dinonaktifkan.${unchangedRequestedProducts.length ? ` ${unchangedRequestedProducts.length} produk nonaktif dengan riwayat akan tetap disimpan.` : ""}`
-                    : "Produk terpilih sudah nonaktif dan memiliki riwayat penjualan, sehingga tidak ada perubahan yang dapat dilakukan."
-                  : productIdsWithSales.has(requestedProducts[0]?.id ?? "")
-                    ? "Produk dengan riwayat penjualan tidak dapat dihapus. Gunakan sakelar status untuk menonaktifkannya."
-                    : "Produk ini akan dihapus dari katalog. Tindakan ini tidak dapat dibatalkan."}
+                  ? `${activeRequestedProducts.length} produk aktif akan dinonaktifkan. Data katalog dan riwayat penjualan tidak dihapus.`
+                  : "Produk akan dinonaktifkan dan tetap tersimpan di katalog beserta riwayat penjualannya."}
               </p>
             </div>
             <button className="icon-button modal-close" type="button" onClick={() => setProductDeleteRequest(null)} aria-label="Tutup"><Icon name="close" size={19} /></button>
           </div>
           <div className="modal-footer">
-            <span>{unchangedRequestedProducts.length ? "Riwayat transaksi tetap aman." : "Pastikan produk yang dipilih sudah benar."}</span>
+            <span>Riwayat transaksi tetap aman.</span>
             <div>
               <button className="outline-button" type="button" onClick={() => setProductDeleteRequest(null)}>Batal</button>
-              {deletableRequestedProducts.length || (productDeleteRequest.bulk && deactivatableRequestedProducts.length)
+              {activeRequestedProducts.length
                 ? <button className="danger-button" type="button" onClick={confirmProductDeletion}>
-                    <Icon name="trash" size={15} />{productDeleteRequest.bulk ? "Lanjutkan" : "Hapus produk"}
+                    <Icon name="trash" size={15} />Nonaktifkan
                   </button>
                 : <button className="primary-button" type="button" onClick={() => setProductDeleteRequest(null)}>Mengerti</button>}
             </div>

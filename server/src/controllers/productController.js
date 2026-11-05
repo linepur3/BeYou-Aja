@@ -1,158 +1,207 @@
 const productModel = require('../models/productModel');
 
-/* =========================================================
- *  Helper: standard response biar konsisten
- * ========================================================= */
-const success = (res, code, message, data = null) =>
-  res.status(code).json({ success: true, message, data });
+const requiredTextFields = [
+  'sku',
+  'nama_produk',
+  'kategori',
+  'warna',
+  'ukuran',
+];
+const editableFields = [...requiredTextFields, 'gambar_url', 'harga_jual', 'stok'];
 
-const fail = (res, code, message, error = null) =>
-  res.status(code).json({ success: false, message, error });
+const sendError = (res, status, code, message, details) =>
+  res.status(status).json({
+    success: false,
+    error: { code, message, ...(details ? { details } : {}) },
+  });
 
-/* =========================================================
- *  GET /api/products — semua produk
- * ========================================================= */
+const sendDatabaseError = (res, error, operation) => {
+  if (
+    error.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+    error.message?.includes('UNIQUE constraint failed: produk.sku')
+  ) {
+    return sendError(res, 409, 'DUPLICATE_SKU', 'SKU sudah digunakan.', [
+      { field: 'sku', message: 'SKU harus unik.' },
+    ]);
+  }
+
+  console.error(`[${operation}]`, error);
+  return sendError(res, 500, 'INTERNAL_ERROR', 'Terjadi kesalahan pada server.');
+};
+
+const validateText = (body, fields, { required = false } = {}) => {
+  for (const field of fields) {
+    if (required && (typeof body[field] !== 'string' || !body[field].trim())) {
+      return { field, message: 'Field wajib berupa string nonkosong.' };
+    }
+    if (
+      Object.hasOwn(body, field) &&
+      (typeof body[field] !== 'string' || !body[field].trim())
+    ) {
+      return { field, message: 'Field harus berupa string nonkosong.' };
+    }
+  }
+  return null;
+};
+
+const validateNonNegativeInteger = (body, fields, { required = false } = {}) => {
+  for (const field of fields) {
+    if (
+      (required || Object.hasOwn(body, field)) &&
+      (!Number.isInteger(body[field]) || body[field] < 0)
+    ) {
+      return { field, message: 'Field harus berupa integer >= 0.' };
+    }
+  }
+  return null;
+};
+
+const validateProductBody = (body, { create = false } = {}) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { field: 'body', message: 'Request body harus berupa object JSON.' };
+  }
+
+  const textError = validateText(body, requiredTextFields, { required: create });
+  if (textError) return textError;
+
+  const numberError = validateNonNegativeInteger(
+    body,
+    ['harga_jual', 'stok'],
+    { required: create }
+  );
+  if (numberError) return numberError;
+
+  if (
+    Object.hasOwn(body, 'gambar_url') &&
+    body.gambar_url !== null &&
+    typeof body.gambar_url !== 'string'
+  ) {
+    return { field: 'gambar_url', message: 'Field harus berupa string atau null.' };
+  }
+
+  if (!create && !editableFields.some((field) => Object.hasOwn(body, field))) {
+    return { field: 'body', message: 'Tidak ada field produk yang dapat diperbarui.' };
+  }
+  return null;
+};
+
 const getAllProducts = async (req, res) => {
+  const { page = '1', limit = '20', q, kategori, warna, ukuran, status, stok } = req.query;
+  const parsedPage = Number(page);
+  const parsedLimit = Number(limit);
+  if (
+    typeof page !== 'string' ||
+    typeof limit !== 'string' ||
+    !Number.isInteger(parsedPage) ||
+    parsedPage < 1 ||
+    !Number.isInteger(parsedLimit) ||
+    parsedLimit < 1 ||
+    parsedLimit > 100
+  ) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Parameter pagination tidak valid.');
+  }
+  for (const [field, value] of Object.entries({ q, kategori, warna, ukuran })) {
+    if (value !== undefined && typeof value !== 'string') {
+      return sendError(res, 400, 'VALIDATION_ERROR', `Filter ${field} tidak valid.`);
+    }
+  }
+  if (status !== undefined && (
+    typeof status !== 'string' || !['aktif', 'nonaktif'].includes(status)
+  )) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Filter status tidak valid.');
+  }
+  if (stok !== undefined && (
+    typeof stok !== 'string' || !['tersedia', 'habis'].includes(stok)
+  )) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Filter stok tidak valid.');
+  }
+
   try {
-    const products = await productModel.findAllProducts();
-    success(res, 200, 'Berhasil mengambil semua produk', products);
+    const result = await productModel.findAllProducts({
+      page: parsedPage,
+      limit: parsedLimit,
+      filters: { q, kategori, warna, ukuran, status, stok },
+    });
+    res.json({
+      success: true,
+      data: result.products,
+      meta: {
+        page: parsedPage,
+        limit: parsedLimit,
+        total: result.total,
+        total_pages: Math.ceil(result.total / parsedLimit),
+      },
+    });
   } catch (error) {
-    console.error('[getAllProducts]', error);
-    fail(res, 500, 'Server Error', error.message);
+    sendDatabaseError(res, error, 'getAllProducts');
   }
 };
 
-/* =========================================================
- *  GET /api/products/:id — satu produk
- * ========================================================= */
 const getProductById = async (req, res) => {
   try {
     const product = await productModel.findProductById(req.params.id);
-    if (!product) return fail(res, 404, 'Produk tidak ditemukan');
-    success(res, 200, 'Berhasil mengambil produk', product);
+    if (!product) {
+      return sendError(res, 404, 'NOT_FOUND', 'Produk tidak ditemukan.');
+    }
+    res.json({ success: true, data: product });
   } catch (error) {
-    console.error('[getProductById]', error);
-    fail(res, 500, 'Server Error', error.message);
+    sendDatabaseError(res, error, 'getProductById');
   }
 };
 
-/* =========================================================
- *  POST /api/products — buat produk baru
- * ========================================================= */
 const createProduct = async (req, res) => {
+  const validationError = validateProductBody(req.body, { create: true });
+  if (validationError) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Data produk tidak valid.', [
+      validationError,
+    ]);
+  }
+
   try {
-    const { name, price } = req.body;
-
-    // Validasi wajib
-    if (!name || name.trim() === '') {
-      return fail(res, 400, 'Validasi gagal', 'name wajib diisi');
-    }
-    if (price === undefined || price === null || isNaN(price) || price < 0) {
-      return fail(res, 400, 'Validasi gagal', 'price wajib angka >= 0');
-    }
-
-    const created = await productModel.createProduct(req.body);
-    success(res, 201, 'Produk berhasil dibuat', created);
+    const product = await productModel.createProduct(req.body);
+    res.status(201).json({ success: true, data: product });
   } catch (error) {
-    console.error('[createProduct]', error);
-    fail(res, 500, 'Server Error', error.message);
+    sendDatabaseError(res, error, 'createProduct');
   }
 };
 
-/* =========================================================
- *  PUT /api/products/:id — update produk
- * ========================================================= */
 const updateProduct = async (req, res) => {
+  const validationError = validateProductBody(req.body);
+  if (validationError) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Data produk tidak valid.', [
+      validationError,
+    ]);
+  }
+
   try {
-    const { id } = req.params;
-
-    // Validasi kalau price dikirim
-    if (
-      req.body.price !== undefined &&
-      (isNaN(req.body.price) || req.body.price < 0)
-    ) {
-      return fail(res, 400, 'Validasi gagal', 'price harus angka >= 0');
+    const product = await productModel.updateProduct(req.params.id, req.body);
+    if (!product) {
+      return sendError(res, 404, 'NOT_FOUND', 'Produk tidak ditemukan.');
     }
-
-    const updated = await productModel.updateProduct(id, req.body);
-    if (!updated) return fail(res, 404, 'Produk tidak ditemukan');
-
-    success(res, 200, 'Produk berhasil diupdate', updated);
+    res.json({ success: true, data: product });
   } catch (error) {
-    console.error('[updateProduct]', error);
-    fail(res, 500, 'Server Error', error.message);
+    sendDatabaseError(res, error, 'updateProduct');
   }
 };
 
-/* =========================================================
- *  DELETE /api/products/:id — hapus produk
- * ========================================================= */
-const deleteProduct = async (req, res) => {
-  try {
-    const deleted = await productModel.deleteProduct(req.params.id);
-    if (!deleted) return fail(res, 404, 'Produk tidak ditemukan');
-
-    success(res, 200, 'Produk berhasil dihapus');
-  } catch (error) {
-    console.error('[deleteProduct]', error);
-    fail(res, 500, 'Server Error', error.message);
+const updateProductStatus = async (req, res) => {
+  if (typeof req.body?.is_aktif !== 'boolean') {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Status produk tidak valid.', [
+      { field: 'is_aktif', message: 'Field harus berupa boolean.' },
+    ]);
   }
-};
 
-const bulkCreateProducts = async (req, res) => {
   try {
-    const { products } = req.body;
-
-    if (!Array.isArray(products) || products.length === 0) {
-      return fail(
-        res,
-        400,
-        'Validasi gagal',
-        'products harus berupa array yang tidak kosong'
-      );
-    }
-
-    for (const [index, product] of products.entries()) {
-      if (
-        !product ||
-        typeof product.name !== 'string' ||
-        product.name.trim() === ''
-      ) {
-        return fail(
-          res,
-          400,
-          'Validasi gagal',
-          `products[${index}].name wajib diisi`
-        );
-      }
-
-      if (
-        product.price === undefined ||
-        product.price === null ||
-        typeof product.price !== 'number' ||
-        !Number.isFinite(product.price) ||
-        product.price < 0
-      ) {
-        return fail(
-          res,
-          400,
-          'Validasi gagal',
-          `products[${index}].price harus berupa angka >= 0`
-        );
-      }
-    }
-
-    const created = await productModel.bulkCreateProducts(products);
-
-    success(
-      res,
-      201,
-      `${created.length} produk berhasil dibuat`,
-      created
+    const product = await productModel.updateProductStatus(
+      req.params.id,
+      req.body.is_aktif
     );
+    if (!product) {
+      return sendError(res, 404, 'NOT_FOUND', 'Produk tidak ditemukan.');
+    }
+    res.json({ success: true, data: product });
   } catch (error) {
-    console.error('[bulkCreateProducts]', error);
-    fail(res, 500, 'Server Error', error.message);
+    sendDatabaseError(res, error, 'updateProductStatus');
   }
 };
 
@@ -161,6 +210,5 @@ module.exports = {
   getProductById,
   createProduct,
   updateProduct,
-  deleteProduct,
-  bulkCreateProducts
+  updateProductStatus,
 };

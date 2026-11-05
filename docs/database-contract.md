@@ -1,6 +1,6 @@
 # Kontrak Database — BeYou Prestige Apparel
 
-Dokumen ini mencatat schema SQLite yang digunakan server. Schema sumber berada di `server/src/sql_scripts/init.sql` dan selaras dengan `init.sql` di root repository. Perubahan schema perlu diselaraskan dengan kontrak API dan client.
+Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada di `server/src/sql_scripts/init.sql`. Perubahan schema perlu diselaraskan dengan kontrak API dan client.
 
 ## Aturan umum
 - Database bersama: SQLite.
@@ -74,4 +74,3 @@ Dokumen ini mencatat schema SQLite yang digunakan server. Schema sumber berada d
 2. Database menolak relasi yang menunjuk ke parent yang tidak ada serta penghapusan parent yang masih direferensikan.
 3. API tetap bertanggung jawab membuat operasi penjualan, detail, total, dan perubahan stok secara atomik.
 4. API bertanggung jawab atas aturan bisnis seperti pemulihan stok satu kali saat pembatalan, menonaktifkan produk yang memiliki riwayat, serta validasi payload.
-
