@@ -1,15 +1,14 @@
-# Product API
+# BeYou API Server
 
-REST API sederhana untuk mengelola data produk menggunakan **Node.js**, **Express.js**, dan **SQLite3**. Project ini dibuat untuk mempelajari konsep dasar REST API, pemisahan tanggung jawab antara routes, controllers, dan models, serta penggunaan database SQLite.
+REST API BeYou menggunakan **Node.js**, **Express.js**, dan **SQLite3**. Struktur server memisahkan routes, controllers, models, dan koneksi database.
 
 ## Fitur
 
-- Mengambil semua produk.
+- Memeriksa server dan koneksi database.
+- Mengambil daftar produk dengan pencarian, filter, dan pagination.
 - Mengambil detail produk berdasarkan ID.
-- Menambahkan satu produk.
-- Menambahkan banyak produk sekaligus (*bulk insert*).
-- Memperbarui data produk.
-- Menghapus produk.
+- Membuat dan memperbarui produk.
+- Mengaktifkan atau menonaktifkan produk.
 - Membuat tabel database secara otomatis saat server dijalankan.
 
 ## Teknologi
@@ -28,8 +27,6 @@ project/
 ├── database.sqlite
 ├── .env
 ├── package.json
-├── sql_scripts/
-│   └── init.sql
 └── src/
     ├── config/
     │   └── database.js
@@ -38,8 +35,9 @@ project/
     ├── models/
     │   └── productModel.js
     ├── routes/
-    │   ├── productRoutes.js
-    │   └── test.js
+    │   └── productRoutes.js
+    ├── sql_scripts/
+    │   └── init.sql
     └── middlewares_helpers/
         └── sqlite3_helpers.js
 ```
@@ -54,25 +52,23 @@ Jika project sudah ada di komputer, buka terminal di folder project tersebut.
 
 ### 2. Install dependencies
 
+Jalankan perintah dari folder `server/`:
+
 ```bash
 npm install
 ```
 
-Jika dependencies belum tercantum di `package.json`, install paket yang dibutuhkan:
-
-```bash
-npm install express sqlite3 cors dotenv
-```
-
 ### 3. Konfigurasi environment
 
-Buat file `.env` di root project:
+Bila ingin mengubah port default, buat file `.env` di folder `server/`:
 
 ```env
 PORT=3000
 ```
 
 ### 4. Jalankan server
+
+Jalankan perintah dari folder `server/`:
 
 Jika `package.json` sudah memiliki script `start`:
 
@@ -96,39 +92,28 @@ Database dan tabel akan diinisialisasi ketika server dijalankan, sesuai konfigur
 
 ## Database
 
-Tabel `products` dibuat menggunakan file `sql_scripts/init.sql`.
+Server menyimpan SQLite di `server/database.sqlite` dan membaca schema dari `server/src/sql_scripts/init.sql`. Saat startup, server membuat tabel dan indeks BeYou jika belum ada. Inisialisasi tidak menghapus data atau menjalankan seed; schema yang sudah ada tidak otomatis dimigrasikan.
 
-| Kolom | Tipe | Keterangan |
-|---|---|---|
-| `id` | INTEGER | Primary key, bertambah otomatis |
-| `name` | TEXT | Nama produk, wajib diisi |
-| `price` | REAL | Harga produk, wajib diisi |
-| `stock` | INTEGER | Jumlah stok, default `0` |
-| `category` | TEXT | Kategori produk |
-| `description` | TEXT | Deskripsi produk |
-| `is_available` | INTEGER | Status ketersediaan, default `1` |
-| `created_at` | DATETIME | Waktu data dibuat |
-| `updated_at` | DATETIME | Waktu data diperbarui |
+Schema mencakup tabel `produk`, `pelanggan`, `penjualan`, dan `penjualan_detail`. ID dan foreign key memakai `TEXT`; harga dan nominal transaksi memakai `INTEGER`. Foreign key diaktifkan pada koneksi server sebelum schema diinisialisasi.
 
-Database tidak harus berisi data awal. Produk dapat ditambahkan melalui endpoint API.
+Detail kolom dan aturan integritas tercatat di `docs/database-contract.md`.
 
 ## API Endpoints
 
 Base URL:
 
 ```text
-http://localhost:3000/api/products
+http://localhost:3000/api/produk
 ```
 
 | Method | Endpoint | Fungsi |
 |---|---|---|
 | GET | `/api/health` | Memeriksa server dan koneksi SQLite |
-| GET | `/api/products` | Mengambil semua produk |
-| GET | `/api/products/:id` | Mengambil produk berdasarkan ID |
-| POST | `/api/products` | Menambahkan satu produk |
-| POST | `/api/products/bulk` | Menambahkan banyak produk sekaligus |
-| PUT | `/api/products/:id` | Memperbarui produk |
-| DELETE | `/api/products/:id` | Menghapus produk |
+| GET | `/api/produk` | Mengambil daftar produk |
+| GET | `/api/produk/:id` | Mengambil produk berdasarkan ID |
+| POST | `/api/produk` | Membuat produk |
+| PUT | `/api/produk/:id` | Memperbarui produk |
+| PATCH | `/api/produk/:id/status` | Mengaktifkan atau menonaktifkan produk |
 
 ### Pemeriksaan kesehatan dan konfigurasi
 
@@ -136,28 +121,22 @@ http://localhost:3000/api/products
 
 Request JSON yang tidak valid dan error middleware dikembalikan dalam format JSON. Error internal dicatat di log server dan tidak dikirimkan sebagai detail internal kepada client.
 
-### 1. Mengambil semua produk
+### 1. Mengambil daftar produk
 
 **Request**
 
 ```http
-GET /api/products
+GET /api/produk
 ```
 
-### 2. Mengambil produk berdasarkan ID
+Parameter daftar mengikuti kontrak API: `page`, `limit`, `q`, `kategori`, `warna`, `ukuran`, `status`, dan `stok`.
+
+### 2. Membuat produk
 
 **Request**
 
 ```http
-GET /api/products/1
-```
-
-### 3. Menambahkan satu produk
-
-**Request**
-
-```http
-POST /api/products
+POST /api/produk
 Content-Type: application/json
 ```
 
@@ -165,23 +144,22 @@ Content-Type: application/json
 
 ```json
 {
-  "name": "Kopi Susu Gula Aren",
-  "price": 22000,
-  "stock": 50,
-  "category": "Minuman",
-  "description": "Kopi susu dengan gula aren asli",
-  "is_available": 1
+  "sku": "TSH-BLK-M",
+  "nama_produk": "Basic T-Shirt",
+  "kategori": "Kaos",
+  "warna": "Hitam",
+  "ukuran": "M",
+  "harga_jual": 85000,
+  "stok": 20
 }
 ```
 
-### 4. Menambahkan banyak produk sekaligus
-
-Endpoint bulk insert memungkinkan beberapa produk ditambahkan dalam satu request.
+### 3. Memperbarui produk
 
 **Request**
 
 ```http
-POST /api/products/bulk
+PUT /api/produk/PRD-001
 Content-Type: application/json
 ```
 
@@ -189,92 +167,39 @@ Content-Type: application/json
 
 ```json
 {
-  "products": [
-    {
-      "name": "Kopi Susu Gula Aren",
-      "price": 22000,
-      "stock": 50,
-      "category": "Minuman",
-      "description": "Kopi susu dengan gula aren asli",
-      "is_available": 1
-    },
-    {
-      "name": "Croissant Butter",
-      "price": 18000,
-      "stock": 30,
-      "category": "Makanan",
-      "description": "Croissant mentega homemade",
-      "is_available": 1
-    },
-    {
-      "name": "Air Mineral 600ml",
-      "price": 5000,
-      "stock": 100,
-      "category": "Minuman",
-      "description": "Air mineral botol",
-      "is_available": 1
-    }
-  ]
+  "nama_produk": "Basic T-Shirt Premium",
+  "harga_jual": 90000,
+  "stok": 18
 }
 ```
 
-Properti `products` harus berupa array yang tidak kosong. Setiap produk harus memiliki `name` dan `price` yang valid.
+Stok dapat diubah lewat endpoint produk sesuai persetujuan tim. Produk tidak dihapus permanen; gunakan perubahan status.
 
-Jika implementasi model menggunakan transaksi database, seluruh proses bulk insert akan di-*commit* ketika berhasil dan di-*rollback* ketika terjadi kegagalan.
-
-### 5. Memperbarui produk
-
-**Request**
+### 4. Mengubah status produk
 
 ```http
-PUT /api/products/1
+PATCH /api/produk/PRD-001/status
 Content-Type: application/json
 ```
 
-**Body**
-
 ```json
-{
-  "name": "Kopi Susu Gula Aren Large",
-  "price": 25000,
-  "stock": 40
-}
-```
-
-### 6. Menghapus produk
-
-**Request**
-
-```http
-DELETE /api/products/1
+{"is_aktif": false}
 ```
 
 ## Contoh Respons API
 
-Format respons mengikuti implementasi controller yang digunakan.
+Format respons mengikuti kontrak API BeYou.
 
 **Respons berhasil**
 
 ```json
-{
-  "success": true,
-  "message": "Produk berhasil dibuat",
-  "data": {
-    "id": 1,
-    "name": "Kopi Susu Gula Aren",
-    "price": 22000
-  }
-}
+{"success": true, "data": {"id_produk": "ID-buatan-server", "sku": "TSH-BLK-M"}}
 ```
 
 **Respons gagal**
 
 ```json
-{
-  "success": false,
-  "message": "Validasi gagal",
-  "error": "Nama produk wajib diisi"
-}
+{"success": false, "error": {"code": "VALIDATION_ERROR", "message": "Data produk tidak valid."}}
 ```
 
 Data di atas hanya contoh format; isi respons aktual bergantung pada endpoint dan implementasi controller.
@@ -313,7 +238,7 @@ Penjelasan singkat:
 - Gunakan parameter SQL (`?`) untuk menghindari penyusunan query dari input pengguna secara langsung.
 - Validasi input sebelum menyimpan data ke database.
 - Hindari mengunggah file `.env` atau database yang berisi data sensitif ke repository publik.
-- Pastikan file `sql_scripts/init.sql` dibaca dari lokasi yang benar oleh `database.js`.
+- Pastikan `server/src/sql_scripts/init.sql` dibaca dari lokasi yang benar oleh `database.js`.
 
 ## Lisensi
 
