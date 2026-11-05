@@ -30,6 +30,7 @@ app.get('/', (req, res) => {
       'POST   /api/produk': 'Buat produk',
       'PUT    /api/produk/:id': 'Perbarui produk',
       'PATCH  /api/produk/:id/status': 'Ubah status produk',
+      'DELETE /api/produk/:id': 'Hapus produk',
     },
   });
 });
