@@ -120,3 +120,12 @@ export const updateProductStatus = async (
   );
   return toProduct(result.data);
 };
+
+export const deleteProduct = async (id: string): Promise<void> => {
+  await request<{ success: true; message: string; data: { id_produk: string } }>(
+    `/produk/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    },
+  );
+};
