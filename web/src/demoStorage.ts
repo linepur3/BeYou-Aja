@@ -1,24 +1,11 @@
 import { demoCustomers, type Sale, type SaleCustomer } from "./salesData";
 
-export type DemoProduct = {
-  id: string;
-  sku: string;
-  nama_produk: string;
-  kategori: string;
-  warna: string;
-  ukuran: string;
-  harga_jual: number;
-  stok: number;
-  is_aktif: boolean;
-};
-
 export type DemoState = {
   customers: SaleCustomer[];
-  products: DemoProduct[];
   sales: Sale[];
 };
 
-type StoredDemoState = Omit<DemoState, "customers"> & {
+type StoredDemoState = DemoState & {
   customers?: SaleCustomer[];
 };
 
@@ -41,18 +28,6 @@ const isNonEmptyString = (value: unknown): value is string =>
 
 const isIntegerAtLeast = (value: unknown, minimum: number): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= minimum;
-
-const isDemoProduct = (value: unknown): value is DemoProduct =>
-  isRecord(value) &&
-  isNonEmptyString(value.id) &&
-  isNonEmptyString(value.sku) &&
-  isNonEmptyString(value.nama_produk) &&
-  isNonEmptyString(value.kategori) &&
-  isNonEmptyString(value.warna) &&
-  isNonEmptyString(value.ukuran) &&
-  isIntegerAtLeast(value.harga_jual, 0) &&
-  isIntegerAtLeast(value.stok, 0) &&
-  typeof value.is_aktif === "boolean";
 
 const isSaleLine = (value: unknown) =>
   isRecord(value) &&
@@ -86,26 +61,17 @@ const isSale = (value: unknown): value is Sale =>
   value.lines.every(isSaleLine);
 
 const isDemoState = (value: unknown): value is StoredDemoState => {
-  if (!isRecord(value) || !Array.isArray(value.products) || !Array.isArray(value.sales)) {
-    return false;
-  }
-  if (!value.products.every(isDemoProduct) || !value.sales.every(isSale)) return false;
+  if (!isRecord(value) || !Array.isArray(value.sales)) return false;
+  if (!value.sales.every(isSale)) return false;
   if (value.customers !== undefined &&
     (!Array.isArray(value.customers) || !value.customers.every(isSaleCustomer))) return false;
 
-  const productIds = value.products.map((product) => product.id);
-  const skus = value.products.map((product) => product.sku.toLowerCase());
-  const saleNumbers = value.sales.map((sale) => sale.no);
   const customers = value.customers ?? demoCustomers;
+  const saleNumbers = value.sales.map((sale) => sale.no);
   const customerIds = customers.map((customer) => customer.id);
-  return new Set(productIds).size === productIds.length &&
-    new Set(skus).size === skus.length &&
-    new Set(saleNumbers).size === saleNumbers.length &&
+  return new Set(saleNumbers).size === saleNumbers.length &&
     new Set(customerIds).size === customerIds.length &&
-    value.sales.every((sale) =>
-      customerIds.includes(sale.customerId) &&
-      sale.lines.every((line) => productIds.includes(line.productId)),
-    );
+    value.sales.every((sale) => customerIds.includes(sale.customerId));
 };
 
 export const loadDemoState = (initialState: DemoState): DemoStateLoad => {
@@ -127,7 +93,6 @@ export const loadDemoState = (initialState: DemoState): DemoStateLoad => {
   return {
     state: {
       customers: stored.customers ?? demoCustomers,
-      products: stored.products,
       sales: stored.sales,
     },
     issue: null,
