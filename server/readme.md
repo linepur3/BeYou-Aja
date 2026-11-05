@@ -96,21 +96,13 @@ Database dan tabel akan diinisialisasi ketika server dijalankan, sesuai konfigur
 
 ## Database
 
-Tabel `products` dibuat menggunakan file `sql_scripts/init.sql`.
+Server menyimpan SQLite di `server/database.sqlite` dan membaca schema dari `server/src/sql_scripts/init.sql`. Saat startup, server membuat tabel dan indeks BeYou jika belum ada. Inisialisasi tidak menghapus data atau menjalankan seed; schema yang sudah ada tidak otomatis dimigrasikan.
 
-| Kolom | Tipe | Keterangan |
-|---|---|---|
-| `id` | INTEGER | Primary key, bertambah otomatis |
-| `name` | TEXT | Nama produk, wajib diisi |
-| `price` | REAL | Harga produk, wajib diisi |
-| `stock` | INTEGER | Jumlah stok, default `0` |
-| `category` | TEXT | Kategori produk |
-| `description` | TEXT | Deskripsi produk |
-| `is_available` | INTEGER | Status ketersediaan, default `1` |
-| `created_at` | DATETIME | Waktu data dibuat |
-| `updated_at` | DATETIME | Waktu data diperbarui |
+Schema mencakup tabel `produk`, `pelanggan`, `penjualan`, dan `penjualan_detail`. ID dan foreign key memakai `TEXT`; harga dan nominal transaksi memakai `INTEGER`. Foreign key diaktifkan pada koneksi server sebelum schema diinisialisasi.
 
-Database tidak harus berisi data awal. Produk dapat ditambahkan melalui endpoint API.
+`init.sql` root repository adalah salinan schema yang sama. Perbarui keduanya bersama-sama jika schema berubah.
+
+Catatan kompatibilitas: route `/api/products` dan model Produk yang saat ini berasal dari template masih memakai tabel `products`. Tabel itu bukan bagian schema BeYou untuk instalasi baru; penyesuaian endpoint Produk perlu dilakukan terpisah sebelum endpoint tersebut digunakan dengan database BeYou yang baru.
 
 ## API Endpoints
 
@@ -122,12 +114,19 @@ http://localhost:3000/api/products
 
 | Method | Endpoint | Fungsi |
 |---|---|---|
+| GET | `/api/health` | Memeriksa server dan koneksi SQLite |
 | GET | `/api/products` | Mengambil semua produk |
 | GET | `/api/products/:id` | Mengambil produk berdasarkan ID |
 | POST | `/api/products` | Menambahkan satu produk |
 | POST | `/api/products/bulk` | Menambahkan banyak produk sekaligus |
 | PUT | `/api/products/:id` | Memperbarui produk |
 | DELETE | `/api/products/:id` | Menghapus produk |
+
+### Pemeriksaan kesehatan dan konfigurasi
+
+`GET /api/health` menjalankan query ringan ke SQLite dan mengembalikan status sukses jika server serta database dapat digunakan. Port server dapat diatur melalui `PORT` pada environment atau file `.env`; jika tidak diatur, server menggunakan port `3000`.
+
+Request JSON yang tidak valid dan error middleware dikembalikan dalam format JSON. Error internal dicatat di log server dan tidak dikirimkan sebagai detail internal kepada client.
 
 ### 1. Mengambil semua produk
 
