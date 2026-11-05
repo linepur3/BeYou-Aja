@@ -4,22 +4,11 @@ import SalesScreen from "./SalesScreen";
 import ReportsScreen from "./ReportsScreen";
 import CustomersScreen from "./CustomersScreen";
 import { demoCustomers, demoSales, formatSaleDate, saleTotal, type Sale, type SaleCustomer } from "./salesData";
-import { loadDemoState, saveDemoState, type DemoProduct, type StorageIssue } from "./demoStorage";
+import { loadDemoState, saveDemoState, type StorageIssue } from "./demoStorage";
 import { createProduct as createApiProduct, deleteProduct, getProducts, updateProduct as updateApiProduct, updateProductStatus, type Product } from "./productApi";
 import { downloadCsv } from "./csv";
 
-type ProductForm = Omit<DemoProduct, "id">;
-
-const initialProducts: Product[] = [
-  { id: "PRD-001", sku: "TSH-BLK-M", nama_produk: "Essential Cotton Tee", kategori: "Kaos", warna: "Hitam", ukuran: "M", harga_jual: 89000, stok: 28, is_aktif: true },
-  { id: "PRD-002", sku: "TSH-WHT-L", nama_produk: "Essential Cotton Tee", kategori: "Kaos", warna: "Putih", ukuran: "L", harga_jual: 89000, stok: 16, is_aktif: true },
-  { id: "PRD-003", sku: "HDY-GRY-L", nama_produk: "Heavyweight Hoodie", kategori: "Hoodie", warna: "Abu-abu", ukuran: "L", harga_jual: 249000, stok: 4, is_aktif: true },
-  { id: "PRD-004", sku: "OVS-NVY-M", nama_produk: "Oversized Box Shirt", kategori: "Kemeja", warna: "Navy", ukuran: "M", harga_jual: 179000, stok: 12, is_aktif: true },
-  { id: "PRD-005", sku: "TSH-CRM-S", nama_produk: "Daily Relaxed Tee", kategori: "Kaos", warna: "Cream", ukuran: "S", harga_jual: 79000, stok: 0, is_aktif: true },
-  { id: "PRD-006", sku: "JKT-BLK-XL", nama_produk: "Utility Coach Jacket", kategori: "Jaket", warna: "Hitam", ukuran: "XL", harga_jual: 329000, stok: 5, is_aktif: true },
-  { id: "PRD-007", sku: "CAP-OLV-OS", nama_produk: "Everyday Cap", kategori: "Aksesori", warna: "Olive", ukuran: "All Size", harga_jual: 99000, stok: 3, is_aktif: false },
-  { id: "PRD-008", sku: "TSH-SND-XL", nama_produk: "Graphic Print Tee", kategori: "Kaos", warna: "Sand", ukuran: "XL", harga_jual: 119000, stok: 21, is_aktif: true },
-];
+type ProductForm = Omit<Product, "id">;
 
 const emptyForm: ProductForm = {
   sku: "",
@@ -83,7 +72,7 @@ function ProductGlyph({ category, image }: { category: string; image?: string })
 
 export default function App() {
   const [loadedDemoState] = useState(() =>
-    loadDemoState({ customers: demoCustomers, products: initialProducts, sales: demoSales }),
+    loadDemoState({ customers: demoCustomers, sales: demoSales }),
   );
   const [screen, setScreen] = useState<"dashboard" | "products" | "product-detail" | "customers" | "sales" | "reports">("dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -205,13 +194,13 @@ export default function App() {
   useEffect(() => {
     if (!persistenceEnabled) return;
     try {
-      saveDemoState({ customers, products: loadedDemoState.state.products, sales });
+      saveDemoState({ customers, sales });
       setStorageIssue(null);
     } catch {
       setStorageIssue("write");
       setPersistenceEnabled(false);
     }
-  }, [persistenceEnabled, customers, loadedDemoState.state.products, sales]);
+  }, [persistenceEnabled, customers, sales]);
 
   const recoverStorage = () => {
     if (!window.confirm("Data demo saat ini akan menggantikan data yang tidak dapat dibaca di browser. Lanjutkan?")) return;
