@@ -16,11 +16,22 @@ const db = new sqlite3.Database(dbPath, (err) => {
   console.log('✅ Terhubung ke SQLite:', dbPath);
 });
 
-const initializeDatabase = () => 
-  new Promise((resolve, reject)=>{
-    db.exec(initSQL, (err)=>{
-      if (err) reject(err);
-      else resolve();
+const initializeDatabase = () =>
+  new Promise((resolve, reject) => {
+    db.run('PRAGMA foreign_keys = ON', (err) => {
+      if (err) return reject(err);
+
+      db.get('PRAGMA foreign_keys', (pragmaError, row) => {
+        if (pragmaError) return reject(pragmaError);
+        if (row.foreign_keys !== 1) {
+          return reject(new Error('Foreign key SQLite gagal diaktifkan'));
+        }
+
+        db.exec(initSQL, (initError) => {
+          if (initError) reject(initError);
+          else resolve();
+        });
+      });
     });
   });
 
