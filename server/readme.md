@@ -96,13 +96,21 @@ Database dan tabel akan diinisialisasi ketika server dijalankan, sesuai konfigur
 
 ## Database
 
-Server menyimpan SQLite di `server/database.sqlite` dan membaca schema dari `server/src/sql_scripts/init.sql`. Saat startup, server membuat tabel dan indeks BeYou jika belum ada. Inisialisasi tidak menghapus data atau menjalankan seed; schema yang sudah ada tidak otomatis dimigrasikan.
+Tabel `products` dibuat menggunakan file `sql_scripts/init.sql`.
 
-Schema mencakup tabel `produk`, `pelanggan`, `penjualan`, dan `penjualan_detail`. ID dan foreign key memakai `TEXT`; harga dan nominal transaksi memakai `INTEGER`. Foreign key diaktifkan pada koneksi server sebelum schema diinisialisasi.
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `id` | INTEGER | Primary key, bertambah otomatis |
+| `name` | TEXT | Nama produk, wajib diisi |
+| `price` | REAL | Harga produk, wajib diisi |
+| `stock` | INTEGER | Jumlah stok, default `0` |
+| `category` | TEXT | Kategori produk |
+| `description` | TEXT | Deskripsi produk |
+| `is_available` | INTEGER | Status ketersediaan, default `1` |
+| `created_at` | DATETIME | Waktu data dibuat |
+| `updated_at` | DATETIME | Waktu data diperbarui |
 
-`init.sql` root repository adalah salinan schema yang sama. Perbarui keduanya bersama-sama jika schema berubah.
-
-Catatan kompatibilitas: route `/api/products` dan model Produk yang saat ini berasal dari template masih memakai tabel `products`. Tabel itu bukan bagian schema BeYou untuk instalasi baru; penyesuaian endpoint Produk perlu dilakukan terpisah sebelum endpoint tersebut digunakan dengan database BeYou yang baru.
+Database tidak harus berisi data awal. Produk dapat ditambahkan melalui endpoint API.
 
 ## API Endpoints
 
