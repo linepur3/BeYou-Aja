@@ -5,7 +5,7 @@ import ReportsScreen from "./ReportsScreen";
 import CustomersScreen from "./CustomersScreen";
 import { demoCustomers, demoSales, formatSaleDate, saleTotal, type Sale, type SaleCustomer } from "./salesData";
 import { loadDemoState, saveDemoState, type DemoProduct, type StorageIssue } from "./demoStorage";
-import { createProduct as createApiProduct, getProducts, updateProduct as updateApiProduct, updateProductStatus, type Product } from "./productApi";
+import { createProduct as createApiProduct, deleteProduct, getProducts, updateProduct as updateApiProduct, updateProductStatus, type Product } from "./productApi";
 import { downloadCsv } from "./csv";
 
 type ProductForm = Omit<DemoProduct, "id">;
@@ -43,6 +43,11 @@ const suggestProductSku = (form: ProductForm) => {
 
 const formatRupiah = (value: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
+
+const parseIntegerInput = (value: string) => {
+  const normalized = value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  return normalized === "" ? 0 : Number(normalized);
+};
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
@@ -146,7 +151,6 @@ export default function App() {
   const allVisibleProductsSelected = visibleProducts.length > 0 &&
     visibleProducts.every((product) => selectedProductIds.includes(product.id));
   const requestedProducts = products.filter((product) => productDeleteRequest?.ids.includes(product.id));
-  const activeRequestedProducts = requestedProducts.filter((product) => product.is_aktif);
   const lowStockCount = products.filter((product) => product.stok > 0 && product.stok <= 5).length;
   const outOfStockCount = products.filter((product) => product.stok === 0).length;
   const totalStock = products.reduce((total, product) => total + product.stok, 0);
@@ -427,30 +431,42 @@ export default function App() {
   };
 
   const confirmProductDeletion = async () => {
-    if (!productDeleteRequest) return;
-    try {
-      const updatedProducts = await Promise.all(
-        activeRequestedProducts.map((product) => updateProductStatus(product.id, false)),
-      );
-      const updatedById = new Map(updatedProducts.map((product) => [product.id, product]));
-      setProducts((current) => current.map((product) => updatedById.get(product.id) ?? product));
-      setSelectedProductIds((current) => current.filter((id) => !productDeleteRequest.ids.includes(id)));
-      setPage(1);
-      setProductApiError(null);
-      setProductDeleteRequest(null);
-      notify(`${updatedProducts.length} produk dinonaktifkan.`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Produk gagal dinonaktifkan.";
-      let refreshError = "";
-      try {
-        setProducts(await getProducts());
-      } catch (reloadError) {
-        refreshError = reloadError instanceof Error ? ` ${reloadError.message}` : " Daftar produk gagal dimuat ulang.";
-      }
-      setProductApiError(`${message} Periksa status katalog sebelum mengulangi aksi.${refreshError}`);
-      notify("Tidak semua perubahan status berhasil.");
-      setProductDeleteRequest(null);
+    if (!productDeleteRequest || requestedProducts.length === 0) return;
+
+    const requestedIds = requestedProducts.map((product) => product.id);
+    setProductApiError(null);
+
+    const results = await Promise.allSettled(
+      requestedIds.map((id) => deleteProduct(id)),
+    );
+
+    const deletedIds = requestedIds.filter((_, index) => results[index].status === "fulfilled");
+    const failedResults = results.filter(
+      (result): result is PromiseRejectedResult => result.status === "rejected",
+    );
+
+    if (deletedIds.length > 0) {
+      setProducts((current) => current.filter((product) => !deletedIds.includes(product.id)));
+      setSelectedProductIds((current) => current.filter((id) => !deletedIds.includes(id)));
     }
+
+    setPage(1);
+    setProductDeleteRequest(null);
+
+    if (failedResults.length > 0) {
+      const message = failedResults[0].reason instanceof Error
+        ? failedResults[0].reason.message
+        : "Sebagian produk gagal dihapus.";
+      const suffix = deletedIds.length > 0
+        ? ` ${deletedIds.length} produk berhasil dihapus, tetapi ${failedResults.length} produk gagal dihapus.`
+        : " Tidak ada produk yang dihapus.";
+      setProductApiError(`${message}${suffix}`);
+      notify("Sebagian produk gagal dihapus.");
+      return;
+    }
+
+    setProductApiError(null);
+    notify(`${deletedIds.length} produk berhasil dihapus.`);
   };
 
   const resetFilters = () => {
@@ -634,7 +650,7 @@ export default function App() {
               {selectedProductIds.length > 0 ? <>
                 <span><strong>{selectedProductIds.length}</strong> produk dipilih</span>
                 <div>
-                  <button className="selection-action selection-action-danger" type="button" onClick={() => setProductDeleteRequest({ ids: selectedProductIds, bulk: true })}><Icon name="trash" size={15} />Nonaktifkan produk</button>
+                  <button className="selection-action selection-action-danger" type="button" onClick={() => setProductDeleteRequest({ ids: selectedProductIds, bulk: true })}><Icon name="trash" size={15} />Hapus produk</button>
                   <button className="selection-action" type="button" onClick={() => setSelectedProductIds([])}>Batal pilih</button>
                 </div>
               </> : <span>Menampilkan <strong>{filteredProducts.length}</strong> dari {products.length} produk</span>}
@@ -658,7 +674,7 @@ export default function App() {
                       <td className="price-cell">{formatRupiah(product.harga_jual)}</td>
                       <td><span className={"stock-value" + (product.stok === 0 ? " stock-empty" : product.stok <= 5 ? " stock-low" : "")}>{product.stok}</span><span className="stock-unit"> unit</span></td>
                       <td><button type="button" role="switch" aria-checked={product.is_aktif} className={"product-status-switch" + (product.is_aktif ? " is-on" : "")} onClick={() => toggleStatus(product)} aria-label={`${product.is_aktif ? "Nonaktifkan" : "Aktifkan"} ${product.nama_produk}`}><span /></button></td>
-                      <td><div className="row-actions"><button type="button" className="row-action" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk} title="Lihat detail"><Icon name="eye" size={16} /></button><button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button><button type="button" className="row-action row-action-danger" onClick={() => setProductDeleteRequest({ ids: [product.id], bulk: false })} aria-label={"Nonaktifkan " + product.nama_produk} title="Nonaktifkan produk"><Icon name="trash" size={16} /></button></div></td>
+                      <td><div className="row-actions"><button type="button" className="row-action" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk} title="Lihat detail"><Icon name="eye" size={16} /></button><button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button><button type="button" className="row-action row-action-danger" onClick={() => setProductDeleteRequest({ ids: [product.id], bulk: false })} aria-label={"Hapus " + product.nama_produk} title="Hapus produk"><Icon name="trash" size={16} /></button></div></td>
                     </tr>
                   ))}
                   {visibleProducts.length === 0 && <tr><td colSpan={9}><div className="empty-state">{loadingProducts ? <strong>Memuat produk…</strong> : <><div className="empty-icon"><Icon name="search" size={22} /></div><strong>{products.length ? "Produk tidak ditemukan" : "Belum ada produk"}</strong><p>{products.length ? "Coba ubah kata kunci atau filter pencarian." : "Tambahkan produk untuk mulai mengelola katalog."}</p>{products.length > 0 && <button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button>}</>}</div></td></tr>}
@@ -708,8 +724,8 @@ export default function App() {
                   {skuSuggestion && skuSuggestion !== form.sku && <button className="outline-button sku-suggestion-button" type="button" onClick={() => { setForm({ ...form, sku: skuSuggestion }); setFormError(""); }}>Gunakan {skuSuggestion}</button>}
                 </div>
               </div>
-              <label className="form-field"><span>Harga jual (Rp) <b>*</b></span><input type="number" min="0" step="1" value={form.harga_jual} onChange={(event) => setForm({ ...form, harga_jual: Number(event.target.value) })} required /></label>
-              <label className="form-field"><span>{editing ? "Stok" : "Stok awal"} <b>*</b></span><input type="number" min="0" step="1" value={form.stok} onChange={(event) => setForm({ ...form, stok: Number(event.target.value) })} required /></label>
+              <label className="form-field"><span>Harga jual (Rp) <b>*</b></span><input type="number" min="0" step="1" value={form.harga_jual} onChange={(event) => setForm({ ...form, harga_jual: parseIntegerInput(event.target.value) })} required /></label>
+              <label className="form-field"><span>{editing ? "Stok" : "Stok awal"} <b>*</b></span><input type="number" min="0" step="1" value={form.stok} onChange={(event) => setForm({ ...form, stok: parseIntegerInput(event.target.value) })} required /></label>
             </div>
             {formError && <p className="form-error" role="alert">{formError}</p>}
             <div className="modal-footer"><span><b>*</b> Wajib diisi</span><div><button className="outline-button" type="button" onClick={closeProductModal} disabled={savingProduct}>Batal</button><button className="primary-button" type="submit" disabled={savingProduct}>{savingProduct ? "Menyimpan…" : editing ? "Simpan perubahan" : "Simpan produk"}</button></div></div>
@@ -721,29 +737,27 @@ export default function App() {
         <section className="product-modal confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="product-delete-title">
           <div className="modal-header">
             <div>
-              <span className="eyebrow">KONFIRMASI NONAKTIF PRODUK</span>
+              <span className="eyebrow">KONFIRMASI HAPUS PRODUK</span>
               <h2 id="product-delete-title">
-                {activeRequestedProducts.length
-                  ? productDeleteRequest.bulk ? "Nonaktifkan produk terpilih?" : `Nonaktifkan "${requestedProducts[0]?.nama_produk}"?`
-                  : "Produk sudah nonaktif"}
+                {productDeleteRequest.bulk
+                  ? "Hapus produk terpilih?"
+                  : `Hapus "${requestedProducts[0]?.nama_produk}"?`}
               </h2>
               <p>
                 {productDeleteRequest.bulk
-                  ? `${activeRequestedProducts.length} produk aktif akan dinonaktifkan. Data katalog dan riwayat penjualan tidak dihapus.`
-                  : "Produk akan dinonaktifkan dan tetap tersimpan di katalog beserta riwayat penjualannya."}
+                  ? `${requestedProducts.length} produk akan dihapus permanen dari katalog.`
+                  : "Produk akan dihapus permanen dari katalog. Tindakan ini tidak dapat dibatalkan."}
               </p>
             </div>
             <button className="icon-button modal-close" type="button" onClick={() => setProductDeleteRequest(null)} aria-label="Tutup"><Icon name="close" size={19} /></button>
           </div>
           <div className="modal-footer">
-            <span>Riwayat transaksi tetap aman.</span>
+            <span>Produk yang sudah dipakai dalam transaksi tidak dapat dihapus.</span>
             <div>
               <button className="outline-button" type="button" onClick={() => setProductDeleteRequest(null)}>Batal</button>
-              {activeRequestedProducts.length
-                ? <button className="danger-button" type="button" onClick={confirmProductDeletion}>
-                    <Icon name="trash" size={15} />Nonaktifkan
-                  </button>
-                : <button className="primary-button" type="button" onClick={() => setProductDeleteRequest(null)}>Mengerti</button>}
+              <button className="danger-button" type="button" onClick={confirmProductDeletion}>
+                <Icon name="trash" size={15} />Hapus produk
+              </button>
             </div>
           </div>
         </section>
