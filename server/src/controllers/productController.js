@@ -205,10 +205,41 @@ const updateProductStatus = async (req, res) => {
   }
 };
 
+const deleteProduct = async (req, res) => {
+  try {
+    const product = await productModel.findProductById(req.params.id);
+    if (!product) {
+      return sendError(res, 404, 'NOT_FOUND', 'Produk tidak ditemukan.');
+    }
+
+    await productModel.deleteProduct(req.params.id);
+    res.json({
+      success: true,
+      message: 'Produk berhasil dihapus.',
+      data: { id_produk: req.params.id },
+    });
+  } catch (error) {
+    if (
+      error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' ||
+      error.message?.includes('FOREIGN KEY constraint failed')
+    ) {
+      return sendError(
+        res,
+        409,
+        'PRODUCT_IN_USE',
+        'Produk tidak dapat dihapus karena sudah digunakan dalam transaksi penjualan.',
+      );
+    }
+
+    return sendDatabaseError(res, error, 'deleteProduct');
+  }
+};
+
 module.exports = {
   getAllProducts,
   getProductById,
   createProduct,
   updateProduct,
   updateProductStatus,
+  deleteProduct,
 };
