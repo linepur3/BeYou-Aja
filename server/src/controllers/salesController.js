@@ -1,0 +1,218 @@
+const salesModel = require('../models/salesModel');
+
+const ALLOWED_PAYMENT_METHODS = ['Tunai', 'QRIS', 'Debit', 'Kredit'];
+const ALLOWED_STATUSES = ['Tertunda', 'Selesai', 'Dibatalkan'];
+
+const sendError = (res, status, code, message, details) =>
+  res.status(status).json({
+    success: false,
+    error: { code, message, ...(details ? { details } : {}) },
+  });
+
+const sendDatabaseError = (res, error, operation) => {
+  if (error.code === 'SQLITE_CONSTRAINT_UNIQUE' || error.message?.includes('UNIQUE constraint failed')) {
+    return sendError(res, 409, 'DUPLICATE_TRANSACTION_NUMBER', 'Nomor transaksi sudah digunakan.');
+  }
+
+  if (error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' || error.message?.includes('FOREIGN KEY constraint failed')) {
+    return sendError(res, 409, 'REFERENCE_CONSTRAINT', 'Data yang direferensikan tidak dapat diproses.');
+  }
+
+  console.error(`[${operation}]`, error);
+  return sendError(res, 500, 'INTERNAL_ERROR', 'Terjadi kesalahan pada server.');
+};
+
+const isValidIsoDate = (value) => {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && value.includes('T');
+};
+
+const validateCreateBody = (body) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { field: 'body', message: 'Request body harus berupa object JSON.' };
+  }
+
+  if (typeof body.id_pelanggan !== 'string' || !body.id_pelanggan.trim()) {
+    return { field: 'id_pelanggan', message: 'Pelanggan wajib dipilih.' };
+  }
+
+  if (!isValidIsoDate(body.tanggal_penjualan)) {
+    return { field: 'tanggal_penjualan', message: 'Tanggal penjualan harus berupa ISO 8601 yang valid.' };
+  }
+
+  if (!ALLOWED_PAYMENT_METHODS.includes(body.metode_bayar)) {
+    return { field: 'metode_bayar', message: 'Metode pembayaran tidak valid.' };
+  }
+
+  if (!['Tertunda', 'Selesai'].includes(body.status)) {
+    return { field: 'status', message: 'Status transaksi saat dibuat hanya Tertunda atau Selesai.' };
+  }
+
+  if (!Number.isInteger(body.jumlah_bayar) || body.jumlah_bayar < 0) {
+    return { field: 'jumlah_bayar', message: 'Jumlah bayar harus berupa integer >= 0.' };
+  }
+
+  if (!Array.isArray(body.detail) || body.detail.length === 0) {
+    return { field: 'detail', message: 'Detail transaksi minimal berisi satu barang.' };
+  }
+
+  const seenProducts = new Set();
+  for (let index = 0; index < body.detail.length; index += 1) {
+    const line = body.detail[index];
+    if (!line || typeof line !== 'object' || Array.isArray(line)) {
+      return { field: `detail[${index}]`, message: 'Detail barang harus berupa object.' };
+    }
+    if (typeof line.id_produk !== 'string' || !line.id_produk.trim()) {
+      return { field: `detail[${index}].id_produk`, message: 'Produk wajib dipilih.' };
+    }
+    if (!Number.isInteger(line.qty) || line.qty <= 0) {
+      return { field: `detail[${index}].qty`, message: 'Qty harus berupa integer > 0.' };
+    }
+    if (seenProducts.has(line.id_produk)) {
+      return { field: `detail[${index}].id_produk`, message: 'Produk yang sama tidak boleh muncul dua kali dalam satu transaksi.' };
+    }
+    seenProducts.add(line.id_produk);
+  }
+
+  if (body.status === 'Tertunda' && body.metode_bayar !== 'Tunai') {
+    return { field: 'metode_bayar', message: 'Transaksi tertunda hanya dapat menggunakan metode Tunai.' };
+  }
+
+  return null;
+};
+
+const getAllSales = async (_req, res) => {
+  try {
+    const sales = await salesModel.findAllSales();
+    res.json({ success: true, data: sales });
+  } catch (error) {
+    sendDatabaseError(res, error, 'getAllSales');
+  }
+};
+
+const getSaleById = async (req, res) => {
+  try {
+    const sale = await salesModel.findSaleById(req.params.id);
+    if (!sale) {
+      return sendError(res, 404, 'NOT_FOUND', 'Transaksi tidak ditemukan.');
+    }
+    res.json({ success: true, data: sale });
+  } catch (error) {
+    sendDatabaseError(res, error, 'getSaleById');
+  }
+};
+
+const createSale = async (req, res) => {
+  const validationError = validateCreateBody(req.body);
+  if (validationError) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Data transaksi tidak valid.', [validationError]);
+  }
+
+  try {
+    const customer = await salesModel.findCustomerById(req.body.id_pelanggan);
+    if (!customer) {
+      return sendError(res, 404, 'CUSTOMER_NOT_FOUND', 'Pelanggan tidak ditemukan.');
+    }
+
+    const productIds = req.body.detail.map((line) => line.id_produk);
+    const products = await salesModel.findProductsByIds(productIds);
+    if (products.length !== productIds.length) {
+      const existingIds = new Set(products.map((product) => product.id_produk));
+      const missing = productIds.filter((id) => !existingIds.has(id));
+      return sendError(res, 404, 'PRODUCT_NOT_FOUND', 'Satu atau lebih produk tidak ditemukan.', [
+        ...missing.map((id_produk) => ({ id_produk })),
+      ]);
+    }
+
+    const productsById = new Map(products.map((product) => [product.id_produk, product]));
+    const inactive = products.filter((product) => !product.is_aktif);
+    if (inactive.length) {
+      return sendError(res, 409, 'PRODUCT_INACTIVE', 'Produk nonaktif tidak dapat dijual.',
+        inactive.map((product) => ({ id_produk: product.id_produk, sku: product.sku })));
+    }
+
+    const insufficientStock = req.body.detail
+      .filter((line) => productsById.get(line.id_produk).stok < line.qty)
+      .map((line) => ({
+        id_produk: line.id_produk,
+        stok_tersedia: productsById.get(line.id_produk).stok,
+        qty_diminta: line.qty,
+      }));
+    if (insufficientStock.length) {
+      return sendError(res, 409, 'INSUFFICIENT_STOCK', 'Stok produk tidak mencukupi.', insufficientStock);
+    }
+
+    const total = req.body.detail.reduce(
+      (sum, line) => sum + line.qty * productsById.get(line.id_produk).harga_jual,
+      0
+    );
+
+    if (req.body.status === 'Selesai' && req.body.jumlah_bayar < total) {
+      return sendError(res, 400, 'PAYMENT_INSUFFICIENT', 'Jumlah bayar untuk transaksi selesai tidak boleh kurang dari total.', [
+        { field: 'jumlah_bayar', minimum: total },
+      ]);
+    }
+
+    if (req.body.status === 'Tertunda' && req.body.jumlah_bayar > total) {
+      return sendError(res, 400, 'PAYMENT_EXCEEDS_TOTAL', 'Jumlah bayar transaksi tertunda tidak boleh melebihi total.', [
+        { field: 'jumlah_bayar', maximum: total },
+      ]);
+    }
+
+    const latestNumber = await salesModel.findLatestSaleNumber();
+    const latestSequence = latestNumber ? Number(latestNumber.slice(3)) : 0;
+    const noPenjualan = `PJ-${String(Number.isFinite(latestSequence) ? latestSequence + 1 : 1).padStart(5, '0')}`;
+
+    const sale = await salesModel.createSale({
+      noPenjualan,
+      idPelanggan: customer.id_pelanggan,
+      tanggalPenjualan: new Date(req.body.tanggal_penjualan).toISOString(),
+      metodeBayar: req.body.metode_bayar,
+      status: req.body.status,
+      jumlahBayar: req.body.jumlah_bayar,
+      lines: req.body.detail,
+      productsById,
+    });
+
+    res.status(201).json({ success: true, data: sale });
+  } catch (error) {
+    if (error.code === 'STOCK_CHANGED') {
+      return sendError(res, 409, 'INSUFFICIENT_STOCK', 'Stok berubah saat transaksi diproses. Silakan coba lagi.');
+    }
+    sendDatabaseError(res, error, 'createSale');
+  }
+};
+
+const updateSaleStatus = async (req, res) => {
+  const nextStatus = req.body?.status;
+  if (!ALLOWED_STATUSES.includes(nextStatus)) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Status transaksi tidak valid.', [
+      { field: 'status', message: `Status harus salah satu dari: ${ALLOWED_STATUSES.join(', ')}.` },
+    ]);
+  }
+
+  try {
+    const result = await salesModel.updateSaleStatus(req.params.id, nextStatus);
+    if (result.type === 'not_found') {
+      return sendError(res, 404, 'NOT_FOUND', 'Transaksi tidak ditemukan.');
+    }
+    if (result.type === 'invalid_transition') {
+      return sendError(res, 409, 'INVALID_STATUS_TRANSITION', `Status ${result.from} tidak dapat diubah menjadi ${result.to}.`);
+    }
+
+    res.json({ success: true, data: result.sale });
+  } catch (error) {
+    if (error.code === 'PRODUCT_NOT_FOUND_FOR_RESTORE') {
+      return sendError(res, 409, 'PRODUCT_RESTORE_FAILED', 'Stok tidak dapat dikembalikan karena produk tidak ditemukan.');
+    }
+    sendDatabaseError(res, error, 'updateSaleStatus');
+  }
+};
+
+module.exports = {
+  getAllSales,
+  getSaleById,
+  createSale,
+  updateSaleStatus,
+};
