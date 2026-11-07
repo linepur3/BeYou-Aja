@@ -30,10 +30,11 @@ type Props = {
   products: Product[];
   customers: SaleCustomer[];
   sales: Sale[];
-  onCreate: (sale: Sale, newCustomer?: SaleCustomer) => void;
+  loading: boolean;
+  onCreate: (sale: Sale, newCustomer?: SaleCustomer) => Promise<Sale>;
   onNotify: (message: string) => void;
-  onCancel: (no: string) => void;
-  onComplete: (no: string, additionalPayment: number) => void;
+  onCancel: (no: string) => Promise<void>;
+  onComplete: (no: string, additionalPayment: number) => Promise<void>;
   initialSelectedNo?: string;
   onInitialSelectionHandled: () => void;
 };
@@ -60,6 +61,7 @@ export default function SalesScreen({
   products,
   customers,
   sales,
+  loading,
   onCreate,
   onNotify,
   onCancel,
@@ -242,7 +244,7 @@ export default function SalesScreen({
     );
   };
 
-  const submitSale = (event: FormEvent<HTMLFormElement>) => {
+  const submitSale = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saleStatus === "Tertunda" && paymentMethod !== "Tunai") {
       return setFormError("Transaksi tertunda hanya dapat menggunakan metode pembayaran Tunai.");
@@ -294,10 +296,14 @@ export default function SalesScreen({
       paid,
       lines: cart,
     };
-    onCreate(newSale, createdCustomer);
-    onNotify(`Transaksi ${newSale.no} berhasil dibuat.`);
-    setSelectedNo(newSale.no);
-    setScreen("detail");
+    try {
+      const createdSale = await onCreate(newSale, createdCustomer);
+      onNotify(`Transaksi ${createdSale.no} berhasil dibuat.`);
+      setSelectedNo(createdSale.no);
+      setScreen("detail");
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Transaksi gagal disimpan.");
+    }
   };
 
   const selectCustomer = (customer: SaleCustomer) => {
@@ -328,7 +334,7 @@ export default function SalesScreen({
     }
   };
 
-  const completeSale = () => {
+  const completeSale = async () => {
     if (!selectedSale || selectedSale.method !== "Tunai") {
       setPaymentError("Transaksi tertunda hanya berlaku untuk pembayaran Tunai.");
       return;
@@ -338,8 +344,13 @@ export default function SalesScreen({
       setPaymentError(`Pembayaran tambahan minimal ${rupiah(amountDue)}.`);
       return;
     }
-    onComplete(selectedSale.no, additional);
-    setPaymentError("");
+    try {
+      await onComplete(selectedSale.no, additional);
+      setPaymentInput("");
+      setPaymentError("");
+    } catch (error) {
+      setPaymentError(error instanceof Error ? error.message : "Transaksi gagal diselesaikan.");
+    }
   };
 
   const exportFilteredSales = () => {
@@ -396,7 +407,7 @@ export default function SalesScreen({
             <div>
               <div className="eyebrow">OPERASIONAL TOKO</div>
               <h1>Penjualan</h1>
-              <p className="page-description">Catat transaksi demo dan kelola riwayat pembayaran tanpa koneksi backend.</p>
+              <p className="page-description">Catat transaksi dan kelola riwayat pembayaran melalui API.</p>
             </div>
             <button className="primary-button" type="button" onClick={startSale}>
               <Icon name="plus" size={18} /> Transaksi baru
@@ -521,7 +532,7 @@ export default function SalesScreen({
               </div>
             </div>
           </section>
-          <footer className="page-footer"><span>BeYou Prestige Apparel</span><span>Data demo tersimpan selama halaman terbuka</span></footer>
+          <footer className="page-footer"><span>BeYou Prestige Apparel</span><span>Data transaksi dari database</span></footer>
         </>
       )}
 
@@ -664,7 +675,7 @@ export default function SalesScreen({
               {formError && <p className="form-error sales-cart-error" role="alert">{formError}</p>}
               <div className="sales-cart-actions">
                 <button className="outline-button" type="button" onClick={() => setScreen("list")}>Batal</button>
-                <button className="primary-button" type="submit">{saleStatus === "Tertunda" ? "Simpan transaksi tertunda" : "Simpan transaksi"}</button>
+                <button className="primary-button" type="submit" disabled={loading}>{loading ? "Menyimpan..." : saleStatus === "Tertunda" ? "Simpan transaksi tertunda" : "Simpan transaksi"}</button>
               </div>
             </aside>
           </form>
@@ -701,11 +712,11 @@ export default function SalesScreen({
               <div className="sales-complete-panel">
                 <label className="form-field"><span>Pembayaran diterima sekarang (Rp)</span><input inputMode="numeric" value={paymentInput} onChange={(event) => setPaymentInput(event.target.value)} /></label>
                 {paymentError && <p className="form-error" role="alert">{paymentError}</p>}
-                <button className="primary-button" type="button" onClick={completeSale}>Tandai selesai</button>
+                <button className="primary-button" type="button" onClick={() => void completeSale()}>Tandai selesai</button>
               </div>
             )}
           </section>
-          {cancelPrompt && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCancelPrompt(false); }}><section className="product-modal sales-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title"><div className="modal-header"><div><div className="eyebrow">KONFIRMASI</div><h2 id="cancel-title">Batalkan transaksi?</h2><p>Stok produk pada transaksi ini akan dikembalikan.</p></div><button className="icon-button modal-close" type="button" aria-label="Tutup" onClick={() => setCancelPrompt(false)}><Icon name="close" /></button></div><div className="modal-footer"><span /><div><button className="outline-button" type="button" onClick={() => setCancelPrompt(false)}>Kembali</button><button className="danger-button" type="button" onClick={() => { onCancel(selectedSale.no); setCancelPrompt(false); }}>Batalkan transaksi</button></div></div></section></div>}
+          {cancelPrompt && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCancelPrompt(false); }}><section className="product-modal sales-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title"><div className="modal-header"><div><div className="eyebrow">KONFIRMASI</div><h2 id="cancel-title">Batalkan transaksi?</h2><p>Stok produk pada transaksi ini akan dikembalikan.</p></div><button className="icon-button modal-close" type="button" aria-label="Tutup" onClick={() => setCancelPrompt(false)}><Icon name="close" /></button></div><div className="modal-footer"><span /><div><button className="outline-button" type="button" onClick={() => setCancelPrompt(false)}>Kembali</button><button className="danger-button" type="button" onClick={() => { void onCancel(selectedSale.no).catch((error) => setPaymentError(error instanceof Error ? error.message : "Transaksi gagal dibatalkan.")); setCancelPrompt(false); }}>Batalkan transaksi</button></div></div></section></div>}
         </>
       )}
 
@@ -732,7 +743,7 @@ export default function SalesScreen({
 }
 
 function Summary({ label, value }: { label: string; value: string }) {
-  return <article className="sales-summary-card"><span>{label}</span><strong>{value}</strong><small>Data demo penjualan</small></article>;
+  return <article className="sales-summary-card"><span>{label}</span><strong>{value}</strong><small>Data dari database</small></article>;
 }
 
 function Filter({ label, children }: { label: string; children: React.ReactNode }) {
