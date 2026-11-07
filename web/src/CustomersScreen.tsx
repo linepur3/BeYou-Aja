@@ -7,14 +7,13 @@ type CustomerInput = Omit<SaleCustomer, "id">;
 type Props = {
   customers: SaleCustomer[];
   sales: Sale[];
-  loading: boolean;
-  onSave: (customer: CustomerInput, id?: string) => Promise<void>;
+  onSave: (customer: CustomerInput, id?: string) => Promise<void> | void;
   onDelete: (customerIds: string[]) => void;
 };
 
 const emptyCustomer: CustomerInput = { name: "", phone: "", address: "" };
 
-export default function CustomersScreen({ customers, sales, loading, onSave, onDelete }: Props) {
+export default function CustomersScreen({ customers, sales, onSave, onDelete }: Props) {
   const [query, setQuery] = useState("");
   const [selectedCustomerIds, setSelectedCustomerIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string>();
@@ -143,7 +142,7 @@ export default function CustomersScreen({ customers, sales, loading, onSave, onD
           <button className="selection-action" type="button" onClick={() => setSelectedCustomerIds([])}>Batal pilih</button>
         </div>
       </div>}
-      {loading ? <div className="empty-state"><strong>Memuat data pelanggan...</strong><p>Mengambil data pelanggan dari database melalui API.</p></div> : <div className="table-wrap">
+      <div className="table-wrap">
         <table className="customer-table">
           <thead><tr>
             <th><input type="checkbox" aria-label="Pilih semua pelanggan yang ditampilkan" checked={allFilteredCustomersSelected} disabled={filteredCustomers.length === 0} onChange={() => setSelectedCustomerIds((current) => allFilteredCustomersSelected
@@ -168,7 +167,7 @@ export default function CustomersScreen({ customers, sales, loading, onSave, onD
             </td></tr>}
           </tbody>
         </table>
-      </div>}
+      </div>
       <div className="table-footer customer-footer">
         <span>Menampilkan <strong>{filteredCustomers.length}</strong> dari <strong>{customers.length}</strong> pelanggan</span>
         <span>Pelanggan yang tercatat pada transaksi tidak dapat dihapus.</span>
