@@ -9,16 +9,21 @@ type Props = {
   sales: Sale[];
   loading: boolean;
   onSave: (customer: CustomerInput, id?: string) => Promise<void>;
+  onDelete: (customerIds: string[]) => Promise<void>;
 };
 
 const emptyCustomer: CustomerInput = { name: "", phone: "", address: "" };
 
-export default function CustomersScreen({ customers, sales, loading, onSave }: Props) {
+export default function CustomersScreen({ customers, sales, loading, onSave, onDelete }: Props) {
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string>();
   const [form, setForm] = useState<CustomerInput>(emptyCustomer);
   const [formError, setFormError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteRequest, setDeleteRequest] = useState<string[] | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+
+
 
   const filteredCustomers = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -26,6 +31,29 @@ export default function CustomersScreen({ customers, sales, loading, onSave }: P
       !term || `${customer.name} ${customer.phone} ${customer.address}`.toLowerCase().includes(term),
     );
   }, [customers, query]);
+
+  const requestedCustomers = customers.filter((customer) =>
+    deleteRequest?.includes(customer.id),
+  );
+  const deletableCustomerIds = requestedCustomers
+    .filter((customer) => !sales.some((sale) => sale.customerId === customer.id))
+    .map((customer) => customer.id);
+  const protectedDeleteCount = requestedCustomers.length - deletableCustomerIds.length;
+
+  const confirmCustomerDeletion = async () => {
+    if (!deleteRequest || deletableCustomerIds.length === 0) return;
+
+    try {
+      await onDelete(deletableCustomerIds);
+      setDeleteRequest(null);
+      setDeleteError("");
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error ? error.message : "Pelanggan gagal dihapus.",
+      );
+    }
+  };
+
   const exportCustomers = () => {
     const rows = [
       ["ID pelanggan", "Nama", "Nomor telepon", "Alamat", "Jumlah transaksi"],
@@ -123,7 +151,31 @@ export default function CustomersScreen({ customers, sales, loading, onSave }: P
               <td>{customer.phone || "—"}</td>
               <td>{customer.address || "—"}</td>
               <td>{sales.filter((sale) => sale.customerId === customer.id).length}</td>
-              <td><div className="row-actions"><button type="button" className="row-action" aria-label={`Edit ${customer.name}`} title="Edit pelanggan" onClick={() => openEdit(customer)}><Icon name="edit" /></button></div></td>
+              <td>
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="row-action"
+                    aria-label={`Edit ${customer.name}`}
+                    title="Edit pelanggan"
+                    onClick={() => openEdit(customer)}
+                  >
+                    <Icon name="edit" />
+                  </button>
+                  <button
+                    type="button"
+                    className="row-action row-action-danger"
+                    aria-label={`Hapus ${customer.name}`}
+                    title="Hapus pelanggan"
+                    onClick={() => {
+                      setDeleteError("");
+                      setDeleteRequest([customer.id]);
+                    }}
+                  >
+                    <Icon name="trash" />
+                  </button>
+                </div>
+              </td>
             </tr>)}
             {filteredCustomers.length === 0 && <tr><td colSpan={5}>
               <div className="empty-state"><div className="empty-icon"><Icon name="search" /></div><strong>Pelanggan tidak ditemukan</strong><p>Ubah kata pencarian atau tambahkan pelanggan baru.</p></div>
@@ -172,6 +224,7 @@ export default function CustomersScreen({ customers, sales, loading, onSave }: P
           </div>
           <button className="icon-button modal-close" type="button" onClick={() => setDeleteRequest(null)} aria-label="Tutup"><Icon name="close" /></button>
         </div>
+        {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
         <div className="modal-footer">
           <span>{protectedDeleteCount ? "Riwayat transaksi tetap aman." : "Tindakan ini tidak dapat dibatalkan."}</span>
           <div>
