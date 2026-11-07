@@ -53,6 +53,22 @@ const createCustomer = async (body) => {
   return findCustomerById(id);
 };
 
+const hasSales = async (id) => {
+  const row = await dbGet(
+    'SELECT 1 AS linked FROM penjualan WHERE id_pelanggan = ? LIMIT 1',
+    [id]
+  );
+  return Boolean(row);
+};
+
+const deleteCustomer = async (id) => {
+  const result = await dbRun(
+    'DELETE FROM pelanggan WHERE id_pelanggan = ?',
+    [id]
+  );
+  return result.changes > 0;
+};
+
 const updateCustomer = async (id, body) => {
   const fields = [
     ['nama_pelanggan', 'nama_pelanggan', (value) => value.trim()],
@@ -77,4 +93,6 @@ module.exports = {
   findCustomerById,
   createCustomer,
   updateCustomer,
+  hasSales,
+  deleteCustomer,
 };
