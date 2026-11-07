@@ -1,12 +1,12 @@
 # Kontrak API — BeYou Prestige Apparel
 
-> **Status: IMPLEMENTATION SNAPSHOT.** Dokumen ini merekam perilaku endpoint yang ditemukan pada source code repository \`linepur3/BeYou-Aja---PBAD\`, branch \`main\`, commit dasar \`9f4d9ee50f332b934cb2b322877707b71b7a9b40\`. Dokumen ini menggambarkan implementasi yang ada, bukan rancangan fitur yang belum dibuat. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
+> **Status: IMPLEMENTATION SNAPSHOT.** Dokumen ini merekam perilaku endpoint yang ditemukan pada source code repository `linepur3/BeYou-Aja---PBAD`, branch `main`, commit dasar `9f4d9ee50f332b934cb2b322877707b71b7a9b40`. Dokumen ini menggambarkan implementasi yang ada, bukan rancangan fitur yang belum dibuat. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
 
 ## 1. Tujuan dan arsitektur
 
-- Backend: Node.js + Express; database: SQLite; transport: HTTP/JSON; base path: \`/api\`.
+- Backend: Node.js + Express; database: SQLite; transport: HTTP/JSON; base path: `/api`.
 - Web Admin menggunakan REST API untuk modul Produk dan Pelanggan.
-- Backend sudah menyediakan endpoint Penjualan, tetapi Web Admin saat ini masih menyimpan data penjualan demo melalui \`localStorage\`. File client \`web/src/salesApi.ts\` belum tersedia pada branch yang diperiksa.
+- Backend sudah menyediakan endpoint Penjualan, tetapi Web Admin saat ini masih menyimpan data penjualan demo melalui `localStorage`. File client `web/src/salesApi.ts` belum tersedia pada branch yang diperiksa.
 - Kode Mobile dan Desktop tidak termasuk dalam snapshot ini. Dokumen ini tidak menyatakan bahwa kedua client sudah terintegrasi.
 - Client tidak mengakses file SQLite secara langsung.
 
@@ -14,13 +14,13 @@
 
 ### 2.1 Request
 
-- Request body menggunakan JSON dan \`Content-Type: application/json\`.
-- Nama field menggunakan \`snake_case\`.
-- ID disimpan sebagai \`TEXT\` dan dibuat oleh server menggunakan UUID.
+- Request body menggunakan JSON dan `Content-Type: application/json`.
+- Nama field menggunakan `snake_case`.
+- ID disimpan sebagai `TEXT` dan dibuat oleh server menggunakan UUID.
 - Nominal uang dikirim sebagai integer rupiah.
-- \`is_aktif\` dikirim sebagai Boolean JSON, meskipun disimpan sebagai integer \`0\` atau \`1\` di SQLite.
+- `is_aktif` dikirim sebagai Boolean JSON, meskipun disimpan sebagai integer `0` atau `1` di SQLite.
 - Server menghitung total dan subtotal penjualan dari harga produk di database. Client tidak mengirim harga satuan atau subtotal.
-- Untuk request Penjualan, implementasi saat ini mewajibkan client mengirim \`tanggal_penjualan\` dan \`status\`.
+- Untuk request Penjualan, implementasi saat ini mewajibkan client mengirim `tanggal_penjualan` dan `status`.
 
 ### 2.2 Format response sukses
 
@@ -58,7 +58,7 @@ Response aksi DELETE:
 }
 ~~~
 
-GET daftar Penjualan saat ini hanya mengembalikan \`success\` dan \`data\`; belum ada \`meta\`.
+GET daftar Penjualan saat ini hanya mengembalikan `success` dan `data`; belum ada `meta`.
 
 ### 2.3 Format response error
 
@@ -80,26 +80,26 @@ Controller menggunakan struktur umum berikut:
 }
 ~~~
 
-\`details\` dapat tidak disertakan atau memiliki bentuk tambahan sesuai kasus validasi. Error internal tidak dimaksudkan untuk mengirim stack trace kepada client.
+`details` dapat tidak disertakan atau memiliki bentuk tambahan sesuai kasus validasi. Error internal tidak dimaksudkan untuk mengirim stack trace kepada client.
 
 ### 2.4 HTTP status
 
 | Status | Pemakaian |
 |---|---|
-| \`200 OK\` | GET, PUT, PATCH, dan DELETE berhasil |
-| \`201 Created\` | POST berhasil membuat data |
-| \`400 Bad Request\` | Validasi body atau parameter gagal |
-| \`404 Not Found\` | Produk, pelanggan, atau transaksi tidak ditemukan |
-| \`409 Conflict\` | Data duplikat, referensi foreign key, stok tidak cukup, produk nonaktif, pelanggan/produk masih digunakan, atau transisi status tidak valid |
-| \`500 Internal Server Error\` | Kesalahan tak terduga di server |
+| `200 OK` | GET, PUT, PATCH, dan DELETE berhasil |
+| `201 Created` | POST berhasil membuat data |
+| `400 Bad Request` | Validasi body atau parameter gagal |
+| `404 Not Found` | Produk, pelanggan, atau transaksi tidak ditemukan |
+| `409 Conflict` | Data duplikat, referensi foreign key, stok tidak cukup, produk nonaktif, pelanggan/produk masih digunakan, atau transisi status tidak valid |
+| `500 Internal Server Error` | Kesalahan tak terduga di server |
 
-HTTP \`422\` belum digunakan oleh controller yang diperiksa.
+HTTP `422` belum digunakan oleh controller yang diperiksa.
 
 ### 2.5 Pagination dan pengurutan
 
-- Produk dan Pelanggan menerima \`page\` (default \`1\`) dan \`limit\` (default \`20\`, maksimum \`100\`), serta mengembalikan \`meta\`.
-- Produk diurutkan berdasarkan \`nama_produk\` ascending, lalu \`id_produk\`; Pelanggan berdasarkan \`nama_pelanggan\` ascending, lalu \`id_pelanggan\`.
-- Penjualan diurutkan berdasarkan \`tanggal_penjualan\` terbaru, lalu \`no_penjualan\` terbaru.
+- Produk dan Pelanggan menerima `page` (default `1`) dan `limit` (default `20`, maksimum `100`), serta mengembalikan `meta`.
+- Produk diurutkan berdasarkan `nama_produk` ascending, lalu `id_produk`; Pelanggan berdasarkan `nama_pelanggan` ascending, lalu `id_pelanggan`.
+- Penjualan diurutkan berdasarkan `tanggal_penjualan` terbaru, lalu `no_penjualan` terbaru.
 - GET daftar Penjualan belum mengimplementasikan pagination atau filter.
 
 ## 3. Modul Produk
@@ -121,31 +121,31 @@ HTTP \`422\` belum digunakan oleh controller yang diperiksa.
 }
 ~~~
 
-ID aktual berupa UUID, bukan format contoh \`PRD-001\`.
+ID aktual berupa UUID, bukan format contoh `PRD-001`.
 
 ### 3.2 Endpoint
 
 | Method | Endpoint | Perilaku saat ini | Sukses |
 |---|---|---|---|
-| GET | \`/api/produk\` | Daftar, pagination, pencarian, dan filter | 200 |
-| GET | \`/api/produk/:id\` | Detail produk | 200 |
-| POST | \`/api/produk\` | Membuat produk; ID dibuat server, status aktif default | 201 |
-| PUT | \`/api/produk/:id\` | Memperbarui satu atau lebih field yang diizinkan | 200 |
-| PATCH | \`/api/produk/:id/status\` | Mengubah status aktif/nonaktif | 200 |
-| DELETE | \`/api/produk/:id\` | Menghapus produk jika tidak terhalang foreign key | 200 |
+| GET | `/api/produk` | Daftar, pagination, pencarian, dan filter | 200 |
+| GET | `/api/produk/:id` | Detail produk | 200 |
+| POST | `/api/produk` | Membuat produk; ID dibuat server, status aktif default | 201 |
+| PUT | `/api/produk/:id` | Memperbarui satu atau lebih field yang diizinkan | 200 |
+| PATCH | `/api/produk/:id/status` | Mengubah status aktif/nonaktif | 200 |
+| DELETE | `/api/produk/:id` | Menghapus produk jika tidak terhalang foreign key | 200 |
 
 ### 3.3 Query GET daftar
 
 | Parameter | Fungsi / nilai |
 |---|---|
-| \`page\` | Halaman, default \`1\` |
-| \`limit\` | Data per halaman, default \`20\`, maksimum \`100\` |
-| \`q\` | Mencari SKU, nama, kategori, warna, atau ukuran |
-| \`kategori\`, \`warna\`, \`ukuran\` | Filter dengan kecocokan persis |
-| \`status\` | \`aktif\` atau \`nonaktif\` |
-| \`stok\` | \`tersedia\` berarti stok > 0; \`habis\` berarti stok = 0 |
+| `page` | Halaman, default `1` |
+| `limit` | Data per halaman, default `20`, maksimum `100` |
+| `q` | Mencari SKU, nama, kategori, warna, atau ukuran |
+| `kategori`, `warna`, `ukuran` | Filter dengan kecocokan persis |
+| `status` | `aktif` atau `nonaktif` |
+| `stok` | `tersedia` berarti stok > 0; `habis` berarti stok = 0 |
 
-Pagination harus berupa integer valid. Status atau filter stok di luar nilai yang disebutkan menghasilkan \`400\`.
+Pagination harus berupa integer valid. Status atau filter stok di luar nilai yang disebutkan menghasilkan `400`.
 
 ### 3.4 POST Produk
 
@@ -162,17 +162,17 @@ Pagination harus berupa integer valid. Status atau filter stok di luar nilai yan
 }
 ~~~
 
-- \`sku\`, \`nama_produk\`, \`kategori\`, \`warna\`, dan \`ukuran\` wajib berupa string nonkosong setelah trim.
-- \`harga_jual\` dan \`stok\` wajib integer >= 0.
-- \`gambar_url\` opsional dan dapat berupa string atau \`null\`.
-- \`is_aktif\` tidak dikirim saat membuat produk; database memberikan nilai default aktif.
-- SKU duplikat menghasilkan \`409 DUPLICATE_SKU\`.
+- `sku`, `nama_produk`, `kategori`, `warna`, dan `ukuran` wajib berupa string nonkosong setelah trim.
+- `harga_jual` dan `stok` wajib integer >= 0.
+- `gambar_url` opsional dan dapat berupa string atau `null`.
+- `is_aktif` tidak dikirim saat membuat produk; database memberikan nilai default aktif.
+- SKU duplikat menghasilkan `409 DUPLICATE_SKU`.
 
 ### 3.5 PUT dan PATCH Produk
 
-PUT menerima satu atau lebih field: \`sku\`, \`nama_produk\`, \`kategori\`, \`warna\`, \`ukuran\`, \`gambar_url\`, \`harga_jual\`, dan \`stok\`. Field yang dikirim divalidasi. Field teks yang diubah harus nonkosong; \`gambar_url\` dapat berupa string atau \`null\`; harga dan stok integer >= 0.
+PUT menerima satu atau lebih field: `sku`, `nama_produk`, `kategori`, `warna`, `ukuran`, `gambar_url`, `harga_jual`, dan `stok`. Field yang dikirim divalidasi. Field teks yang diubah harus nonkosong; `gambar_url` dapat berupa string atau `null`; harga dan stok integer >= 0.
 
-PATCH \`/api/produk/:id/status\` menerima:
+PATCH `/api/produk/:id/status` menerima:
 
 ~~~json
 {
@@ -180,11 +180,11 @@ PATCH \`/api/produk/:id/status\` menerima:
 }
 ~~~
 
-\`is_aktif\` wajib Boolean. Produk tidak ditemukan menghasilkan \`404\`.
+`is_aktif` wajib Boolean. Produk tidak ditemukan menghasilkan `404`.
 
 ### 3.6 DELETE Produk
 
-DELETE menghapus produk permanen apabila ditemukan dan tidak direferensikan oleh detail penjualan. Jika masih digunakan transaksi, foreign key SQLite menolak penghapusan dengan \`409 PRODUCT_IN_USE\`. Produk yang pernah digunakan dalam detail penjualan sebaiknya dinonaktifkan, bukan dihapus.
+DELETE menghapus produk permanen apabila ditemukan dan tidak direferensikan oleh detail penjualan. Jika masih digunakan transaksi, foreign key SQLite menolak penghapusan dengan `409 PRODUCT_IN_USE`. Produk yang pernah digunakan dalam detail penjualan sebaiknya dinonaktifkan, bukan dihapus.
 
 ## 4. Modul Pelanggan
 
@@ -199,27 +199,27 @@ DELETE menghapus produk permanen apabila ditemukan dan tidak direferensikan oleh
 }
 ~~~
 
-ID aktual berupa UUID, bukan format contoh \`CUS-001\`.
+ID aktual berupa UUID, bukan format contoh `CUS-001`.
 
 ### 4.2 Endpoint
 
 | Method | Endpoint | Perilaku saat ini | Sukses |
 |---|---|---|---|
-| GET | \`/api/pelanggan\` | Daftar, pagination, dan pencarian | 200 |
-| GET | \`/api/pelanggan/:id\` | Detail pelanggan | 200 |
-| POST | \`/api/pelanggan\` | Membuat pelanggan; ID dibuat server | 201 |
-| PUT | \`/api/pelanggan/:id\` | Memperbarui satu atau lebih field | 200 |
-| DELETE | \`/api/pelanggan/:id\` | Menghapus pelanggan tanpa riwayat penjualan | 200 |
+| GET | `/api/pelanggan` | Daftar, pagination, dan pencarian | 200 |
+| GET | `/api/pelanggan/:id` | Detail pelanggan | 200 |
+| POST | `/api/pelanggan` | Membuat pelanggan; ID dibuat server | 201 |
+| PUT | `/api/pelanggan/:id` | Memperbarui satu atau lebih field | 200 |
+| DELETE | `/api/pelanggan/:id` | Menghapus pelanggan tanpa riwayat penjualan | 200 |
 
 ### 4.3 Query GET daftar
 
 | Parameter | Fungsi |
 |---|---|
-| \`page\` | Halaman, default \`1\` |
-| \`limit\` | Data per halaman, default \`20\`, maksimum \`100\` |
-| \`q\` | Pencarian nama atau nomor telepon |
+| `page` | Halaman, default `1` |
+| `limit` | Data per halaman, default `20`, maksimum `100` |
+| `q` | Pencarian nama atau nomor telepon |
 
-Response memiliki \`data\` dan \`meta\` pagination.
+Response memiliki `data` dan `meta` pagination.
 
 ### 4.4 POST dan PUT Pelanggan
 
@@ -231,16 +231,16 @@ Response memiliki \`data\` dan \`meta\` pagination.
 }
 ~~~
 
-- \`nama_pelanggan\` wajib pada POST, berupa string nonkosong setelah trim.
-- \`no_telepon\` dan \`alamat\` opsional; jika dikirim harus string atau \`null\`.
+- `nama_pelanggan` wajib pada POST, berupa string nonkosong setelah trim.
+- `no_telepon` dan `alamat` opsional; jika dikirim harus string atau `null`.
 - PUT menerima satu atau lebih field yang dapat diedit.
 - ID dibuat server. Daftar diurutkan berdasarkan nama secara ascending.
 
 ### 4.5 DELETE Pelanggan
 
-- ID tidak ditemukan: \`404 NOT_FOUND\`.
-- Pelanggan memiliki setidaknya satu record pada tabel \`penjualan\`: \`409 CUSTOMER_HAS_SALES\`.
-- Pelanggan tanpa riwayat penjualan dihapus dan menghasilkan \`200\`.
+- ID tidak ditemukan: `404 NOT_FOUND`.
+- Pelanggan memiliki setidaknya satu record pada tabel `penjualan`: `409 CUSTOMER_HAS_SALES`.
+- Pelanggan tanpa riwayat penjualan dihapus dan menghasilkan `200`.
 
 Contoh response:
 
@@ -254,7 +254,7 @@ Contoh response:
 }
 ~~~
 
-Foreign key \`ON DELETE RESTRICT\` pada tabel \`penjualan\` menjadi perlindungan tambahan.
+Foreign key `ON DELETE RESTRICT` pada tabel `penjualan` menjadi perlindungan tambahan.
 
 ## 5. Modul Penjualan dan Penjualan Detail
 
@@ -273,25 +273,25 @@ Foreign key \`ON DELETE RESTRICT\` pada tabel \`penjualan\` menjadi perlindungan
 }
 ~~~
 
-ID berupa UUID. Nomor transaksi dibuat server dengan pola \`PJ-\` dan nomor urut lima digit berdasarkan nomor terbesar yang ditemukan.
+ID berupa UUID. Nomor transaksi dibuat server dengan pola `PJ-` dan nomor urut lima digit berdasarkan nomor terbesar yang ditemukan.
 
 ### 5.2 Endpoint
 
 | Method | Endpoint | Perilaku saat ini | Sukses |
 |---|---|---|---|
-| GET | \`/api/penjualan\` | Seluruh header transaksi, diurutkan terbaru | 200 |
-| GET | \`/api/penjualan/:id\` | Header beserta array \`detail\` | 200 |
-| POST | \`/api/penjualan\` | Membuat transaksi dan detail serta langsung mengurangi stok | 201 |
-| PATCH | \`/api/penjualan/:id/status\` | Mengubah status sesuai transisi yang diizinkan | 200 |
+| GET | `/api/penjualan` | Seluruh header transaksi, diurutkan terbaru | 200 |
+| GET | `/api/penjualan/:id` | Header beserta array `detail` | 200 |
+| POST | `/api/penjualan` | Membuat transaksi dan detail serta langsung mengurangi stok | 201 |
+| PATCH | `/api/penjualan/:id/status` | Mengubah status sesuai transisi yang diizinkan | 200 |
 
 Belum ada endpoint DELETE Penjualan.
 
 ### 5.3 GET daftar
 
-GET \`/api/penjualan\` saat ini:
+GET `/api/penjualan` saat ini:
 - Belum mendukung pagination.
-- Belum mengimplementasikan filter \`status\`, \`tanggal_mulai\`, \`tanggal_selesai\`, \`id_pelanggan\`, atau \`q\`.
-- Mengembalikan array header pada \`data\`, tanpa detail item.
+- Belum mengimplementasikan filter `status`, `tanggal_mulai`, `tanggal_selesai`, `id_pelanggan`, atau `q`.
+- Mengembalikan array header pada `data`, tanpa detail item.
 - Mengurutkan berdasarkan tanggal terbaru, lalu nomor transaksi terbaru.
 
 ~~~json
@@ -332,27 +332,27 @@ Request yang diterima saat ini:
 }
 ~~~
 
-Implementasi menggunakan \`detail\`, bukan \`items\`; client wajib mengirim \`tanggal_penjualan\` dan \`status\`.
+Implementasi menggunakan `detail`, bukan `items`; client wajib mengirim `tanggal_penjualan` dan `status`.
 
 Validasi saat ini:
-- \`id_pelanggan\` wajib berupa string nonkosong dan harus ada di database.
-- \`tanggal_penjualan\` wajib berupa string yang dapat dibaca JavaScript Date dan mengandung karakter \`T\`; server menyimpannya sebagai ISO UTC melalui \`toISOString()\`.
-- \`metode_bayar\`: \`Tunai\`, \`QRIS\`, \`Debit\`, atau \`Kredit\`.
-- \`status\` saat dibuat hanya \`Tertunda\` atau \`Selesai\`.
-- \`jumlah_bayar\` wajib integer >= 0.
-- \`detail\` wajib array nonkosong. Setiap item memerlukan \`id_produk\` string nonkosong dan \`qty\` integer > 0.
+- `id_pelanggan` wajib berupa string nonkosong dan harus ada di database.
+- `tanggal_penjualan` wajib berupa string yang dapat dibaca JavaScript Date dan mengandung karakter `T`; server menyimpannya sebagai ISO UTC melalui `toISOString()`.
+- `metode_bayar`: `Tunai`, `QRIS`, `Debit`, atau `Kredit`.
+- `status` saat dibuat hanya `Tertunda` atau `Selesai`.
+- `jumlah_bayar` wajib integer >= 0.
+- `detail` wajib array nonkosong. Setiap item memerlukan `id_produk` string nonkosong dan `qty` integer > 0.
 - ID produk yang sama tidak boleh muncul lebih dari sekali dalam satu request.
-- Status \`Tertunda\` hanya boleh menggunakan metode \`Tunai\`.
+- Status `Tertunda` hanya boleh menggunakan metode `Tunai`.
 - Semua produk harus ditemukan, aktif, dan memiliki stok yang cukup.
 - Harga satuan diambil dari database; total dan subtotal dihitung server.
-- Pada status \`Tertunda\`, jumlah bayar boleh 0 sampai total, tetapi tidak boleh melebihi total.
-- Pada status \`Selesai\`, jumlah bayar minimal harus sama dengan total; nilai lebih besar diperbolehkan.
+- Pada status `Tertunda`, jumlah bayar boleh 0 sampai total, tetapi tidak boleh melebihi total.
+- Pada status `Selesai`, jumlah bayar minimal harus sama dengan total; nilai lebih besar diperbolehkan.
 - ID dan nomor transaksi dibuat server.
 - Penyimpanan header, detail, dan pengurangan stok dijalankan dalam transaksi SQLite.
 
 ### 5.5 Response detail
 
-GET \`/api/penjualan/:id\` dan response POST mengembalikan properti \`detail\`, bukan \`items\`.
+GET `/api/penjualan/:id` dan response POST mengembalikan properti `detail`, bukan `items`.
 
 ~~~json
 {
@@ -380,7 +380,7 @@ GET \`/api/penjualan/:id\` dan response POST mengembalikan properti \`detail\`, 
 }
 ~~~
 
-Objek detail berisi \`id_detail\`, \`id_penjualan\`, \`id_produk\`, \`qty\`, \`harga_satuan\`, dan \`subtotal\`. \`sku\` serta \`nama_produk\` belum disertakan.
+Objek detail berisi `id_detail`, `id_penjualan`, `id_produk`, `qty`, `harga_satuan`, dan `subtotal`. `sku` serta `nama_produk` belum disertakan.
 
 ### 5.6 PATCH status
 
@@ -392,7 +392,7 @@ Request:
 }
 ~~~
 
-Status yang diterima: \`Tertunda\`, \`Selesai\`, \`Dibatalkan\`.
+Status yang diterima: `Tertunda`, `Selesai`, `Dibatalkan`.
 
 | Status saat ini | Status berikutnya | Hasil |
 |---|---|---|
@@ -402,68 +402,68 @@ Status yang diterima: \`Tertunda\`, \`Selesai\`, \`Dibatalkan\`.
 | Dibatalkan | Status lain | Ditolak |
 | Sama dengan status saat ini | Tetap | Berhasil tanpa perubahan |
 
-Transisi tidak valid menghasilkan \`409 INVALID_STATUS_TRANSITION\`; transaksi yang tidak ditemukan menghasilkan \`404 NOT_FOUND\`.
+Transisi tidak valid menghasilkan `409 INVALID_STATUS_TRANSITION`; transaksi yang tidak ditemukan menghasilkan `404 NOT_FOUND`.
 
 ### 5.7 Perilaku stok saat ini
 
-Stok dikurangi **ketika POST Penjualan berhasil dibuat**, baik status awal \`Tertunda\` maupun \`Selesai\`.
+Stok dikurangi **ketika POST Penjualan berhasil dibuat**, baik status awal `Tertunda` maupun `Selesai`.
 
 - Header, detail, dan pengurangan stok berlangsung dalam transaksi SQLite.
-- Jika stok tidak cukup pada saat update database, transaksi di-rollback dan API mengembalikan \`409 INSUFFICIENT_STOCK\`.
-- Transisi \`Tertunda\` ke \`Selesai\` tidak mengurangi stok lagi.
-- Transisi \`Tertunda\` atau \`Selesai\` ke \`Dibatalkan\` mengembalikan stok sesuai detail transaksi.
-- Status \`Dibatalkan\` tidak dapat diubah kembali.
+- Jika stok tidak cukup pada saat update database, transaksi di-rollback dan API mengembalikan `409 INSUFFICIENT_STOCK`.
+- Transisi `Tertunda` ke `Selesai` tidak mengurangi stok lagi.
+- Transisi `Tertunda` atau `Selesai` ke `Dibatalkan` mengembalikan stok sesuai detail transaksi.
+- Status `Dibatalkan` tidak dapat diubah kembali.
 - Permintaan dengan status yang sama tidak memulihkan stok dua kali.
 
-Perilaku ini berbeda dari usulan awal yang mengurangi stok ketika status berubah menjadi \`Selesai\`. Bagian ini mendokumentasikan kode saat ini, bukan menetapkan bahwa alur tersebut merupakan keputusan bisnis final.
+Perilaku ini berbeda dari usulan awal yang mengurangi stok ketika status berubah menjadi `Selesai`. Bagian ini mendokumentasikan kode saat ini, bukan menetapkan bahwa alur tersebut merupakan keputusan bisnis final.
 
 ## 6. Database dan aturan lintas modul
 
-Berdasarkan \`server/src/sql_scripts/init.sql\` dan konfigurasi database:
-- Tabel: \`produk\`, \`pelanggan\`, \`penjualan\`, dan \`penjualan_detail\`.
-- Primary key menggunakan \`TEXT\`; SKU dan nomor penjualan memiliki UNIQUE constraint.
+Berdasarkan `server/src/sql_scripts/init.sql` dan konfigurasi database:
+- Tabel: `produk`, `pelanggan`, `penjualan`, dan `penjualan_detail`.
+- Primary key menggunakan `TEXT`; SKU dan nomor penjualan memiliki UNIQUE constraint.
 - Harga, stok, jumlah bayar, total, dan subtotal menggunakan INTEGER.
-- Nilai tersebut tidak boleh negatif; qty detail harus > 0; subtotal harus sama dengan \`qty * harga_satuan\`.
-- \`is_aktif\` hanya bernilai 0 atau 1.
-- Metode pembayaran dibatasi ke \`Tunai\`, \`QRIS\`, \`Debit\`, \`Kredit\`.
-- Status penjualan dibatasi ke \`Tertunda\`, \`Selesai\`, \`Dibatalkan\`.
-- Foreign key pelanggan, produk, dan detail penjualan menggunakan \`ON DELETE RESTRICT\`.
+- Nilai tersebut tidak boleh negatif; qty detail harus > 0; subtotal harus sama dengan `qty * harga_satuan`.
+- `is_aktif` hanya bernilai 0 atau 1.
+- Metode pembayaran dibatasi ke `Tunai`, `QRIS`, `Debit`, `Kredit`.
+- Status penjualan dibatasi ke `Tertunda`, `Selesai`, `Dibatalkan`.
+- Foreign key pelanggan, produk, dan detail penjualan menggunakan `ON DELETE RESTRICT`.
 - Foreign key SQLite diaktifkan saat inisialisasi koneksi database.
-- Nilai query menggunakan parameter; pembuatan Penjualan dan perubahan status memakai \`BEGIN IMMEDIATE\`, \`COMMIT\`, dan \`ROLLBACK\`.
+- Nilai query menggunakan parameter; pembuatan Penjualan dan perubahan status memakai `BEGIN IMMEDIATE`, `COMMIT`, dan `ROLLBACK`.
 
 ## 7. Error penting per modul
 
 | Modul | HTTP | Kode | Kondisi |
 |---|---:|---|---|
-| Produk | 400 | \`VALIDATION_ERROR\` | Body/filter tidak valid |
-| Produk | 404 | \`NOT_FOUND\` | Produk tidak ditemukan |
-| Produk | 409 | \`DUPLICATE_SKU\` | SKU sudah digunakan |
-| Produk | 409 | \`PRODUCT_IN_USE\` | Produk direferensikan detail penjualan |
-| Pelanggan | 400 | \`VALIDATION_ERROR\` | Body atau pagination tidak valid |
-| Pelanggan | 404 | \`NOT_FOUND\` | Pelanggan tidak ditemukan |
-| Pelanggan | 409 | \`CUSTOMER_HAS_SALES\` | Pelanggan memiliki riwayat penjualan |
-| Penjualan | 400 | \`VALIDATION_ERROR\` | Body/detail/metode/status tidak valid |
-| Penjualan | 400 | \`PAYMENT_INSUFFICIENT\` | Pembayaran status Selesai kurang dari total |
-| Penjualan | 400 | \`PAYMENT_EXCEEDS_TOTAL\` | Pembayaran status Tertunda melebihi total |
-| Penjualan | 404 | \`CUSTOMER_NOT_FOUND\` | Pelanggan tidak ditemukan |
-| Penjualan | 404 | \`PRODUCT_NOT_FOUND\` | Produk tidak ditemukan |
-| Penjualan | 404 | \`NOT_FOUND\` | Transaksi tidak ditemukan |
-| Penjualan | 409 | \`DUPLICATE_TRANSACTION_NUMBER\` | Nomor transaksi duplikat |
-| Penjualan | 409 | \`REFERENCE_CONSTRAINT\` | Referensi foreign key bermasalah |
-| Penjualan | 409 | \`PRODUCT_INACTIVE\` | Produk nonaktif |
-| Penjualan | 409 | \`INSUFFICIENT_STOCK\` | Stok tidak cukup/berubah |
-| Penjualan | 409 | \`INVALID_STATUS_TRANSITION\` | Transisi status tidak diizinkan |
-| Penjualan | 409 | \`PRODUCT_RESTORE_FAILED\` | Produk tidak ditemukan saat stok dikembalikan |
+| Produk | 400 | `VALIDATION_ERROR` | Body/filter tidak valid |
+| Produk | 404 | `NOT_FOUND` | Produk tidak ditemukan |
+| Produk | 409 | `DUPLICATE_SKU` | SKU sudah digunakan |
+| Produk | 409 | `PRODUCT_IN_USE` | Produk direferensikan detail penjualan |
+| Pelanggan | 400 | `VALIDATION_ERROR` | Body atau pagination tidak valid |
+| Pelanggan | 404 | `NOT_FOUND` | Pelanggan tidak ditemukan |
+| Pelanggan | 409 | `CUSTOMER_HAS_SALES` | Pelanggan memiliki riwayat penjualan |
+| Penjualan | 400 | `VALIDATION_ERROR` | Body/detail/metode/status tidak valid |
+| Penjualan | 400 | `PAYMENT_INSUFFICIENT` | Pembayaran status Selesai kurang dari total |
+| Penjualan | 400 | `PAYMENT_EXCEEDS_TOTAL` | Pembayaran status Tertunda melebihi total |
+| Penjualan | 404 | `CUSTOMER_NOT_FOUND` | Pelanggan tidak ditemukan |
+| Penjualan | 404 | `PRODUCT_NOT_FOUND` | Produk tidak ditemukan |
+| Penjualan | 404 | `NOT_FOUND` | Transaksi tidak ditemukan |
+| Penjualan | 409 | `DUPLICATE_TRANSACTION_NUMBER` | Nomor transaksi duplikat |
+| Penjualan | 409 | `REFERENCE_CONSTRAINT` | Referensi foreign key bermasalah |
+| Penjualan | 409 | `PRODUCT_INACTIVE` | Produk nonaktif |
+| Penjualan | 409 | `INSUFFICIENT_STOCK` | Stok tidak cukup/berubah |
+| Penjualan | 409 | `INVALID_STATUS_TRANSITION` | Transisi status tidak diizinkan |
+| Penjualan | 409 | `PRODUCT_RESTORE_FAILED` | Produk tidak ditemukan saat stok dikembalikan |
 
 ## 8. Status integrasi Web saat snapshot
 
 | Bagian Web | Kondisi |
 |---|---|
-| Produk | Menggunakan \`web/src/productApi.ts\` |
-| Pelanggan | Menggunakan \`web/src/customerApi.ts\` untuk GET, POST, PUT, DELETE |
-| Penjualan | Masih menggunakan data demo dari \`salesData.ts\` dan \`localStorage\` melalui \`demoStorage.ts\` |
+| Produk | Menggunakan `web/src/productApi.ts` |
+| Pelanggan | Menggunakan `web/src/customerApi.ts` untuk GET, POST, PUT, DELETE |
+| Penjualan | Masih menggunakan data demo dari `salesData.ts` dan `localStorage` melalui `demoStorage.ts` |
 | Dashboard dan Reports | Menggunakan state penjualan lokal, bukan hasil GET Penjualan dari API |
-| Sales API client | \`web/src/salesApi.ts\` belum tersedia |
+| Sales API client | `web/src/salesApi.ts` belum tersedia |
 | Mobile/Desktop | Tidak dinilai dalam snapshot ini |
 
 Keberadaan endpoint Penjualan di backend tidak berarti Web Admin telah menggunakannya.
@@ -472,12 +472,12 @@ Keberadaan endpoint Penjualan di backend tidak berarti Web Admin telah menggunak
 
 1. GET daftar Penjualan belum mendukung pagination dan filter.
 2. Response daftar Penjualan belum mengembalikan metadata pagination.
-3. Response detail memakai \`detail\`, bukan \`items\`, dan belum memuat SKU/nama produk.
-4. POST Penjualan masih mewajibkan client mengirim \`tanggal_penjualan\` dan \`status\`.
-5. Stok dikurangi ketika transaksi dibuat, bukan ketika status menjadi \`Selesai\`.
-6. Transaksi \`Selesai\` masih dapat dibatalkan dan stok dikembalikan.
+3. Response detail memakai `detail`, bukan `items`, dan belum memuat SKU/nama produk.
+4. POST Penjualan masih mewajibkan client mengirim `tanggal_penjualan` dan `status`.
+5. Stok dikurangi ketika transaksi dibuat, bukan ketika status menjadi `Selesai`.
+6. Transaksi `Selesai` masih dapat dibatalkan dan stok dikembalikan.
 7. Web Admin belum memakai API Penjualan; data transaksi masih demo/lokal.
-8. File client \`salesApi.ts\` belum ada di branch yang diperiksa.
+8. File client `salesApi.ts` belum ada di branch yang diperiksa.
 
 Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integrasi, dan pembaruan dokumen. Snapshot ini bukan persetujuan bahwa perilaku tersebut merupakan rancangan bisnis final.
 
