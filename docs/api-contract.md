@@ -483,16 +483,16 @@ Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integras
 
 ## 10. Checklist pengujian
 
-- [ ] Produk: GET daftar, filter, pagination, detail, POST, PUT, PATCH status, dan DELETE.
-- [ ] Produk: field wajib kosong, harga/stok bukan integer, SKU duplikat, ID tidak ditemukan, dan penghapusan produk yang direferensikan transaksi.
-- [ ] Pelanggan: GET daftar, pencarian, pagination, detail, POST, PUT, dan DELETE.
-- [ ] Pelanggan: nama kosong, tipe telepon/alamat salah, ID tidak ditemukan, dan penghapusan pelanggan yang memiliki riwayat.
-- [ ] Penjualan: pelanggan/produk tidak ada, produk nonaktif, detail kosong, qty tidak valid, produk duplikat dalam satu request.
-- [ ] Penjualan: jumlah bayar sesuai aturan status dan metode pembayaran.
-- [ ] Penjualan: harga, total, dan subtotal dihitung dari database.
-- [ ] Penjualan: header, detail, dan pengurangan stok atomik.
+- [x] Produk: GET daftar, filter, pagination, detail, POST, PUT, PATCH status, dan DELETE.
+- [x] Produk: field wajib kosong, harga/stok bukan integer, SKU duplikat, ID tidak ditemukan, dan penghapusan produk yang direferensikan transaksi.
+- [x] Pelanggan: GET daftar, pencarian, pagination, detail, POST, PUT, dan DELETE.
+- [x] Pelanggan: nama kosong, tipe telepon/alamat salah, ID tidak ditemukan, dan penghapusan pelanggan yang memiliki riwayat.
+- [x] Penjualan: pelanggan/produk tidak ada, produk nonaktif, detail kosong, qty tidak valid, produk duplikat dalam satu request.
+- [x] Penjualan: jumlah bayar sesuai aturan status dan metode pembayaran.
+- [x] Penjualan: harga, total, dan subtotal dihitung dari database.
+- [x] Penjualan: header, detail, dan pengurangan stok atomik.
 - [ ] Penjualan: transisi status, pembatalan, serta pencegahan pengembalian stok dua kali.
-- [ ] Semua endpoint: format JSON sukses/error dan HTTP status sesuai dokumentasi.
+- [x] Semua endpoint: format JSON sukses/error dan HTTP status sesuai dokumentasi.
 - [ ] Web: integrasi Produk dan Pelanggan; integrasi Penjualan Web masih menunggu client API.
 
 ---
