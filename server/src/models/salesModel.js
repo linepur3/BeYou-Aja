@@ -154,7 +154,12 @@ const createSale = async ({
   return findSaleById(idPenjualan);
 };
 
-const updateSaleStatus = async (idPenjualan, nextStatus) => {
+/**
+ * Update status and, when completing a pending cash sale, add the received
+ * payment in the same SQLite transaction. The immediate transaction prevents
+ * two concurrent completion requests from adding the same payment twice.
+ */
+const updateSaleStatus = async (idPenjualan, nextStatus, additionalPayment = 0) => {
   await dbRun('BEGIN IMMEDIATE');
   try {
     const sale = await dbGet(
@@ -169,6 +174,8 @@ const updateSaleStatus = async (idPenjualan, nextStatus) => {
       return { type: 'not_found' };
     }
 
+    // Repeated requests for the current status are no-ops. This is important
+    // for retries after a client timeout: payment must not be added twice.
     if (sale.status === nextStatus) {
       await dbRun('COMMIT');
       return { type: 'unchanged', sale: await findSaleById(idPenjualan) };
@@ -189,29 +196,58 @@ const updateSaleStatus = async (idPenjualan, nextStatus) => {
       };
     }
 
-    if (nextStatus === 'Dibatalkan') {
-      const details = await getSaleDetails(idPenjualan);
-      for (const detail of details) {
-        const result = await dbRun(
-          `UPDATE produk
-           SET stok = stok + ?
-           WHERE id_produk = ?`,
-          [detail.qty, detail.id_produk]
-        );
+    if (nextStatus === 'Selesai') {
+      if (sale.metode_bayar !== 'Tunai') {
+        await dbRun('ROLLBACK');
+        return { type: 'invalid_payment_method' };
+      }
 
-        if (result.changes !== 1) {
-          throw Object.assign(new Error('PRODUCT_NOT_FOUND_FOR_RESTORE'), {
-            code: 'PRODUCT_NOT_FOUND_FOR_RESTORE',
-            id_produk: detail.id_produk,
-          });
+      if (!Number.isInteger(additionalPayment) || additionalPayment < 0) {
+        await dbRun('ROLLBACK');
+        return { type: 'payment_insufficient', amountDue: sale.total_penjualan - sale.jumlah_bayar };
+      }
+
+      const updatedPaid = sale.jumlah_bayar + additionalPayment;
+      if (updatedPaid < sale.total_penjualan) {
+        await dbRun('ROLLBACK');
+        return {
+          type: 'payment_insufficient',
+          amountDue: sale.total_penjualan - sale.jumlah_bayar,
+        };
+      }
+
+      // Persist the additional payment and status together, atomically.
+      await dbRun(
+        `UPDATE penjualan
+         SET status = ?, jumlah_bayar = ?
+         WHERE id_penjualan = ?`,
+        [nextStatus, updatedPaid, idPenjualan]
+      );
+    } else {
+      if (nextStatus === 'Dibatalkan') {
+        const details = await getSaleDetails(idPenjualan);
+        for (const detail of details) {
+          const result = await dbRun(
+            `UPDATE produk
+             SET stok = stok + ?
+             WHERE id_produk = ?`,
+            [detail.qty, detail.id_produk]
+          );
+
+          if (result.changes !== 1) {
+            throw Object.assign(new Error('PRODUCT_NOT_FOUND_FOR_RESTORE'), {
+              code: 'PRODUCT_NOT_FOUND_FOR_RESTORE',
+              id_produk: detail.id_produk,
+            });
+          }
         }
       }
-    }
 
-    await dbRun(
-      `UPDATE penjualan SET status = ? WHERE id_penjualan = ?`,
-      [nextStatus, idPenjualan]
-    );
+      await dbRun(
+        `UPDATE penjualan SET status = ? WHERE id_penjualan = ?`,
+        [nextStatus, idPenjualan]
+      );
+    }
 
     await dbRun('COMMIT');
     return { type: 'updated', sale: await findSaleById(idPenjualan) };

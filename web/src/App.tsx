@@ -318,10 +318,10 @@ export default function App() {
     notify(`Transaksi ${no} dibatalkan.`);
   };
 
-  const completeSale = async (no: string, _additionalPayment: number) => {
+  const completeSale = async (no: string, additionalPayment: number) => {
     const sale = sales.find((item) => item.no === no);
     if (!sale?.id || sale.status !== "Tertunda") return;
-    await updateSaleStatus(sale.id, "Selesai");
+    await updateSaleStatus(sale.id, "Selesai", additionalPayment);
     await Promise.all([reloadSales(), reloadProducts()]);
     notify(`Transaksi ${no} diselesaikan.`);
   };

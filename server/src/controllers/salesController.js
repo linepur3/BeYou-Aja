@@ -192,21 +192,64 @@ const updateSaleStatus = async (req, res) => {
     ]);
   }
 
+  let additionalPayment = 0;
+  if (nextStatus === 'Selesai') {
+    additionalPayment = req.body?.jumlah_bayar_tambahan;
+    if (!Number.isInteger(additionalPayment) || additionalPayment < 0) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'Pembayaran tambahan tidak valid.', [
+        {
+          field: 'jumlah_bayar_tambahan',
+          message: 'Pembayaran tambahan wajib berupa integer >= 0.',
+        },
+      ]);
+    }
+  } else if (Object.hasOwn(req.body ?? {}, 'jumlah_bayar_tambahan')) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Pembayaran tambahan hanya dikirim saat menyelesaikan transaksi.', [
+      { field: 'jumlah_bayar_tambahan', message: 'Field ini hanya berlaku untuk status Selesai.' },
+    ]);
+  }
+
   try {
-    const result = await salesModel.updateSaleStatus(req.params.id, nextStatus);
+    const result = await salesModel.updateSaleStatus(
+      req.params.id,
+      nextStatus,
+      additionalPayment
+    );
+
     if (result.type === 'not_found') {
       return sendError(res, 404, 'NOT_FOUND', 'Transaksi tidak ditemukan.');
     }
     if (result.type === 'invalid_transition') {
       return sendError(res, 409, 'INVALID_STATUS_TRANSITION', `Status ${result.from} tidak dapat diubah menjadi ${result.to}.`);
     }
+    if (result.type === 'payment_insufficient') {
+      return sendError(
+        res,
+        400,
+        'PAYMENT_INSUFFICIENT',
+        'Pembayaran tambahan belum mencukupi sisa tagihan transaksi.',
+        [{
+          field: 'jumlah_bayar_tambahan',
+          minimum: result.amountDue,
+          amount_due: result.amountDue,
+        }]
+      );
+    }
+    if (result.type === 'invalid_payment_method') {
+      return sendError(
+        res,
+        409,
+        'INVALID_PAYMENT_METHOD',
+        'Transaksi tertunda hanya dapat diselesaikan dengan metode pembayaran Tunai.'
+      );
+    }
 
-    res.json({ success: true, data: result.sale });
+    return res.json({ success: true, data: result.sale });
   } catch (error) {
     if (error.code === 'PRODUCT_NOT_FOUND_FOR_RESTORE') {
       return sendError(res, 409, 'PRODUCT_RESTORE_FAILED', 'Stok tidak dapat dikembalikan karena produk tidak ditemukan.');
     }
-    sendDatabaseError(res, error, 'updateSaleStatus');
+    return sendDatabaseError(res, error, 'updateSaleStatus');
   }
 };
 

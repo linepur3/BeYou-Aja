@@ -24,6 +24,11 @@ type ApiDetail = {
 type ApiSaleWithDetail = ApiSale & { detail: ApiDetail[] };
 type SaleListResponse = { success: true; data: ApiSale[] };
 type SaleResponse = { success: true; data: ApiSaleWithDetail };
+type UpdateSaleStatusRequest = {
+  status: SaleStatus;
+  jumlah_bayar_tambahan?: number;
+};
+
 type ApiErrorResponse = { error?: { message?: string; details?: Array<{ message?: string }> } };
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000/api").replace(/\/+$/, "");
@@ -112,10 +117,33 @@ export const createSale = async (
   return toSale(result.data, []);
 };
 
-export const updateSaleStatus = async (id: string, status: SaleStatus): Promise<Sale> => {
+/**
+ * Complete a pending sale by sending the additional cash received now.
+ * Cancellation does not send a payment amount.
+ */
+export const updateSaleStatus = async (
+  id: string,
+  status: SaleStatus,
+  additionalPayment?: number,
+): Promise<Sale> => {
+  const body: UpdateSaleStatusRequest = { status };
+
+  if (status === "Selesai") {
+    if (
+      typeof additionalPayment !== "number" ||
+      !Number.isInteger(additionalPayment) ||
+      additionalPayment < 0
+    ) {
+      throw new Error("Pembayaran tambahan harus berupa bilangan bulat minimal Rp0.");
+    }
+    body.jumlah_bayar_tambahan = additionalPayment;
+  } else if (additionalPayment !== undefined) {
+    throw new Error("Pembayaran tambahan hanya boleh dikirim saat menyelesaikan transaksi.");
+  }
+
   const result = await request<SaleResponse>(`/penjualan/${encodeURIComponent(id)}/status`, {
     method: "PATCH",
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(body),
   });
   return toSale(result.data, []);
 };
