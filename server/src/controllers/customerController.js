@@ -39,6 +39,19 @@ const validateCustomerBody = (body, { create = false } = {}) => {
     }
   }
 
+  // Nomor telepon disimpan sebagai TEXT, tetapi format input dibatasi ke digit.
+  if (
+    Object.hasOwn(body, 'no_telepon') &&
+    body.no_telepon !== null &&
+    body.no_telepon !== '' &&
+    !/^\d+$/.test(body.no_telepon)
+  ) {
+    return {
+      field: 'no_telepon',
+      message: 'Nomor telepon hanya boleh berisi angka.',
+    };
+  }
+
   if (!create && !editableFields.some((field) => Object.hasOwn(body, field))) {
     return { field: 'body', message: 'Tidak ada field pelanggan yang dapat diperbarui.' };
   }

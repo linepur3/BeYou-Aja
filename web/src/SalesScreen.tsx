@@ -253,6 +253,9 @@ export default function SalesScreen({
     if (customerMode === "new" && (!newCustomer.name.trim() || !newCustomer.phone.trim())) {
       return setFormError("Isi nama dan nomor telepon pelanggan baru.");
     }
+    if (customerMode === "new" && !/^\d+$/.test(newCustomer.phone)) {
+      return setFormError("Nomor telepon hanya boleh berisi angka.");
+    }
     if (!cart.length) return setFormError("Tambahkan minimal satu produk.");
     if (
       cart.some(
@@ -644,7 +647,20 @@ export default function SalesScreen({
                   </div>
                   : <div className="sales-new-customer-fields">
                     <label className="form-field"><span>Nama pelanggan <b>*</b></span><input value={newCustomer.name} onChange={(event) => setNewCustomer((current) => ({ ...current, name: event.target.value }))} placeholder="Nama lengkap" /></label>
-                    <label className="form-field"><span>Nomor telepon <b>*</b></span><input type="tel" value={newCustomer.phone} onChange={(event) => setNewCustomer((current) => ({ ...current, phone: event.target.value }))} placeholder="08xx-xxxx-xxxx" /></label>
+                    <label className="form-field"><span>Nomor telepon <b>*</b></span><input
+                        type="tel"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={30}
+                        value={newCustomer.phone}
+                        onChange={(event) =>
+                          setNewCustomer((current) => ({
+                            ...current,
+                            phone: event.target.value.replace(/\D/g, ""),
+                          }))
+                        }
+                        placeholder="081234567890"
+                      /></label>
                     <label className="form-field"><span>Alamat <small>(opsional)</small></span><input value={newCustomer.address} onChange={(event) => setNewCustomer((current) => ({ ...current, address: event.target.value }))} placeholder="Alamat pelanggan" /></label>
                   </div>}
               </div>

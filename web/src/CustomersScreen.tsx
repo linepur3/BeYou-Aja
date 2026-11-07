@@ -202,7 +202,20 @@ export default function CustomersScreen({ customers, sales, loading, onSave, onD
         <form onSubmit={handleSave}>
           <div className="form-grid customer-form-grid">
             <label className="form-field full-field"><span>Nama pelanggan <b>*</b></span><input autoFocus maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Masukkan nama pelanggan" required /></label>
-            <label className="form-field full-field"><span>Nomor telepon <small>(opsional)</small></span><input type="tel" maxLength={30} value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="Contoh: 0812-3456-7890" /></label>
+            <label className="form-field full-field"><span>Nomor telepon <small>(opsional)</small></span><input
+              type="tel"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={30}
+              value={form.phone}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  phone: event.target.value.replace(/\D/g, ""),
+                }))
+              }
+              placeholder="Contoh: 081234567890"
+            /></label>
             <label className="form-field full-field"><span>Alamat <small>(opsional)</small></span><textarea rows={3} maxLength={250} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} placeholder="Masukkan alamat pelanggan" /></label>
           </div>
           {formError && <p className="form-error" role="alert">{formError}</p>}
