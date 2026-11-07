@@ -37,6 +37,7 @@ app.get('/', (req, res) => {
       'GET    /api/pelanggan/:id': 'Ambil detail pelanggan',
       'POST   /api/pelanggan': 'Buat pelanggan',
       'PUT    /api/pelanggan/:id': 'Perbarui pelanggan',
+      'DELETE /api/pelanggan/:id': 'Hapus pelanggan tanpa riwayat penjualan',
       'GET    /api/penjualan': 'Ambil daftar transaksi',
       'GET    /api/penjualan/:id': 'Ambil detail transaksi',
       'POST   /api/penjualan': 'Buat transaksi beserta detail',

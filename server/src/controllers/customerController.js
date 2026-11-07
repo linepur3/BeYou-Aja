@@ -119,6 +119,52 @@ const createCustomer = async (req, res) => {
   }
 };
 
+const deleteCustomer = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const customer = await customerModel.findCustomerById(id);
+    if (!customer) {
+      return sendError(res, 404, 'NOT_FOUND', 'Pelanggan tidak ditemukan.');
+    }
+
+    if (await customerModel.hasSales(id)) {
+      return sendError(
+        res,
+        409,
+        'CUSTOMER_HAS_SALES',
+        'Pelanggan yang memiliki riwayat penjualan tidak dapat dihapus.'
+      );
+    }
+
+    const deleted = await customerModel.deleteCustomer(id);
+    if (!deleted) {
+      return sendError(res, 404, 'NOT_FOUND', 'Pelanggan tidak ditemukan.');
+    }
+
+    return res.json({
+      success: true,
+      message: 'Pelanggan berhasil dihapus.',
+      data: { id_pelanggan: id },
+    });
+  } catch (error) {
+    // Foreign key RESTRICT tetap menjadi pengaman jika transaksi dibuat
+    // bersamaan setelah pemeriksaan hasSales.
+    if (
+      error?.code === 'SQLITE_CONSTRAINT' ||
+      /FOREIGN KEY constraint failed/i.test(String(error?.message ?? ''))
+    ) {
+      return sendError(
+        res,
+        409,
+        'CUSTOMER_HAS_SALES',
+        'Pelanggan yang memiliki riwayat penjualan tidak dapat dihapus.'
+      );
+    }
+    return sendDatabaseError(res, error, 'deleteCustomer');
+  }
+};
+
 const updateCustomer = async (req, res) => {
   const validationError = validateCustomerBody(req.body);
   if (validationError) {
@@ -141,4 +187,5 @@ module.exports = {
   getCustomerById,
   createCustomer,
   updateCustomer,
+  deleteCustomer,
 };

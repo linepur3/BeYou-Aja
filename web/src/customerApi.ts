@@ -103,3 +103,11 @@ export const updateCustomer = async (
   });
   return toCustomer(result.data);
 };
+
+
+export const deleteCustomer = async (id: string): Promise<void> => {
+  await request<{ success: true; message: string; data: { id_pelanggan: string } }>(
+    `/pelanggan/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+};
