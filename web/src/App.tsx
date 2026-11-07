@@ -762,8 +762,8 @@ export default function App() {
                   {skuSuggestion && skuSuggestion !== form.sku && <button className="outline-button sku-suggestion-button" type="button" onClick={() => { setForm({ ...form, sku: skuSuggestion }); setFormError(""); }}>Gunakan {skuSuggestion}</button>}
                 </div>
               </div>
-              <label className="form-field"><span>Harga jual (Rp) <b>*</b></span><input type="number" min="0" step="1" value={form.harga_jual} onChange={(event) => setForm({ ...form, harga_jual: parseIntegerInput(event.target.value) })} required /></label>
-              <label className="form-field"><span>{editing ? "Stok" : "Stok awal"} <b>*</b></span><input type="number" min="0" step="1" value={form.stok} onChange={(event) => setForm({ ...form, stok: parseIntegerInput(event.target.value) })} required /></label>
+              <label className="form-field"><span>Harga jual (Rp) <b>*</b></span><input type="text" inputMode="numeric" pattern="[0-9]*" minLength={1} value={String(form.harga_jual)} onChange={(event) => setForm({ ...form, harga_jual: parseIntegerInput(event.target.value) })} required /></label>
+              <label className="form-field"><span>{editing ? "Stok" : "Stok awal"} <b>*</b></span><input type="text" inputMode="numeric" pattern="[0-9]*" minLength={1} value={String(form.stok)} onChange={(event) => setForm({ ...form, stok: parseIntegerInput(event.target.value) })} required /></label>
             </div>
             {formError && <p className="form-error" role="alert">{formError}</p>}
             <div className="modal-footer"><span><b>*</b> Wajib diisi</span><div><button className="outline-button" type="button" onClick={closeProductModal} disabled={savingProduct}>Batal</button><button className="primary-button" type="submit" disabled={savingProduct}>{savingProduct ? "Menyimpan…" : editing ? "Simpan perubahan" : "Simpan produk"}</button></div></div>
