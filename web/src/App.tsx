@@ -3,8 +3,8 @@ import DashboardScreen from "./DashboardScreen";
 import SalesScreen from "./SalesScreen";
 import ReportsScreen from "./ReportsScreen";
 import CustomersScreen from "./CustomersScreen";
-import { demoSales, formatSaleDate, saleTotal, type Sale, type SaleCustomer } from "./salesData";
-import { loadDemoState, saveDemoState, type StorageIssue } from "./demoStorage";
+import { formatSaleDate, type Sale, type SaleCustomer } from "./salesData";
+import { getSales, createSale as createApiSale, updateSaleStatus } from "./salesApi";
 import { createCustomer, deleteCustomer, getCustomers, updateCustomer } from "./customerApi";
 import { createProduct as createApiProduct, deleteProduct, getProducts, updateProduct as updateApiProduct, updateProductStatus, type Product } from "./productApi";
 import { downloadCsv } from "./csv";
@@ -72,9 +72,6 @@ function ProductGlyph({ category, image }: { category: string; image?: string })
 }
 
 export default function App() {
-  const [loadedDemoState] = useState(() =>
-    loadDemoState({ sales: demoSales }),
-  );
   const [screen, setScreen] = useState<"dashboard" | "products" | "product-detail" | "customers" | "sales" | "reports">("dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -84,11 +81,12 @@ export default function App() {
   const [productApiError, setProductApiError] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [customers, setCustomers] = useState<SaleCustomer[]>([]);
+  const [loadingCustomers, setLoadingCustomers] = useState(true);
   const [customerApiError, setCustomerApiError] = useState<string | null>(null);
-  const [sales, setSales] = useState<Sale[]>(loadedDemoState.state.sales);
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [loadingSales, setLoadingSales] = useState(true);
+  const [salesApiError, setSalesApiError] = useState<string | null>(null);
   const [pendingSaleNo, setPendingSaleNo] = useState<string>();
-  const [storageIssue, setStorageIssue] = useState<StorageIssue | null>(loadedDemoState.issue);
-  const [persistenceEnabled, setPersistenceEnabled] = useState(loadedDemoState.issue === null);
   const [query, setQuery] = useState("");
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [category, setCategory] = useState("Semua kategori");
@@ -193,28 +191,6 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!persistenceEnabled) return;
-    try {
-      saveDemoState({ sales });
-      setStorageIssue(null);
-    } catch {
-      setStorageIssue("write");
-      setPersistenceEnabled(false);
-    }
-  }, [persistenceEnabled, sales]);
-
-  const recoverStorage = () => {
-    if (!window.confirm("Data demo saat ini akan menggantikan data yang tidak dapat dibaca di browser. Lanjutkan?")) return;
-    setStorageIssue(null);
-    setPersistenceEnabled(true);
-  };
-
-  const retryStorage = () => {
-    setStorageIssue(null);
-    setPersistenceEnabled(true);
-  };
-
   const reloadProducts = async () => {
     setLoadingProducts(true);
     try {
@@ -236,26 +212,42 @@ export default function App() {
         setCustomerApiError(null);
       })
       .catch((error: unknown) => {
-        if (active) {
-          setCustomerApiError(error instanceof Error ? error.message : "Pelanggan gagal dimuat dari API.");
-        }
+        if (active) setCustomerApiError(error instanceof Error ? error.message : "Pelanggan gagal dimuat dari API.");
+      })
+      .finally(() => {
+        if (active) setLoadingCustomers(false);
       });
-
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   const reloadCustomers = async () => {
+    setLoadingCustomers(true);
     try {
       setCustomers(await getCustomers());
       setCustomerApiError(null);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Pelanggan gagal dimuat dari API.";
-      setCustomerApiError(message);
-      throw error;
+      setCustomerApiError(error instanceof Error ? error.message : "Pelanggan gagal dimuat dari API.");
+    } finally {
+      setLoadingCustomers(false);
     }
   };
+
+  const reloadSales = async () => {
+    setLoadingSales(true);
+    try {
+      setSales(await getSales(products));
+      setSalesApiError(null);
+    } catch (error) {
+      setSalesApiError(error instanceof Error ? error.message : "Penjualan gagal dimuat dari API.");
+    } finally {
+      setLoadingSales(false);
+    }
+  };
+
+  useEffect(() => {
+    if (products.length === 0) return;
+    void reloadSales();
+  }, [products]);
 
   const saveCustomer = async (customer: Omit<SaleCustomer, "id">, id?: string) => {
     if (id) {
@@ -264,92 +256,74 @@ export default function App() {
       notify("Data pelanggan diperbarui.");
       return;
     }
-
     await createCustomer(customer);
     await reloadCustomers();
     notify("Pelanggan berhasil ditambahkan.");
   };
 
-  const deleteCustomers = (customerIds: string[]) => {
+  const deleteCustomers = async (customerIds: string[]) => {
     if (customerIds.length === 0) return;
 
-    const removeCustomers = async () => {
-      const results = await Promise.allSettled(customerIds.map((id) => deleteCustomer(id)));
-      const deletedCount = results.filter((result) => result.status === "fulfilled").length;
-      const firstFailure = results.find((result) => result.status === "rejected");
+    const results = await Promise.allSettled(
+      customerIds.map((id) => deleteCustomer(id)),
+    );
+    const deletedCount = results.filter((result) => result.status === "fulfilled").length;
+    const firstFailure = results.find((result) => result.status === "rejected");
 
-      try {
-        await reloadCustomers();
-      } catch {
-        // The API error is displayed in the customer notice above the page.
-      }
+    await reloadCustomers();
 
-      if (firstFailure?.status === "rejected") {
-        const message = firstFailure.reason instanceof Error
-          ? firstFailure.reason.message
-          : "Sebagian pelanggan gagal dihapus.";
-        notify(deletedCount > 0 ? `${deletedCount} pelanggan berhasil dihapus. ${message}` : message);
-        return;
-      }
+    if (firstFailure?.status === "rejected") {
+      const message = firstFailure.reason instanceof Error
+        ? firstFailure.reason.message
+        : "Sebagian pelanggan gagal dihapus.";
+      notify(
+        deletedCount > 0
+          ? `${deletedCount} pelanggan berhasil dihapus. ${message}`
+          : message,
+      );
+      return;
+    }
 
-      notify(deletedCount === 1 ? "Pelanggan berhasil dihapus." : `${deletedCount} pelanggan berhasil dihapus.`);
-    };
-
-    void removeCustomers().catch((error: unknown) => {
-      notify(error instanceof Error ? error.message : "Pelanggan gagal dihapus.");
-    });
-  };
-
-  const createSale = (sale: Sale, newCustomer?: SaleCustomer) => {
-    const persistDemoSale = async () => {
-      let savedSale = sale;
-      if (newCustomer) {
-        const createdCustomer = await createCustomer({
-          name: newCustomer.name,
-          phone: newCustomer.phone,
-          address: newCustomer.address,
-        });
-        savedSale = { ...sale, customerId: createdCustomer.id };
-        await reloadCustomers();
-      }
-      setSales((current) => [savedSale, ...current]);
-    };
-
-    void persistDemoSale().catch((error: unknown) => {
-      notify(error instanceof Error ? error.message : "Pelanggan untuk transaksi gagal disimpan.");
-    });
-  };
-
-  const cancelSale = (no: string) => {
-    const sale = sales.find((item) => item.no === no);
-    if (!sale || sale.status === "Dibatalkan") return;
-    setSales((current) =>
-      current.map((item) =>
-        item.no === no ? { ...item, status: "Dibatalkan" } : item,
-      ),
+    notify(
+      deletedCount === 1
+        ? "Pelanggan berhasil dihapus."
+        : `${deletedCount} pelanggan berhasil dihapus.`,
     );
   };
 
-  const completeSale = (no: string, additionalPayment: number) => {
-    const sale = sales.find((item) => item.no === no);
-    if (
-      !sale ||
-      sale.status !== "Tertunda" ||
-      !Number.isInteger(additionalPayment) ||
-      additionalPayment < 0 ||
-      sale.paid + additionalPayment < saleTotal(sale)
-    ) return;
-    setSales((current) =>
-      current.map((item) =>
-        item.no === no
-          ? {
-              ...item,
-              status: "Selesai",
-              paid: item.paid + additionalPayment,
-            }
-          : item,
-      ),
+  const createSale = async (sale: Sale, newCustomer?: SaleCustomer): Promise<Sale> => {
+    let customerId = sale.customerId;
+    if (newCustomer) {
+      const createdCustomer = await createCustomer(newCustomer);
+      customerId = createdCustomer.id;
+      await reloadCustomers();
+    }
+    const created = await createApiSale(
+      customerId,
+      sale.method,
+      sale.status,
+      sale.paid,
+      sale.date,
+      sale.lines,
     );
+    await Promise.all([reloadSales(), reloadProducts()]);
+    return created;
+  };
+
+  const cancelSale = async (no: string) => {
+    const sale = sales.find((item) => item.no === no);
+    if (!sale?.id || sale.status === "Dibatalkan") return;
+    await updateSaleStatus(sale.id, "Dibatalkan");
+    await Promise.all([reloadSales(), reloadProducts()]);
+    notify(`Transaksi ${no} dibatalkan.`);
+  };
+
+  const completeSale = async (no: string, _additionalPayment: number) => {
+    const sale = sales.find((item) => item.no === no);
+    if (!sale?.id || sale.status !== "Tertunda") return;
+    await updateSaleStatus(sale.id, "Selesai");
+    await Promise.all([reloadSales(), reloadProducts()]);
+    notify(`Transaksi ${no} diselesaikan.`);
   };
 
   const openCreate = () => {
@@ -506,20 +480,37 @@ export default function App() {
     setPage(1);
     setProductDeleteRequest(null);
 
-    if (failedResults.length > 0) {
-      const message = failedResults[0].reason instanceof Error
-        ? failedResults[0].reason.message
-        : "Sebagian produk gagal dihapus.";
-      const suffix = deletedIds.length > 0
-        ? ` ${deletedIds.length} produk berhasil dihapus, tetapi ${failedResults.length} produk gagal dihapus.`
-        : " Tidak ada produk yang dihapus.";
-      setProductApiError(`${message}${suffix}`);
-      notify("Sebagian produk gagal dihapus.");
+    if (failedResults.length === 0) {
+      notify(
+        deletedIds.length === 1
+          ? "Produk berhasil dihapus."
+          : `${deletedIds.length} produk berhasil dihapus.`,
+      );
       return;
     }
 
-    setProductApiError(null);
-    notify(`${deletedIds.length} produk berhasil dihapus.`);
+    const firstError = failedResults[0].reason;
+    const message = firstError instanceof Error
+      ? firstError.message
+      : "Sebagian produk gagal dihapus.";
+
+    let refreshError = "";
+    try {
+      setProducts(await getProducts());
+    } catch (reloadError) {
+      refreshError = reloadError instanceof Error
+        ? ` ${reloadError.message}`
+        : " Daftar produk gagal dimuat ulang.";
+    }
+
+    setProductApiError(
+      `${message} ${failedResults.length} produk gagal dihapus. Produk yang berhasil dihapus sudah dikeluarkan dari daftar.${refreshError}`,
+    );
+    notify(
+      deletedIds.length > 0
+        ? `${deletedIds.length} produk dihapus, ${failedResults.length} gagal.`
+        : "Produk gagal dihapus.",
+    );
   };
 
   const resetFilters = () => {
@@ -594,31 +585,20 @@ export default function App() {
           </div>
         </header>
 
-        {storageIssue && <div className="storage-notice" role="alert">
-          <div>
-            <strong>{storageIssue === "write" ? "Perubahan belum tersimpan" : "Data demo tidak dapat dimuat"}</strong>
-            <span>{storageIssue === "write"
-              ? "Penyimpanan browser gagal; perubahan saat ini hanya tersedia selama halaman terbuka."
-              : storageIssue === "invalid"
-                ? "Data tersimpan tidak valid. Aplikasi menggunakan data demo awal."
-                : "Penyimpanan browser tidak dapat dibaca. Data demo awal sedang digunakan."}</span>
-          </div>
-          <button type="button" onClick={storageIssue === "write" ? retryStorage : recoverStorage}>
-            {storageIssue === "write" ? "Coba lagi" : "Gunakan data saat ini"}
-          </button>
-        </div>}
-
         {productApiError && <div className="storage-notice" role="alert">
           <div><strong>Masalah koneksi produk</strong><span>{productApiError}</span></div>
           <button type="button" onClick={() => void reloadProducts()}>Coba lagi</button>
         </div>}
-
         {customerApiError && <div className="storage-notice" role="alert">
           <div><strong>Masalah koneksi pelanggan</strong><span>{customerApiError}</span></div>
           <button type="button" onClick={() => void reloadCustomers()}>Coba lagi</button>
         </div>}
+        {salesApiError && <div className="storage-notice" role="alert">
+          <div><strong>Masalah koneksi penjualan</strong><span>{salesApiError}</span></div>
+          <button type="button" onClick={() => void reloadSales()}>Coba lagi</button>
+        </div>}
 
-        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={loadingProducts} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} onSave={saveCustomer} onDelete={deleteCustomers} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} onCreate={createSale} onNotify={notify} onCancel={cancelSale} onComplete={completeSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} image={selectedProduct.gambar_url ?? undefined} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} /> : <div className="content">
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={loadingProducts} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} loading={loadingCustomers} onSave={saveCustomer} onDelete={deleteCustomers} /> : screen === "sales" ? <SalesScreen products={products} customers={customers} sales={sales} loading={loadingSales} onCreate={createSale} onNotify={notify} onCancel={cancelSale} onComplete={completeSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} image={selectedProduct.gambar_url ?? undefined} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>
@@ -797,25 +777,31 @@ export default function App() {
             <div>
               <span className="eyebrow">KONFIRMASI HAPUS PRODUK</span>
               <h2 id="product-delete-title">
-                {productDeleteRequest.bulk
-                  ? "Hapus produk terpilih?"
-                  : `Hapus "${requestedProducts[0]?.nama_produk}"?`}
+                {requestedProducts.length
+                  ? productDeleteRequest.bulk
+                    ? "Hapus produk terpilih?"
+                    : `Hapus "${requestedProducts[0]?.nama_produk}"?`
+                  : "Produk tidak ditemukan"}
               </h2>
               <p>
                 {productDeleteRequest.bulk
-                  ? `${requestedProducts.length} produk akan dihapus permanen dari katalog.`
-                  : "Produk akan dihapus permanen dari katalog. Tindakan ini tidak dapat dibatalkan."}
+                  ? `${requestedProducts.length} produk akan dihapus permanen dari katalog. Riwayat transaksi yang sudah ada tidak ikut dihapus.`
+                  : requestedProducts.length
+                    ? "Produk akan dihapus permanen dari katalog. Tindakan ini tidak dapat dibatalkan."
+                    : "Produk yang dipilih tidak lagi tersedia di daftar produk."}
               </p>
             </div>
             <button className="icon-button modal-close" type="button" onClick={() => setProductDeleteRequest(null)} aria-label="Tutup"><Icon name="close" size={19} /></button>
           </div>
           <div className="modal-footer">
-            <span>Produk yang sudah dipakai dalam transaksi tidak dapat dihapus.</span>
+            <span>Jika produk sudah digunakan dalam transaksi, produk tidak dapat dihapus.</span>
             <div>
               <button className="outline-button" type="button" onClick={() => setProductDeleteRequest(null)}>Batal</button>
-              <button className="danger-button" type="button" onClick={confirmProductDeletion}>
-                <Icon name="trash" size={15} />Hapus produk
-              </button>
+              {requestedProducts.length
+                ? <button className="danger-button" type="button" onClick={confirmProductDeletion}>
+                    <Icon name="trash" size={15} />Hapus
+                  </button>
+                : <button className="primary-button" type="button" onClick={() => setProductDeleteRequest(null)}>Mengerti</button>}
             </div>
           </div>
         </section>

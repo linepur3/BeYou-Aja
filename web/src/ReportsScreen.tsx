@@ -181,7 +181,7 @@ export default function ReportsScreen({ sales }: Props) {
       <div>
         <div className="eyebrow">ANALITIK</div>
         <h1>{dimensionTitle}</h1>
-        <p className="page-description">Periode: {periodLabel} · Sumber: transaksi penjualan demo · Nilai dalam Rupiah.</p>
+        <p className="page-description">Periode: {periodLabel} · Sumber: transaksi penjualan dari API/SQLite · Nilai dalam Rupiah.</p>
       </div>
       <div className="report-heading-actions">
         <button className="outline-button report-export-button" type="button" onClick={exportReport} disabled={invalidDateRange}>
@@ -214,7 +214,7 @@ export default function ReportsScreen({ sales }: Props) {
           {["Semua metode", "Tunai", "Debit", "Kredit", "QRIS"].map((item) => <option key={item}>{item}</option>)}
         </select>
       </label>
-      <span className="report-preview-note">{completedSales.length} transaksi selesai · data demo lokal</span>
+      <span className="report-preview-note">{completedSales.length} transaksi selesai · data database</span>
     </div>
     {invalidDateRange && <div className="report-date-error" role="alert">Tanggal mulai tidak boleh melewati tanggal akhir.</div>}
 

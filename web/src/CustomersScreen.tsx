@@ -7,20 +7,18 @@ type CustomerInput = Omit<SaleCustomer, "id">;
 type Props = {
   customers: SaleCustomer[];
   sales: Sale[];
-  onSave: (customer: CustomerInput, id?: string) => Promise<void> | void;
-  onDelete: (customerIds: string[]) => void;
+  loading: boolean;
+  onSave: (customer: CustomerInput, id?: string) => Promise<void>;
 };
 
 const emptyCustomer: CustomerInput = { name: "", phone: "", address: "" };
 
-export default function CustomersScreen({ customers, sales, onSave, onDelete }: Props) {
+export default function CustomersScreen({ customers, sales, loading, onSave }: Props) {
   const [query, setQuery] = useState("");
-  const [selectedCustomerIds, setSelectedCustomerIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string>();
   const [form, setForm] = useState<CustomerInput>(emptyCustomer);
   const [formError, setFormError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [deleteRequest, setDeleteRequest] = useState<string[] | null>(null);
 
   const filteredCustomers = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -28,28 +26,6 @@ export default function CustomersScreen({ customers, sales, onSave, onDelete }: 
       !term || `${customer.name} ${customer.phone} ${customer.address}`.toLowerCase().includes(term),
     );
   }, [customers, query]);
-  const allFilteredCustomersSelected = filteredCustomers.length > 0 &&
-    filteredCustomers.every((customer) => selectedCustomerIds.includes(customer.id));
-  const requestedCustomers = customers.filter((customer) => deleteRequest?.includes(customer.id));
-  const protectedDeleteCount = requestedCustomers.filter((customer) =>
-    sales.some((sale) => sale.customerId === customer.id),
-  ).length;
-  const deletableCustomerIds = requestedCustomers
-    .filter((customer) => !sales.some((sale) => sale.customerId === customer.id))
-    .map((customer) => customer.id);
-
-  const toggleCustomerSelection = (customerId: string) => {
-    setSelectedCustomerIds((current) => current.includes(customerId)
-      ? current.filter((id) => id !== customerId)
-      : [...current, customerId]);
-  };
-
-  const confirmCustomerDeletion = () => {
-    if (deletableCustomerIds.length > 0) onDelete(deletableCustomerIds);
-    setSelectedCustomerIds((current) => current.filter((id) => !deleteRequest?.includes(id)));
-    setDeleteRequest(null);
-  };
-
   const exportCustomers = () => {
     const rows = [
       ["ID pelanggan", "Nama", "Nomor telepon", "Alamat", "Jumlah transaksi"],
@@ -135,42 +111,29 @@ export default function CustomersScreen({ customers, sales, onSave, onDelete }: 
           <Icon name="download" />Ekspor CSV
         </button>
       </div>
-      {selectedCustomerIds.length > 0 && <div className="customer-selection-toolbar">
-        <span><strong>{selectedCustomerIds.length}</strong> pelanggan dipilih</span>
-        <div>
-          <button className="selection-action selection-action-danger" type="button" onClick={() => setDeleteRequest(selectedCustomerIds)}><Icon name="trash" />Hapus pelanggan</button>
-          <button className="selection-action" type="button" onClick={() => setSelectedCustomerIds([])}>Batal pilih</button>
-        </div>
-      </div>}
-      <div className="table-wrap">
+      {loading ? <div className="empty-state"><strong>Memuat data pelanggan...</strong><p>Mengambil data pelanggan dari database melalui API.</p></div> : <div className="table-wrap">
         <table className="customer-table">
           <thead><tr>
-            <th><input type="checkbox" aria-label="Pilih semua pelanggan yang ditampilkan" checked={allFilteredCustomersSelected} disabled={filteredCustomers.length === 0} onChange={() => setSelectedCustomerIds((current) => allFilteredCustomersSelected
-              ? current.filter((id) => !filteredCustomers.some((customer) => customer.id === id))
-              : [...new Set([...current, ...filteredCustomers.map((customer) => customer.id)])])} /></th>
             <th>PELANGGAN</th><th>NOMOR TELEPON</th><th>ALAMAT</th><th>TRANSAKSI</th><th><span className="sr-only">Aksi</span></th>
           </tr></thead>
           <tbody>
-            {filteredCustomers.map((customer) => <tr key={customer.id} className={selectedCustomerIds.includes(customer.id) ? "product-row-selected" : undefined}>
-              <td><input type="checkbox" aria-label={`Pilih ${customer.name}`} checked={selectedCustomerIds.includes(customer.id)} onChange={() => toggleCustomerSelection(customer.id)} /></td>
+            {filteredCustomers.map((customer) => <tr key={customer.id} >
+              
               <td><div className="customer-name-cell"><span className="customer-avatar">{customer.name.trim().slice(0, 1).toUpperCase()}</span><div><strong>{customer.name}</strong><small>{customer.id}</small></div></div></td>
               <td>{customer.phone || "—"}</td>
               <td>{customer.address || "—"}</td>
               <td>{sales.filter((sale) => sale.customerId === customer.id).length}</td>
-              <td><div className="row-actions">
-                <button type="button" className="row-action" aria-label={`Edit ${customer.name}`} title="Edit pelanggan" onClick={() => openEdit(customer)}><Icon name="edit" /></button>
-                <button type="button" className="row-action row-action-danger" aria-label={`Hapus ${customer.name}`} title="Hapus pelanggan" onClick={() => setDeleteRequest([customer.id])}><Icon name="trash" /></button>
-              </div></td>
+              <td><div className="row-actions"><button type="button" className="row-action" aria-label={`Edit ${customer.name}`} title="Edit pelanggan" onClick={() => openEdit(customer)}><Icon name="edit" /></button></div></td>
             </tr>)}
-            {filteredCustomers.length === 0 && <tr><td colSpan={6}>
+            {filteredCustomers.length === 0 && <tr><td colSpan={5}>
               <div className="empty-state"><div className="empty-icon"><Icon name="search" /></div><strong>Pelanggan tidak ditemukan</strong><p>Ubah kata pencarian atau tambahkan pelanggan baru.</p></div>
             </td></tr>}
           </tbody>
         </table>
-      </div>
+      </div>}
       <div className="table-footer customer-footer">
         <span>Menampilkan <strong>{filteredCustomers.length}</strong> dari <strong>{customers.length}</strong> pelanggan</span>
-        <span>Pelanggan yang tercatat pada transaksi tidak dapat dihapus.</span>
+        <span>Data pelanggan berasal dari database melalui API.</span>
       </div>
     </section>
 
