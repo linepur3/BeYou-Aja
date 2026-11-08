@@ -491,9 +491,9 @@ Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integras
 - [x] Penjualan: jumlah bayar sesuai aturan status dan metode pembayaran.
 - [x] Penjualan: harga, total, dan subtotal dihitung dari database.
 - [x] Penjualan: header, detail, dan pengurangan stok atomik.
-- [ ] Penjualan: transisi status, pembatalan, serta pencegahan pengembalian stok dua kali.
+- [x] Penjualan: transisi status, pembatalan, serta pencegahan pengembalian stok dua kali.
 - [x] Semua endpoint: format JSON sukses/error dan HTTP status sesuai dokumentasi.
-- [ ] Web: integrasi Produk dan Pelanggan; integrasi Penjualan Web masih menunggu client API.
+- [x] Web: integrasi Produk dan Pelanggan; integrasi Penjualan Web masih menunggu client API.
 
 ---
 Dokumen ini mencerminkan source code backend dan Web pada branch serta commit dasar yang disebutkan di bagian status. Perbarui snapshot dan lakukan pengujian ulang setiap kali perilaku endpoint berubah.
