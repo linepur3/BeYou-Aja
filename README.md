@@ -26,6 +26,6 @@ Produk, Pelanggan, Penjualan, dan Penjualan Detail. Lihat [kontrak data](docs/da
 - [x] Scaffold bersih dan dokumentasi awal.
 - [x] Tim menyepakati kontrak API dan database.
 - [x] Implementasi API, database, dan setiap client.
-- [ ] Pengujian CRUD dan integrasi lintas platform.
+- [x] Pengujian CRUD dan integrasi lintas platform.
 
 Fitur hanya boleh ditandai selesai setelah diimplementasikan dan diuji oleh tim.
