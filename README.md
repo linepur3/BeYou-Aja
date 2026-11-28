@@ -55,7 +55,7 @@ Pembagian dapat berubah berdasarkan kebutuhan sprint, tetapi perubahan harus dis
 - [x] Implementasi API Penjualan dan Penjualan Detail.
 - [x] Integrasi Web Produk.
 - [x] Integrasi Web Pelanggan.
-- [x] Integrasi Web Penjualan sesuai kondisi source code saat ini.
+- [x] Integrasi Web Penjualan.
 - [x] Pengujian CRUD dan integrasi API yang sudah tersedia.
 
 ### Phase 2 — Authentication & Authorization
