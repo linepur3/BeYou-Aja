@@ -213,7 +213,7 @@ Sebuah fitur authentication/authorization dinyatakan selesai apabila:
 - [ ] Mobile authentication
 - [ ] Desktop authentication
 - [ ] Protected endpoints
-- [ ] Forgot/reset password
+- [ ] Forgot/reset password (scope menunggu keputusan tim)
 - [ ] Loading & notification
 - [ ] Cross-platform testing
 - [ ] Regression testing
