@@ -62,6 +62,16 @@ Pembagian dapat berubah berdasarkan kebutuhan sprint, tetapi perubahan harus dis
 
 **Tujuan:** menambahkan autentikasi terpusat dan pembatasan akses berbasis role pada Web, Mobile, dan Desktop tanpa mengubah stack yang telah disepakati.
 
+Dokumen desain awal: [Draft Kontrak Authentication & Authorization](docs/auth-contract-draft.md). Dokumen masih berstatus draft dan perlu disetujui tim sebelum implementasi client/backend.
+
+#### 2.0 Persiapan Project Manager — Kevin
+
+- [x] Audit source Web, struktur backend, dan schema database yang tersedia.
+- [x] Menyelaraskan dokumentasi integrasi Web dengan source terbaru; status pengujian runtime tetap belum diklaim selesai.
+- [x] Menyusun draft kontrak Authentication & Authorization untuk review tim.
+- [ ] Review dan sepakati kontrak bersama Calvin dan Jeffrey.
+- [ ] Tutup keputusan identifier login, masa berlaku/revocation token, penyimpanan token Web, dan metode reset password sebelum implementasi.
+
 #### 2.1 Backend — Calvin
 
 - [ ] Menambahkan tabel `users`.
