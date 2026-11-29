@@ -1,12 +1,14 @@
 # Kontrak API — BeYou Prestige Apparel
 
-> **Status: IMPLEMENTATION SNAPSHOT.** Dokumen ini merekam perilaku endpoint yang ditemukan pada source code repository `linepur3/BeYou-Aja---PBAD`, branch `main`, commit dasar `9f4d9ee50f332b934cb2b322877707b71b7a9b40`. Dokumen ini menggambarkan implementasi yang ada, bukan rancangan fitur yang belum dibuat. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
+> **Status: IMPLEMENTATION SNAPSHOT.** Dokumen ini merekam kontrak dan perilaku endpoint yang ditemukan pada source code repository `linepur3/BeYou-Aja---PBAD`, branch `main`. Pembaruan terakhir memverifikasi kontrak Web hingga commit `5b8cf2a1636850e51aa0fce4f87cfc1340cfb941`. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
 
 ## 1. Tujuan dan arsitektur
 
 - Backend: Node.js + Express; database: SQLite; transport: HTTP/JSON; base path: `/api`.
-- Web Admin menggunakan REST API untuk modul Produk dan Pelanggan.
-- Backend sudah menyediakan endpoint Penjualan, tetapi Web Admin saat ini masih menyimpan data penjualan demo melalui `localStorage`. File client `web/src/salesApi.ts` belum tersedia pada branch yang diperiksa.
+- Web Admin menggunakan REST API melalui `web/src/productApi.ts`, `web/src/customerApi.ts`, dan `web/src/salesApi.ts` untuk modul Produk, Pelanggan, dan Penjualan.
+- Modul Penjualan Web memuat daftar melalui `GET /api/penjualan`, meminta detail per transaksi melalui `GET /api/penjualan/:id`, membuat transaksi melalui `POST /api/penjualan`, dan mengubah status melalui `PATCH /api/penjualan/:id/status`.
+- Data penjualan ditampilkan dari state aplikasi yang bersumber dari API; objek transaksi sementara pada form hanya menjadi payload sebelum dikirim ke API, bukan penyimpanan demo/localStorage.
+- Kode Mobile dan Desktop tidak termasuk dalam snapshot ini. Dokumen ini tidak menyatakan bahwa kedua client sudah terintegrasi.
 - Kode Mobile dan Desktop tidak termasuk dalam snapshot ini. Dokumen ini tidak menyatakan bahwa kedua client sudah terintegrasi.
 - Client tidak mengakses file SQLite secara langsung.
 
@@ -459,14 +461,14 @@ Berdasarkan `server/src/sql_scripts/init.sql` dan konfigurasi database:
 
 | Bagian Web | Kondisi |
 |---|---|
-| Produk | Menggunakan `web/src/productApi.ts` |
+| Produk | Menggunakan `web/src/productApi.ts` untuk operasi API Produk |
 | Pelanggan | Menggunakan `web/src/customerApi.ts` untuk GET, POST, PUT, DELETE |
-| Penjualan | Masih menggunakan data demo dari `salesData.ts` dan `localStorage` melalui `demoStorage.ts` |
-| Dashboard dan Reports | Menggunakan state penjualan lokal, bukan hasil GET Penjualan dari API |
-| Sales API client | `web/src/salesApi.ts` belum tersedia |
+| Penjualan | Menggunakan `web/src/salesApi.ts` untuk GET daftar/detail, POST, dan PATCH status |
+| Dashboard dan Reports | Menggunakan state penjualan yang dimuat dari API oleh `App.tsx` |
+| Data demo penjualan | Tidak ditemukan mekanisme `localStorage`/`demoStorage` untuk penjualan pada source Web yang diperiksa |
 | Mobile/Desktop | Tidak dinilai dalam snapshot ini |
 
-Keberadaan endpoint Penjualan di backend tidak berarti Web Admin telah menggunakannya.
+Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data input UI, bukan data demo yang dipakai sebagai sumber daftar/riwayat transaksi. Status ini diverifikasi dari integrasi source Web; pengujian runtime tetap perlu dijalankan di environment lokal tim.
 
 ## 9. Keterbatasan yang ditemukan
 
@@ -476,8 +478,7 @@ Keberadaan endpoint Penjualan di backend tidak berarti Web Admin telah menggunak
 4. POST Penjualan masih mewajibkan client mengirim `tanggal_penjualan` dan `status`.
 5. Stok dikurangi ketika transaksi dibuat, bukan ketika status menjadi `Selesai`.
 6. Transaksi `Selesai` masih dapat dibatalkan dan stok dikembalikan.
-7. Web Admin belum memakai API Penjualan; data transaksi masih demo/lokal.
-8. File client `salesApi.ts` belum ada di branch yang diperiksa.
+7. Data Penjualan Web perlu diuji bersama API yang aktif di environment tim; inspeksi source menunjukkan pemanggilan REST API, bukan fallback data demo/localStorage.
 
 Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integrasi, dan pembaruan dokumen. Snapshot ini bukan persetujuan bahwa perilaku tersebut merupakan rancangan bisnis final.
 
@@ -493,7 +494,7 @@ Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integras
 - [x] Penjualan: header, detail, dan pengurangan stok atomik.
 - [x] Penjualan: transisi status, pembatalan, serta pencegahan pengembalian stok dua kali.
 - [x] Semua endpoint: format JSON sukses/error dan HTTP status sesuai dokumentasi.
-- [x] Web: integrasi Produk dan Pelanggan; integrasi Penjualan Web masih menunggu client API.
+- [ ] Web: regression test runtime integrasi Produk, Pelanggan, dan Penjualan pada environment tim. Source code menunjukkan client API tersedia, tetapi hasil runtime belum dibuktikan oleh pembaruan dokumen ini.
 
 ---
 Dokumen ini mencerminkan source code backend dan Web pada branch serta commit dasar yang disebutkan di bagian status. Perbarui snapshot dan lakukan pengujian ulang setiap kali perilaku endpoint berubah.
