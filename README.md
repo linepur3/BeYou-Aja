@@ -53,7 +53,7 @@ Bagian ini menjelaskan dua kondisi yang berbeda: cara kerja yang sudah tersedia 
 ### 4.1 Alur yang sudah berjalan pada Web
 
 1. Petugas membuka menu Penjualan pada Web Admin.
-2. Petugas memilih pelanggan dan produk, lalu mengisi jumlah barang, metode pembayaran, status, dan jumlah pembayaran.
+2. Petugas memilih pelanggan dan produk, lalu mengisi jumlah barang, metode pembayaran, status, dan jumlah pembayaran. Keranjang pada form Web hanya tersimpan sementara di tampilan aplikasi; sebelum dikirim, data tersebut belum menjadi pesanan di server.
 3. Web mengirim data transaksi ke server API.
 4. Server memeriksa pelanggan, produk, stok, dan pembayaran. Harga serta total dihitung berdasarkan data di database.
 5. Jika data valid, server menyimpan transaksi beserta rinciannya dan mengurangi stok.
