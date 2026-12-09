@@ -1,92 +1,79 @@
-# Kontrak Authentication & Authorization — BeYou
+# Kontrak Login dan Hak Akses — BeYou
 
-> **Status: DRAFT UNTUK REVIEW TIM.** Dokumen ini merupakan rancangan target bagi Backend, Web, Mobile, dan Desktop. Endpoint, tabel, serta middleware Authentication belum tersedia pada `main` commit `746bb86`. Jangan menganggap contoh request/response di sini sudah diimplementasikan. Keputusan yang belum disepakati ditandai secara eksplisit.
+> **Status: RANCANGAN, BELUM DIIMPLEMENTASIKAN.** Repository saat ini belum memiliki tabel akun, halaman login, endpoint login, token, maupun pemeriksaan hak akses. Dokumen ini menjelaskan kebutuhan yang telah disepakati dan hal teknis yang masih perlu ditentukan sebelum dibuat.
 
-## 1. Tujuan dan batasan
+## 1. Tujuan
 
-Sistem memakai satu mekanisme Authentication & Authorization terpusat pada REST API Node.js + Express. Web Admin, Mobile SPG, dan Desktop Kasir tidak memverifikasi password atau memutuskan hak akses secara mandiri; ketiganya mengirim identitas/sesi ke backend.
+Login digunakan untuk memastikan siapa yang sedang menggunakan aplikasi. Hak akses digunakan untuk menentukan fungsi apa yang boleh digunakan oleh pengguna tersebut.
 
-Tujuan:
-- mengidentifikasi pengguna melalui proses login;
-- mengaitkan setiap request terlindungi dengan user yang terautentikasi;
-- membatasi akses per role dan, jika relevan, kepemilikan resource;
-- mengakhiri sesi secara terkontrol;
-- menyediakan manajemen akun internal oleh ADMIN.
+Pemeriksaan login dan hak akses harus dilakukan oleh server API. Menyembunyikan menu pada Web, Mobile, atau Desktop saja tidak cukup, karena request tetap dapat dikirim langsung ke server.
 
-Tidak ada public self-registration. Akun dibuat oleh ADMIN setelah akun ADMIN pertama diprovisikan melalui proses backend yang terkontrol.
+## 2. Jenis pengguna dan aplikasi
 
-## 2. Role dan client utama
-
-| Role | Client utama | Scope utama |
+| Pengguna | Aplikasi utama | Kegiatan utama |
 |---|---|---|
-| `ADMIN` | Web Admin | Master data, pemantauan transaksi resmi, laporan, manajemen akun |
-| `SPG` | Mobile | Katalog/stok, data pelanggan sesuai hak, draft pesanan miliknya |
-| `KASIR` | Desktop Kasir | Antrean draft, validasi, checkout, pembayaran, nota, transaksi kasir |
+| `ADMIN` | Web Admin | Mengelola produk dan pelanggan, melihat transaksi dan laporan, serta mengelola akun |
+| `SPG` | Mobile SPG | Membantu pelanggan, melihat produk, dan membuat serta mengirim pesanan sementara |
+| `KASIR` | Desktop Kasir | Memeriksa pesanan SPG, menyelesaikan transaksi resmi, memproses pembayaran, dan mencetak nota |
 
-Role pada akun ditetapkan oleh ADMIN atau proses bootstrap yang terkontrol. Client tidak mengirim role yang ingin dipakai sebagai dasar otorisasi.
+Peran pengguna ditetapkan pada akun. Pengguna tidak boleh memilih peran sendiri saat login.
 
-**Usulan policy:** satu role menggunakan client utamanya. Jika role perlu login dari lebih dari satu client, perubahan harus disepakati dan dicatat di matriks akses serta diuji.
+## 3. Ketentuan akun
 
-## 3. Prinsip keamanan
+Ketentuan yang sudah disepakati:
+- Sistem digunakan oleh staf internal.
+- Tidak ada pendaftaran akun secara bebas oleh pengguna.
+- Admin membuat dan mengelola akun SPG, Kasir, dan Admin lainnya sesuai kewenangannya.
+- Akun yang dinonaktifkan tidak boleh digunakan untuk login.
 
-1. Endpoint internal melakukan authentication dan authorization di backend pada setiap request yang dilindungi.
-2. Semua komunikasi deployment/production menggunakan HTTPS.
-3. Password disimpan sebagai password hash adaptif dengan salt unik; jangan memakai enkripsi reversibel atau hash cepat seperti SHA-256 tunggal untuk penyimpanan password.
-4. Algoritma yang direkomendasikan untuk implementasi baru adalah Argon2id dengan parameter yang sesuai dan diuji pada server. Scrypt dapat menjadi alternatif. bcrypt hanya dipilih jika ada alasan kompatibilitas/lingkungan, dengan work factor yang memadai dan batas input sesuai implementasinya.
-5. JWT secret/key tidak boleh berada di source code atau repository. Gunakan environment/secret manager.
-6. Payload JWT tidak boleh berisi password atau data pribadi yang tidak diperlukan.
-7. Login perlu rate limiting dan pesan error kredensial generik.
-8. Status akun nonaktif harus menolak login dan request terlindungi sesuai kebijakan sesi.
-9. Backend tidak mempercayai role, user ID, atau kepemilikan resource yang dikirim bebas oleh client.
-10. UI/route guard pada client memperbaiki pengalaman pengguna, tetapi bukan lapisan enforcement keamanan utama.
+Akun Admin pertama belum dapat dibuat melalui halaman manajemen akun karena belum ada akun yang bisa masuk. Cara membuat akun Admin pertama harus ditentukan oleh penanggung jawab backend melalui proses setup yang aman. Username dan password awal tidak boleh ditanam langsung di source code atau diunggah ke repository.
 
-Referensi keamanan:
-- [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
-- [OWASP REST Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html)
+## 4. Alur login yang direncanakan
 
-## 4. Identifier dan kredensial login
+1. Pengguna membuka aplikasi sesuai tugasnya.
+2. Pengguna mengisi username dan password.
+3. Aplikasi mengirim data login ke server API.
+4. Server memeriksa akun, password, status akun, dan peran pengguna.
+5. Jika benar, server mengirim informasi pengguna dan token login.
+6. Aplikasi menggunakan token tersebut ketika meminta data atau menjalankan fungsi yang membutuhkan login.
+7. Server memeriksa token dan hak akses sebelum memproses request.
+8. Saat logout atau sesi berakhir, aplikasi menghapus status login dan meminta pengguna login kembali sesuai aturan yang ditetapkan.
 
-**Usulan awal:** gunakan `username` sebagai identifier login karena aplikasi merupakan sistem internal staf. Email dapat menjadi atribut opsional akun untuk kebutuhan kontak atau reset password, tetapi bukan identifier login sampai tim memutuskan sebaliknya.
+Password tidak boleh disimpan dalam bentuk teks biasa. Server harus menyimpan hasil proses pengamanan password (password hash).
 
-Password dikirim melalui body HTTPS dan tidak pernah dikembalikan dalam response.
+## 5. Alamat API login yang diusulkan
 
-Request credential tidak boleh dicatat di application log. Response login gagal harus generik agar tidak mengungkap apakah username terdaftar atau akun nonaktif.
+Alamat berikut adalah rancangan untuk dibahas bersama, belum tersedia pada server.
 
-**Menunggu persetujuan:** apakah login menggunakan username saja atau username/email melalui field `identifier`.
+| Method | Alamat | Kegunaan |
+|---|---|---|
+| POST | `/api/auth/login` | Memeriksa username dan password |
+| GET | `/api/auth/me` | Mengambil informasi pengguna yang sedang login |
+| POST | `/api/auth/logout` | Mengakhiri sesi login |
 
-## 5. Kontrak endpoint Authentication
+### 5.1 Contoh request login
 
-Base path yang diusulkan: `/api/auth`.
-
-Semua endpoint di bagian ini adalah **usulan kontrak**, belum diimplementasikan.
-
-### 5.1 Login
-
-`POST /api/auth/login` — publik, tetapi dilindungi rate limiting.
-
-Request yang diusulkan:
+Bentuk request yang diusulkan:
 
 ~~~json
 {
   "username": "nama-pengguna",
-  "password": "password-pengguna",
-  "client": "WEB"
+  "password": "password"
 }
 ~~~
 
-Nilai `client` yang diusulkan: `WEB`, `MOBILE`, atau `DESKTOP`. Backend memeriksa kecocokan client dengan role akun.
+### 5.2 Contoh response login
 
-Response sukses yang diusulkan:
+Bentuk response yang diusulkan:
 
 ~~~json
 {
   "success": true,
   "data": {
-    "access_token": "<jwt>",
+    "access_token": "<token>",
     "token_type": "Bearer",
-    "expires_in_seconds": 28800,
     "user": {
-      "id_user": "<uuid>",
+      "id_user": "<id-pengguna>",
       "username": "nama-pengguna",
       "nama_lengkap": "Nama Pengguna",
       "role": "ADMIN"
@@ -95,256 +82,79 @@ Response sukses yang diusulkan:
 }
 ~~~
 
-Aturan:
-- Password diverifikasi terhadap `password_hash`.
-- Akun harus ditemukan, aktif, dan boleh menggunakan client yang dikirim.
-- Backend membuat session aktif sebelum response login dikirim.
-- JWT berisi klaim minimum: `sub` (id user), `role`, `jti` (session identifier), `iat`, dan `exp`; `iss`/`aud` dapat ditetapkan untuk validasi issuer/audience.
-- Masa berlaku 8 jam merupakan **nilai usulan awal**, harus dikonfirmasi dengan kebutuhan operasional.
-- Token tidak boleh dikirim melalui URL atau query string.
+Nama field dan bentuk token masih perlu disesuaikan dengan implementasi backend. Contoh di atas bukan response dari server yang sudah berjalan.
 
-### 5.2 Identitas pengguna aktif
+## 6. Hak akses utama
 
-`GET /api/auth/me` — memerlukan access token dan session aktif.
-
-Header:
-
-~~~http
-Authorization: Bearer <access_token>
-~~~
-
-Response yang diusulkan:
-
-~~~json
-{
-  "success": true,
-  "data": {
-    "id_user": "<uuid>",
-    "username": "nama-pengguna",
-    "nama_lengkap": "Nama Pengguna",
-    "role": "ADMIN",
-    "is_aktif": true
-  }
-}
-~~~
-
-Client menggunakan endpoint ini untuk memulihkan identitas ketika aplikasi dibuka kembali. Backend tetap memverifikasi session di server, tidak sekadar memercayai role di UI atau payload yang disimpan client.
-
-### 5.3 Logout
-
-`POST /api/auth/logout` — memerlukan access token dan session aktif.
-
-Response yang diusulkan:
-
-~~~json
-{
-  "success": true,
-  "message": "Sesi berhasil diakhiri."
-}
-~~~
-
-Perilaku:
-- Backend mencabut session yang sedang digunakan dengan mengisi `revoked_at`.
-- Client menghapus token dan auth state lokal setelah logout berhasil atau setelah dipastikan sesi tidak lagi valid.
-- Request berikutnya memakai token/session yang sudah dicabut harus ditolak.
-- Logout tidak boleh hanya mengembalikan sukses sementara token masih diterima oleh endpoint protected.
-
-**Usulan teknis:** JWT membawa `jti` yang cocok dengan `auth_sessions.id_session`. Authentication middleware memverifikasi signature dan masa berlaku JWT, lalu memastikan session masih aktif dan akun masih aktif. Ini menambah lookup database pada request protected tetapi memungkinkan revocation yang segera berlaku.
-
-### 5.4 Error Authentication
-
-Format error mengikuti struktur API yang ada:
-
-~~~json
-{
-  "success": false,
-  "error": {
-    "code": "UNAUTHORIZED",
-    "message": "Autentikasi diperlukan."
-  }
-}
-~~~
-
-| HTTP | Kode yang diusulkan | Kondisi |
-|---|---|---|
-| 400 | `VALIDATION_ERROR` | Body login tidak lengkap atau format tidak valid |
-| 401 | `INVALID_CREDENTIALS` | Username/password tidak valid |
-| 401 | `UNAUTHORIZED` | Token hilang, tidak valid, kedaluwarsa, atau session dicabut |
-| 403 | `FORBIDDEN` | User terautentikasi tetapi role/client tidak berhak |
-| 429 | `TOO_MANY_ATTEMPTS` | Login dibatasi karena terlalu banyak percobaan |
-| 500 | `INTERNAL_ERROR` | Kesalahan internal; jangan tampilkan stack trace |
-
-Pesan login gagal tidak boleh membedakan username tidak ditemukan, password salah, atau akun nonaktif.
-
-## 6. Kontrak manajemen akun
-
-Semua endpoint manajemen akun hanya dapat diakses oleh `ADMIN`. Endpoint di bawah merupakan usulan awal; bentuk final harus diselaraskan dengan kebutuhan UI Web dan keputusan tim.
-
-| Method | Endpoint | Tujuan |
-|---|---|---|
-| GET | `/api/users` | Daftar akun dengan pagination/pencarian |
-| GET | `/api/users/:id` | Detail akun tanpa password hash |
-| POST | `/api/users` | Membuat akun ADMIN/SPG/KASIR |
-| PATCH | `/api/users/:id` | Mengubah nama dan atribut profil yang diizinkan |
-| PATCH | `/api/users/:id/status` | Mengaktifkan/menonaktifkan akun |
-| PATCH | `/api/users/:id/password` | Reset password oleh ADMIN sesuai kebijakan final |
-
-Contoh request pembuatan akun:
-
-~~~json
-{
-  "username": "spg01",
-  "nama_lengkap": "Nama Staf",
-  "role": "SPG",
-  "password": "<password-awal>"
-}
-~~~
-
-Aturan:
-- `username` unik.
-- Role hanya salah satu dari `ADMIN`, `SPG`, `KASIR`.
-- Backend membuat password hash; hash tidak pernah dikirim kembali.
-- API tidak menerima `password_hash` dari client.
-- Pembuatan akun harus mengharuskan password awal yang aman atau mekanisme set-password sekali pakai sesuai keputusan tim.
-- Penonaktifan akun harus mencegah login baru dan mencabut session aktif milik akun tersebut.
-- Sistem perlu mencegah penonaktifan/penghapusan akun ADMIN terakhir yang masih diperlukan untuk administrasi.
-- Tidak ada endpoint public registration.
-
-## 7. Bootstrap ADMIN pertama
-
-Karena tidak ada akun untuk membuat akun pertama, bootstrap harus dilakukan melalui proses backend satu kali yang terkontrol.
-
-**Usulan:** script provisioning/CLI backend membaca username dan password awal dari environment yang hanya tersedia saat proses setup. Script membuat password hash dan akun role `ADMIN`, lalu menolak membuat duplikat jika akun awal sudah ada.
-
-Jangan:
-- menanam username/password tetap di source code;
-- melakukan seed password plaintext;
-- membuat route public `/register-admin`;
-- menyimpan file `.env` ke Git.
-
-Prosedur operasional bootstrap dan cara mengganti password awal perlu ditulis oleh PIC backend sebelum deployment.
-
-## 8. Penyimpanan token per platform
-
-| Client | Rancangan awal | Catatan |
-|---|---|---|
-| Web | Memprioritaskan cookie `HttpOnly`, `Secure`, `SameSite` jika backend mendukung cookie session; alternatif token in-memory dengan kebijakan reload yang disepakati | Hindari memilih `localStorage` secara otomatis. Cookie membutuhkan konfigurasi CORS/credentials dan perlindungan CSRF yang tepat |
-| Mobile | Secure storage yang memanfaatkan Keychain/Keystore melalui library yang sesuai | Jangan menyimpan token pada AsyncStorage biasa untuk kebutuhan token sensitif |
-| Desktop Windows | Windows Credential Manager atau DPAPI melalui implementasi yang sesuai | Jangan menyimpan token plaintext pada file konfigurasi biasa |
-
-**Belum final:** jika ketiga client menggunakan Bearer token secara langsung, strategi Web harus dipilih dan risiko XSS/session reload dibahas. Jangan mengimplementasikan penyimpanan token sebelum keputusan ini dicatat.
-
-## 9. Session, kedaluwarsa, dan revocation
-
-Rancangan awal:
-- Access token memiliki masa berlaku terbatas; usulan awal 8 jam.
-- Session disimpan di backend dan terkait ke user.
-- Logout mencabut session pada server.
-- Akun dinonaktifkan mencabut seluruh session aktif.
-- Token expired/revoked menghasilkan 401.
-- Client membersihkan auth state dan mengarahkan pengguna ke Login tanpa redirect loop.
-- Refresh token tidak masuk scope awal; pengguna login kembali setelah access token expired. Jika refresh token diperlukan, kontrak harus diperluas dengan rotasi, penyimpanan hash, revocation, dan pengujian replay.
-
-Masa berlaku akhir dan apakah perlu refresh token masih menunggu kesepakatan tim.
-
-## 10. Authorization — rancangan matriks awal
-
-Tabel di bawah adalah target awal untuk ditinjau, bukan izin yang sudah diterapkan.
-
-| Resource/aksi | ADMIN | SPG | KASIR |
+| Kegiatan | Admin | SPG | Kasir |
 |---|:---:|:---:|:---:|
-| `GET /api/produk` dan detail | Ya | Ya | Ya |
-| POST/PUT/PATCH/DELETE Produk | Ya | Tidak | Tidak |
-| GET Pelanggan | Ya | Ya | Ya |
-| POST/PUT Pelanggan | Ya | Ya* | Perlu keputusan |
-| DELETE Pelanggan | Ya** | Tidak | Tidak |
-| POST Draft Order | Tidak | Ya | Tidak |
-| Ubah draft sendiri sebelum submit | Tidak | Ya | Tidak |
-| Submit draft ke antrean Kasir | Tidak | Ya | Tidak |
-| Lihat antrean draft | Memantau sesuai kebutuhan | Draft sendiri | Ya |
-| Claim/process draft | Tidak | Tidak | Ya |
-| Checkout draft menjadi Penjualan | Tidak | Tidak | Ya |
-| GET Penjualan/riwayat resmi | Ya | Tidak/terbatas | Sesuai cakupan kasir |
-| PATCH status Penjualan | Perlu keputusan | Tidak | Ya, sesuai aturan transaksi |
-| Manajemen akun | Ya | Tidak | Tidak |
+| Mengelola produk | Ya | Tidak | Tidak |
+| Melihat produk dan informasi stok | Ya | Ya | Ya |
+| Mengelola data pelanggan | Ya | Sesuai izin yang ditetapkan | Sesuai izin yang ditetapkan |
+| Membuat dan mengirim pesanan sementara | Tidak | Ya | Tidak |
+| Melihat pesanan yang dikirim SPG | Memantau | Pesanan yang dibuat sendiri | Ya |
+| Memproses pesanan dan membuat transaksi resmi | Tidak | Tidak | Ya |
+| Memproses pembayaran dan mencetak nota | Tidak | Tidak | Ya |
+| Melihat laporan penjualan | Ya | Tidak | Belum ditetapkan |
+| Mengelola akun pengguna | Ya | Tidak | Tidak |
 
-* Kewenangan SPG untuk membuat/memperbarui data pelanggan harus mengikuti kebutuhan operasional dan kepemilikan data.
-  
-** API saat ini menolak penghapusan pelanggan yang memiliki riwayat penjualan.
+Tabel ini menunjukkan batas pekerjaan utama yang telah direncanakan. Hak untuk setiap operasi rinci—misalnya mengubah atau menghapus pelanggan, melihat seluruh riwayat transaksi, dan membatalkan transaksi—harus dipastikan sebelum diterapkan pada setiap alamat API.
 
-Authorization memeriksa role **dan** ownership. Contoh: SPG tidak boleh membaca atau mengubah draft milik SPG lain kecuali ada aturan berbagi yang disetujui. Kasir hanya dapat memproses draft yang belum diklaim atau yang memang diklaim oleh dirinya sesuai kebijakan antrean.
+## 7. Pengelolaan akun
 
-## 11. Integrasi client
+Pengelolaan akun dilakukan oleh Admin dari Web Admin. Fungsi yang dibutuhkan:
+- melihat daftar akun;
+- menambahkan akun baru;
+- mengubah informasi akun yang diizinkan;
+- mengubah peran jika memiliki kewenangan;
+- mengaktifkan atau menonaktifkan akun;
+- mengatur ulang password sesuai prosedur yang disepakati.
 
-### Web Admin — Kevin
-- Login ADMIN, auth state, route protection, logout.
-- Menolak user bukan ADMIN pada UI; backend tetap memeriksa role.
-- Manajemen akun pengguna.
-- Menangani 401/403, session expired, loading, success, dan error.
+Alamat API untuk fungsi tersebut belum ditetapkan. Server juga harus memastikan bahwa password tidak pernah dikirim kembali dalam response dan akun yang dinonaktifkan tidak dapat digunakan.
 
-### Mobile SPG — Jeffrey
-- Login SPG dan secure storage.
-- Protected navigation.
-- Menampilkan katalog, pelanggan, draft milik SPG, serta status submit.
-- Menangani 401/403 dan session expired.
+## 8. Token dan sesi login
 
-### Desktop Kasir — Calvin
-- Login KASIR dan penyimpanan token aman di Windows.
-- Protected forms/menus.
-- Akses antrean draft, claim, validasi, checkout, pembayaran, dan nota.
-- Menangani 401/403 dan session expired.
+Token digunakan sebagai bukti bahwa pengguna sudah login. Rencana awal adalah menggunakan token bertanda tangan (misalnya JWT) yang dikirim aplikasi pada request ke server API.
 
-## 12. Acceptance criteria
+Hal yang belum diputuskan:
+- berapa lama token berlaku;
+- apakah server perlu menyimpan catatan sesi agar token dapat langsung dicabut saat logout;
+- apakah pengguna harus login kembali saat token kedaluwarsa atau tersedia mekanisme perpanjangan sesi;
+- bagaimana token disimpan dengan aman pada Web, Mobile, dan Desktop.
 
-- [ ] Login berhasil dengan kredensial valid.
-- [ ] Kredensial salah ditolak dengan pesan generik.
-- [ ] Akun nonaktif tidak dapat login.
-- [ ] Request protected tanpa token ditolak 401.
-- [ ] Token invalid/expired/revoked ditolak 401.
-- [ ] Role yang tidak berhak ditolak 403.
-- [ ] Ownership resource diperiksa di backend.
-- [ ] Logout mencabut session di backend.
-- [ ] Penonaktifan akun mencabut session aktif.
-- [ ] Password tidak tersimpan plaintext.
-- [ ] Bootstrap ADMIN tidak menggunakan credential hardcoded/public endpoint.
-- [ ] Tidak ada public registration.
-- [ ] Setiap client menyimpan/membersihkan token sesuai strategi platform.
-- [ ] Web hanya dapat dipakai role ADMIN.
-- [ ] Mobile hanya dapat dipakai role SPG.
-- [ ] Desktop hanya dapat dipakai role KASIR.
-- [ ] API Auth diuji langsung melalui Postman atau test otomatis.
-- [ ] Regression test modul existing lulus.
+Jangan menetapkan masa berlaku tertentu atau cara penyimpanan token sebelum keputusan ini disepakati. Apabila logout harus langsung membatalkan token di server, mekanisme pencabutan sesi perlu disediakan oleh backend.
 
-## 13. Keputusan yang harus disetujui sebelum implementasi
+## 9. Pengamanan password dan akun
 
-| Keputusan | Rekomendasi awal | Status |
-|---|---|---|
-| Identifier login | Username | Menunggu persetujuan |
-| Role-client mapping | ADMIN-Web, SPG-Mobile, KASIR-Desktop | Menunggu persetujuan |
-| Password hashing | Argon2id; scrypt alternatif; bcrypt jika ada alasan kompatibilitas | Menunggu PIC backend |
-| Token | JWT access token dengan session ID/JTI yang dapat dicabut | Menunggu PIC backend |
-| Masa berlaku | 8 jam sebagai nilai awal yang dapat dikonfigurasi | Menunggu persetujuan |
-| Refresh token | Tidak untuk scope awal; login ulang setelah expired | Menunggu persetujuan |
-| Logout | Server-side session revocation | Menunggu persetujuan |
-| Web token storage | HttpOnly Secure SameSite cookie atau alternatif in-memory setelah review | Belum diputuskan |
-| Bootstrap ADMIN | Script provisioning sekali jalan berbasis environment | Menunggu PIC backend |
-| Account management | ADMIN membuat/mengubah/menonaktifkan akun | Menunggu persetujuan |
-| Reset password | Reset oleh ADMIN untuk sistem internal; email reset opsional di luar scope awal | Menunggu persetujuan |
-| Izin CRUD Pelanggan | ADMIN dan SPG dapat create/update; hapus ADMIN dengan constraint riwayat | Menunggu persetujuan |
-| Izin pembatalan Penjualan | KASIR; kewenangan ADMIN perlu keputusan | Menunggu persetujuan |
-| Rate limiting login | Diperlukan; angka limit ditetapkan saat implementasi | Menunggu PIC backend |
+- Password disimpan dalam bentuk hash, bukan teks biasa.
+- Proses pembuatan dan pemeriksaan hash dilakukan pada server.
+- Password dan token tidak boleh dicatat ke log.
+- Secret yang digunakan untuk menandatangani token disimpan di konfigurasi rahasia/environment, bukan di source code.
+- Pesan login gagal sebaiknya tidak memberi tahu apakah username terdaftar atau password yang salah.
+- Percobaan login perlu dibatasi untuk mengurangi percobaan password berulang.
+- Semua request yang membutuhkan login harus diperiksa di server API.
 
-## 14. Tanggung jawab dan urutan kerja
+Algoritma pengamanan password, aturan password awal, dan batas percobaan login ditentukan oleh penanggung jawab backend sebelum fitur dibuat.
 
-| Urutan | PIC | Hasil |
-|---|---|---|
-| 1. Review kontrak | Kevin mengoordinasikan; Jeffrey dan Calvin memberi persetujuan | Matriks role, endpoint, session, token, dan penyimpanan disepakati |
-| 2. Database Auth | Calvin | Schema users dan auth_sessions |
-| 3. Backend Auth | Calvin | Login, me, logout, middleware, user management |
-| 4. Pengujian backend | Calvin | Hasil test request sukses/gagal dan authorization |
-| 5. Web Auth | Kevin | Login ADMIN, route guard, logout, user management |
-| 6. Mobile Auth | Jeffrey | Login SPG, secure storage, protected navigation |
-| 7. Desktop Auth | Calvin | Login KASIR, secure storage, protected screen |
-| 8. Integrasi lintas client | Tim | Role, session, dan regression test |
+## 10. Kriteria login dan hak akses dinyatakan selesai
 
-Perubahan kontrak harus dicatat sebelum implementasi client yang bergantung pada field atau mekanisme tersebut.
+- [ ] Admin, SPG, dan Kasir dapat login pada aplikasi masing-masing.
+- [ ] Username/password yang salah ditolak.
+- [ ] Akun yang dinonaktifkan tidak dapat login.
+- [ ] Request tanpa token atau token tidak valid ditolak server.
+- [ ] Pengguna tidak dapat menjalankan fungsi di luar hak aksesnya.
+- [ ] Hak akses diperiksa oleh server, bukan hanya oleh tampilan aplikasi.
+- [ ] Logout dan token kedaluwarsa ditangani dengan benar.
+- [ ] Admin dapat membuat dan mengelola akun.
+- [ ] Password tidak disimpan atau dicatat sebagai teks biasa.
+- [ ] Proses login diuji pada Web, Mobile, dan Desktop.
+
+## 11. Pembagian pengerjaan
+
+| Penanggung jawab | Bagian pengerjaan |
+|---|---|
+| Calvin Louis | Login, penyimpanan akun, pemeriksaan token, dan pemeriksaan hak akses pada server API |
+| Kevin Federline | Halaman login, pengelolaan status login, pembatasan halaman Admin, dan pengelolaan akun pada Web Admin |
+| Jeffrey Kosasi | Halaman login, penyimpanan token, dan pembatasan halaman sesuai tugas SPG pada Mobile |
+
+Pembagian ini mengikuti tanggung jawab aplikasi masing-masing. Bentuk akhir endpoint, data akun, dan aturan token perlu disepakati sebelum tiap aplikasi mulai diintegrasikan.
