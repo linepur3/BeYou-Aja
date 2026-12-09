@@ -10,7 +10,7 @@ Tabel ini menyimpan akun Admin, SPG, dan Kasir.
 
 | Kolom | Tipe data | Aturan/kegunaan |
 |---|---|---|
-| `id_pengguna` | TEXT | Primary key; ID unik yang dibuat server |
+| `id_pengguna` | TEXT | Kunci utama (PK); ID unik yang dibuat server |
 | `username` | TEXT | Wajib dan unik; nama pengguna. Penggunaannya sebagai identifier login masih perlu disepakati |
 | `nama_pengguna` | TEXT | Wajib; nama pengguna |
 | `password_hash` | TEXT | Wajib; hasil pengamanan password, bukan password asli |
@@ -27,12 +27,12 @@ Tabel ini hanya diperlukan apabila tim memilih agar server dapat mencabut sesi l
 
 | Kolom | Tipe data | Aturan/kegunaan |
 |---|---|---|
-| `id_sesi` | TEXT | Primary key; ID sesi |
-| `id_pengguna` | TEXT | Foreign key ke `pengguna(id_pengguna)` |
+| `id_sesi` | TEXT | Kunci utama (PK); ID sesi |
+| `id_pengguna` | TEXT | Relasi ke akun pada tabel `pengguna` |
 | `aplikasi` | TEXT | Aplikasi yang digunakan: Web, Mobile, atau Desktop |
 | `dibuat_pada` | TEXT | Waktu sesi dibuat |
 | `berlaku_sampai` | TEXT | Waktu sesi berakhir |
-| `dicabut_pada` | TEXT | Nullable; waktu sesi dicabut, jika ada |
+| `dicabut_pada` | TEXT | Boleh kosong; waktu sesi dicabut, jika ada |
 
 Tabel dan kolom ini belum dipastikan. Kebutuhannya bergantung pada cara token dan proses logout yang dipilih tim.
 
@@ -42,12 +42,12 @@ Tabel ini menyimpan informasi utama pesanan yang dibuat SPG dan dikirim kepada K
 
 | Kolom | Tipe data | Aturan/kegunaan |
 |---|---|---|
-| `id_pesanan` | TEXT | Primary key; ID unik pesanan |
-| `id_spg` | TEXT | Foreign key ke akun SPG yang membuat pesanan |
-| `id_pelanggan` | TEXT | Foreign key ke pelanggan; wajib karena transaksi resmi memerlukan pelanggan |
+| `id_pesanan` | TEXT | Kunci utama (PK); ID unik pesanan |
+| `id_spg` | TEXT | Relasi ke akun SPG yang membuat pesanan |
+| `id_pelanggan` | TEXT | Relasi ke pelanggan; wajib karena transaksi resmi memerlukan pelanggan |
 | `status` | TEXT | Status pesanan dalam proses SPG–Kasir |
-| `id_kasir` | TEXT | Nullable; akun Kasir yang menangani pesanan |
-| `id_penjualan` | TEXT | Nullable; diisi setelah pesanan menjadi transaksi resmi |
+| `id_kasir` | TEXT | Boleh kosong; akun Kasir yang menangani pesanan |
+| `id_penjualan` | TEXT | Boleh kosong; diisi setelah pesanan menjadi transaksi resmi |
 | `created_at` | TEXT | Waktu pesanan dibuat |
 | `updated_at` | TEXT | Waktu pesanan terakhir diperbarui |
 
@@ -60,7 +60,7 @@ Status yang dapat digunakan sebagai rancangan awal:
 - `DIKONVERSI`: pesanan telah menjadi transaksi resmi;
 - `DIBATALKAN`: pesanan tidak dilanjutkan.
 
-Nama status dan aturan perpindahannya harus disepakati sebelum dimasukkan ke schema dan API.
+Nama status dan aturan perpindahannya harus disepakati sebelum dimasukkan ke struktur database dan API.
 
 ## 4. Tabel detail pesanan sementara (`pesanan_sementara_detail`)
 
@@ -68,9 +68,9 @@ Tabel ini menyimpan barang dan jumlah yang diminta pelanggan pada setiap pesanan
 
 | Kolom | Tipe data | Aturan/kegunaan |
 |---|---|---|
-| `id_detail_pesanan` | TEXT | Primary key; ID unik baris detail |
-| `id_pesanan` | TEXT | Foreign key ke `pesanan_sementara(id_pesanan)` |
-| `id_produk` | TEXT | Foreign key ke `produk(id_produk)` |
+| `id_detail_pesanan` | TEXT | Kunci utama (PK); ID unik baris detail |
+| `id_pesanan` | TEXT | Relasi ke header pada tabel `pesanan_sementara` |
+| `id_produk` | TEXT | Relasi ke produk pada tabel `produk` |
 | `qty` | INTEGER | Wajib dan harus lebih dari 0 |
 | `harga_saat_dibuat` | INTEGER | Wajib; menyimpan harga produk ketika SPG membuat pesanan |
 
@@ -101,7 +101,7 @@ Pesanan sementara tidak menggantikan tabel Penjualan. Pesanan baru menjadi trans
 
 Empat tabel existing—`produk`, `pelanggan`, `penjualan`, dan `penjualan_detail`—tetap digunakan.
 
-Tabel akun dan pesanan sementara merupakan tambahan. Penambahannya tidak boleh menghapus database atau data yang sudah tersimpan. Perubahan schema perlu dibuat sebagai perubahan/migrasi terpisah dan diuji pada:
+Tabel akun dan pesanan sementara merupakan tambahan. Penambahannya tidak boleh menghapus database atau data yang sudah tersimpan. Perubahan struktur database perlu dibuat sebagai perubahan/migrasi terpisah dan diuji pada:
 - database baru;
 - database yang sudah memiliki data produk dan pelanggan;
 - database yang sudah memiliki riwayat penjualan.
@@ -117,4 +117,4 @@ Rincian final nama tabel, kolom, tipe data, relasi, dan indeks harus disepakati 
 - Apakah pesanan memiliki batas waktu sebelum kedaluwarsa.
 - Aturan jika data pelanggan atau produk berubah ketika pesanan masih menunggu Kasir.
 
-Rancangan pada bagian ini tidak menggantikan schema aktual di bagian awal dokumen. Jangan menganggap tabel-tabel tambahan sudah tersedia sebelum perubahan database benar-benar dibuat dan diuji.
+Rancangan pada bagian ini tidak menggantikan struktur database yang sudah ada di bagian awal dokumen. Jangan menganggap tabel-tabel tambahan sudah tersedia sebelum perubahan database benar-benar dibuat dan diuji.
