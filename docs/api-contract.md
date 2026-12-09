@@ -9,7 +9,6 @@
 - Modul Penjualan Web memuat daftar melalui `GET /api/penjualan`, meminta detail per transaksi melalui `GET /api/penjualan/:id`, membuat transaksi melalui `POST /api/penjualan`, dan mengubah status melalui `PATCH /api/penjualan/:id/status`.
 - Data penjualan ditampilkan dari state aplikasi yang bersumber dari API; objek transaksi sementara pada form hanya menjadi payload sebelum dikirim ke API, bukan penyimpanan demo/localStorage.
 - Kode Mobile dan Desktop tidak termasuk dalam snapshot ini. Dokumen ini tidak menyatakan bahwa kedua client sudah terintegrasi.
-- Kode Mobile dan Desktop tidak termasuk dalam snapshot ini. Dokumen ini tidak menyatakan bahwa kedua client sudah terintegrasi.
 - Client tidak mengakses file SQLite secara langsung.
 
 ## 2. Konvensi umum
@@ -497,7 +496,7 @@ Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integras
 - [ ] Web: regression test runtime integrasi Produk, Pelanggan, dan Penjualan pada environment tim. Source code menunjukkan client API tersedia, tetapi hasil runtime belum dibuktikan oleh pembaruan dokumen ini.
 
 ---
-Dokumen ini mencerminkan source code backend dan Web pada branch serta commit dasar yang disebutkan di bagian status. Perbarui snapshot dan lakukan pengujian ulang setiap kali perilaku endpoint berubah.
+Bagian 1–10 mencerminkan source code backend dan Web pada branch serta commit dasar yang disebutkan di bagian status. Bagian 11–14 merupakan rancangan target dan belum mencerminkan endpoint atau schema yang aktif. Perbarui snapshot dan lakukan pengujian ulang setiap kali perilaku endpoint berubah.
 
 
 ## 11. Authentication & Authorization — rancangan target
