@@ -8,8 +8,8 @@
 - Web Admin menggunakan REST API melalui `web/src/productApi.ts`, `web/src/customerApi.ts`, dan `web/src/salesApi.ts` untuk modul Produk, Pelanggan, dan Penjualan.
 - Modul Penjualan Web memuat daftar melalui `GET /api/penjualan`, meminta detail per transaksi melalui `GET /api/penjualan/:id`, membuat transaksi melalui `POST /api/penjualan`, dan mengubah status melalui `PATCH /api/penjualan/:id/status`.
 - Data penjualan ditampilkan dari state aplikasi yang bersumber dari API; objek transaksi sementara pada form hanya menjadi payload sebelum dikirim ke API, bukan penyimpanan demo/localStorage.
-- Kode Mobile dan Desktop tidak termasuk dalam snapshot ini. Dokumen ini tidak menyatakan bahwa kedua client sudah terintegrasi.
-- Client tidak mengakses file SQLite secara langsung.
+- Source code Mobile dan Desktop belum termasuk dalam repository yang diperiksa, sehingga integrasi kedua aplikasi belum dapat dinyatakan tersedia.
+- Aplikasi tidak mengakses file SQLite secara langsung.
 
 ## 2. Konvensi umum
 
@@ -20,7 +20,7 @@
 - ID disimpan sebagai `TEXT` dan dibuat oleh server menggunakan UUID.
 - Nominal uang dikirim sebagai integer rupiah.
 - `is_aktif` dikirim sebagai Boolean JSON, meskipun disimpan sebagai integer `0` atau `1` di SQLite.
-- Server menghitung total dan subtotal penjualan dari harga produk di database. Client tidak mengirim harga satuan atau subtotal.
+- Server menghitung total dan subtotal penjualan dari harga produk di database. Aplikasi tidak mengirim harga satuan atau subtotal.
 - Untuk request Penjualan, implementasi saat ini mewajibkan client mengirim `tanggal_penjualan` dan `status`.
 
 ### 2.2 Format response sukses
@@ -456,7 +456,7 @@ Berdasarkan `server/src/sql_scripts/init.sql` dan konfigurasi database:
 | Penjualan | 409 | `INVALID_STATUS_TRANSITION` | Transisi status tidak diizinkan |
 | Penjualan | 409 | `PRODUCT_RESTORE_FAILED` | Produk tidak ditemukan saat stok dikembalikan |
 
-## 8. Status integrasi Web saat snapshot
+## 8. Status integrasi Web saat diperiksa
 
 | Bagian Web | Kondisi |
 |---|---|
@@ -465,7 +465,7 @@ Berdasarkan `server/src/sql_scripts/init.sql` dan konfigurasi database:
 | Penjualan | Menggunakan `web/src/salesApi.ts` untuk GET daftar/detail, POST, dan PATCH status |
 | Dashboard dan Reports | Menggunakan state penjualan yang dimuat dari API oleh `App.tsx` |
 | Data demo penjualan | Tidak ditemukan mekanisme `localStorage`/`demoStorage` untuk penjualan pada source Web yang diperiksa |
-| Mobile/Desktop | Tidak dinilai dalam snapshot ini |
+| Mobile/Desktop | Belum diperiksa karena source code aplikasinya belum tersedia pada repository |
 
 Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data input UI, bukan data demo yang dipakai sebagai sumber daftar/riwayat transaksi. Status ini diverifikasi dari integrasi source Web; pengujian runtime tetap perlu dijalankan di environment lokal tim.
 
@@ -479,7 +479,7 @@ Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data
 6. Transaksi `Selesai` masih dapat dibatalkan dan stok dikembalikan.
 7. Data Penjualan Web perlu diuji bersama API yang aktif di environment tim; inspeksi source menunjukkan pemanggilan REST API, bukan fallback data demo/localStorage.
 
-Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integrasi, dan pembaruan dokumen. Snapshot ini bukan persetujuan bahwa perilaku tersebut merupakan rancangan bisnis final.
+Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integrasi, dan pembaruan dokumen. Catatan kondisi ini bukan berarti perilaku tersebut sudah disepakati sebagai alur bisnis akhir.
 
 ## 10. Checklist pengujian
 
@@ -493,10 +493,10 @@ Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integras
 - [x] Penjualan: header, detail, dan pengurangan stok atomik.
 - [x] Penjualan: transisi status, pembatalan, serta pencegahan pengembalian stok dua kali.
 - [x] Semua endpoint: format JSON sukses/error dan HTTP status sesuai dokumentasi.
-- [ ] Web: regression test runtime integrasi Produk, Pelanggan, dan Penjualan pada environment tim. Source code menunjukkan client API tersedia, tetapi hasil runtime belum dibuktikan oleh pembaruan dokumen ini.
+- [ ] Web: uji ulang integrasi Produk, Pelanggan, dan Penjualan pada environment tim. Kode aplikasi menunjukkan pemanggilan API tersedia, tetapi hasil uji runtime belum dicatat dalam dokumen ini.
 
 ---
-Bagian 1–10 mencerminkan source code backend dan Web pada branch serta commit dasar yang disebutkan di bagian status. Bagian 11–14 merupakan rancangan target dan belum mencerminkan endpoint atau schema yang aktif. Perbarui snapshot dan lakukan pengujian ulang setiap kali perilaku endpoint berubah.
+Bagian 1–10 mencerminkan source code backend dan Web pada branch serta commit dasar yang disebutkan di bagian status. Bagian 11–14 merupakan rancangan pengembangan dan belum mencerminkan alamat API atau struktur database yang aktif. Perbarui catatan ini dan lakukan pengujian ulang setiap kali perilaku endpoint berubah.
 
 
 ## 11. Login dan hak akses pengguna
@@ -521,7 +521,7 @@ Alamat berikut merupakan rancangan, bukan endpoint yang sudah tersedia.
 | GET | `/api/auth/me` | Mengambil informasi pengguna yang sedang login |
 | POST | `/api/auth/logout` | Mengakhiri sesi login |
 
-Contoh request login jika username dipilih sebagai identifier:
+Contoh request login jika username dipilih sebagai nama yang digunakan untuk login:
 
 ~~~json
 {
@@ -530,7 +530,7 @@ Contoh request login jika username dipilih sebagai identifier:
 }
 ~~~
 
-Penggunaan username sebagai identifier login masih perlu disepakati. Contoh ini belum menjadi kontrak final.
+Penggunaan username sebagai nama login masih perlu disepakati. Contoh ini belum menjadi kontrak final.
 
 Contoh response sukses:
 
