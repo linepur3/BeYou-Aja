@@ -1,6 +1,6 @@
 # Kontrak Database — BeYou Prestige Apparel
 
-> **Status:** Bagian awal mendokumentasikan empat tabel SQLite yang tersedia pada `main`. Bagian setelah pemisah adalah rancangan perluasan Auth dan Draft Order yang belum diimplementasikan. Jangan menganggap tabel usulan sudah ada di database.
+> **Status:** Bagian awal mendokumentasikan empat tabel SQLite yang tersedia pada `main`. Bagian setelah pemisah adalah rancangan tambahan untuk login, akun pengguna, dan pesanan sementara yang belum diimplementasikan. Jangan menganggap tabel usulan sudah ada di database.
 
 Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada di `server/src/sql_scripts/init.sql`. Perubahan schema perlu diselaraskan dengan kontrak API dan client.
 
