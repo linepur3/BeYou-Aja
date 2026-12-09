@@ -582,17 +582,20 @@ Pesanan sementara bukan transaksi penjualan resmi, tidak dihitung sebagai omzet,
 
 ### 12.2 Alamat API yang perlu dibuat
 
-Berikut gambaran fungsi API yang diperlukan. Nama alamat dan bentuk request/response final akan ditetapkan saat implementasi.
+Berikut nama alamat API yang dapat digunakan sebagai rancangan awal. Nama dan bentuk request/response final harus diperiksa bersama sebelum mulai diimplementasikan.
 
-| Kegiatan | Pengguna | Fungsi API |
+| Method | Alamat yang diusulkan | Kegiatan |
 |---|---|---|
-| Membuat pesanan sementara | SPG | Menyimpan pelanggan dan daftar produk yang dipilih |
-| Melihat pesanan | SPG/Kasir/Admin sesuai hak akses | Menampilkan pesanan sesuai kewenangan pengguna |
-| Mengubah pesanan | SPG | Memperbarui pesanan sebelum dikirim |
-| Mengirim pesanan | SPG | Memasukkan pesanan ke daftar yang harus diperiksa Kasir |
-| Memproses pesanan | Kasir | Menandai pesanan yang sedang ditangani |
-| Menyelesaikan transaksi | Kasir | Membuat Penjualan dan Penjualan Detail dari pesanan yang telah diperiksa |
-| Membatalkan pesanan sementara | Sesuai aturan yang disepakati | Mengakhiri pesanan tanpa membuat transaksi penjualan |
+| POST | \`/api/pesanan-sementara\` | SPG membuat pesanan sementara |
+| GET | \`/api/pesanan-sementara\` | SPG, Kasir, atau Admin melihat pesanan sesuai hak akses |
+| GET | \`/api/pesanan-sementara/:id\` | Melihat detail satu pesanan |
+| PATCH | \`/api/pesanan-sementara/:id\` | SPG memperbarui pesanan sebelum dikirim |
+| POST | \`/api/pesanan-sementara/:id/kirim\` | SPG mengirim pesanan kepada Kasir |
+| POST | \`/api/pesanan-sementara/:id/ambil\` | Kasir mulai menangani pesanan |
+| POST | \`/api/pesanan-sementara/:id/selesaikan\` | Kasir membuat transaksi resmi dari pesanan yang telah diperiksa |
+| POST | \`/api/pesanan-sementara/:id/batalkan\` | Membatalkan pesanan sesuai hak akses dan aturan status |
+
+Semua alamat di atas belum tersedia pada server saat ini. Nama endpoint dan bentuk request/response perlu ditetapkan bersama sebelum implementasi.
 
 ### 12.3 Aturan penyelesaian transaksi
 
