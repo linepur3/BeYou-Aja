@@ -2,225 +2,186 @@
 
 Sistem Informasi Penjualan Toko BeYou Prestige Apparel.
 
-Repositori ini menggunakan arsitektur multi-client dengan satu REST API terpusat. Dokumentasi ini juga menjadi acuan kerja tim untuk pengembangan bertahap dan pembagian tugas.
+Proyek ini mengembangkan sistem penjualan yang menggunakan Web Admin, aplikasi Mobile untuk SPG, dan aplikasi Desktop untuk Kasir. Ketiga aplikasi dirancang menggunakan satu REST API dan satu database SQLite agar data yang digunakan tetap sama.
 
-## 1. Arsitektur
+> **Keterangan status:** dokumen ini membedakan fitur yang sudah tersedia di repository dengan fitur yang masih direncanakan. Kondisi source code yang dijelaskan di bawah mengacu pada branch `main` commit `746bb86` tanggal 9 Desember 2026.
 
-- Web Admin: React + TypeScript
-- Mobile Sales Assistant: React Native + TypeScript
-- Desktop Kasir: C# WinForms
-- Centralized REST API: Node.js + Express
-- Database bersama: SQLite
-- Komunikasi client-server: HTTP/JSON
+## 1. Gambaran sistem
 
-Ketiga client mengakses data melalui REST API; client tidak mengakses SQLite secara langsung.
+| Bagian | Teknologi | Pengguna | Kegunaan |
+|---|---|---|---|
+| Web Admin | React + TypeScript | Admin | Mengelola produk dan pelanggan, melihat transaksi, dashboard, dan laporan |
+| Mobile SPG | React Native + TypeScript | SPG | Melihat produk, membantu pelanggan, dan mengirim pesanan sementara kepada Kasir |
+| Desktop Kasir | C# Windows Forms | Kasir | Memeriksa pesanan dari SPG, menyelesaikan transaksi, menerima pembayaran, dan mencetak nota |
+| Server API | Node.js + Express | Ketiga aplikasi | Mengatur proses, memeriksa data, dan menghubungkan aplikasi dengan database |
+| Database | SQLite | Diakses melalui server API | Menyimpan data produk, pelanggan, dan transaksi |
 
-## 2. Entitas Utama
+Web, Mobile, dan Desktop tidak mengakses database secara langsung. Semua pertukaran data dilakukan melalui server API.
 
-- Produk
-- Pelanggan
-- Penjualan
-- Penjualan Detail
+## 2. Kondisi implementasi saat ini
 
-Lihat [kontrak database](docs/database-contract.md) dan [kontrak API](docs/api-contract.md).
+Pada branch `main` commit `746bb86`, bagian yang sudah tersedia adalah:
 
-## 3. Role Pengguna Aplikasi
+| Bagian | Kondisi |
+|---|---|
+| Web Admin | Sudah tersedia. Modul Produk, Pelanggan, Penjualan, Dashboard, dan Laporan menggunakan API |
+| Server API | Sudah tersedia untuk data Produk, Pelanggan, dan Penjualan |
+| Database SQLite | Sudah memiliki empat tabel: `produk`, `pelanggan`, `penjualan`, dan `penjualan_detail` |
+| Mobile SPG | Belum tersedia sebagai aplikasi pada repository |
+| Desktop Kasir | Belum tersedia sebagai aplikasi pada repository |
+| Login dan hak akses | Belum diterapkan pada server maupun aplikasi |
+| Pesanan sementara dari SPG | Belum tersedia pada database dan API |
 
-| Role | Client utama | Tanggung jawab |
+Pemeriksaan lokal pada 9 Desember 2026 sebelumnya menunjukkan Web berhasil di-build, health check API berhasil, dan data produk yang dibuat melalui Web tetap tersimpan setelah halaman dimuat ulang. Pemeriksaan tersebut belum membuktikan seluruh skenario transaksi dan seluruh fungsi sudah lulus pengujian.
+
+## 3. Pengguna dan tanggung jawabnya
+
+Sistem direncanakan memiliki tiga jenis pengguna:
+
+| Pengguna | Aplikasi utama | Tanggung jawab |
 |---|---|---|
-| ADMIN | Web | Administrasi, pengelolaan master data, riwayat penjualan, laporan, dan manajemen akun |
-| SPG | Mobile | Membantu proses penjualan dan pengelolaan data pelanggan sesuai hak akses |
-| KASIR | Desktop | Melakukan transaksi penjualan dan mengelola proses transaksi sesuai hak akses |
+| **Admin** (`ADMIN`) | Web Admin | Mengelola data produk dan pelanggan, memantau transaksi, melihat laporan, serta mengelola akun pengguna |
+| **SPG** (`SPG`) | Mobile SPG | Melihat produk, membantu pelanggan memilih barang, membuat pesanan sementara, dan mengirimkannya kepada Kasir |
+| **Kasir** (`KASIR`) | Desktop Kasir | Memeriksa pesanan yang dikirim SPG, memastikan harga dan stok, mencatat transaksi resmi, menerima pembayaran, dan mencetak nota |
 
-**Catatan:** Role A/B/C pada pembagian tugas tim adalah role developer, bukan role pengguna aplikasi.
+Nama `ADMIN`, `SPG`, dan `KASIR` adalah kode peran yang akan digunakan sistem. Pengguna tidak memilih perannya sendiri saat login. Akun dibuat dan dikelola oleh Admin.
 
-## 4. Pembagian Tugas Tim
+## 4. Alur penjualan
 
-| Anggota | Role Tim | Tanggung Jawab |
-|---|---|---|
-| Kevin Federline | Role A — Project Manager + Web | Koordinasi proyek, kontrak integrasi, endpoint Produk, Web React TypeScript, integrasi Web, dan koordinasi Authentication & Authorization |
-| Jeffrey Kosasi | Role B — Mobile | Endpoint Pelanggan, Mobile React Native TypeScript, dan integrasi authentication/authorization pada Mobile |
-| Calvin Louis | Role C — Backend + Desktop | Endpoint Penjualan dan Penjualan Detail, schema/database, REST API authentication/authorization, serta Desktop C# WinForms |
+Bagian ini menjelaskan dua kondisi yang berbeda: cara kerja yang sudah tersedia pada Web saat ini dan alur yang akan digunakan setelah aplikasi Mobile SPG serta Desktop Kasir dikembangkan.
 
-Pembagian dapat berubah berdasarkan kebutuhan sprint, tetapi perubahan harus disepakati tim dan dicatat di dokumentasi.
+### 4.1 Alur yang sudah berjalan pada Web
 
-## 5. Pengembangan Saat Ini
+1. Petugas membuka menu Penjualan pada Web Admin.
+2. Petugas memilih pelanggan dan produk, lalu mengisi jumlah barang, metode pembayaran, status, dan jumlah pembayaran. Keranjang pada form Web hanya tersimpan sementara di tampilan aplikasi; sebelum dikirim, data tersebut belum menjadi pesanan di server.
+3. Web mengirim data transaksi ke server API.
+4. Server memeriksa pelanggan, produk, stok, dan pembayaran. Harga serta total dihitung berdasarkan data di database.
+5. Jika data valid, server menyimpan transaksi beserta rinciannya dan mengurangi stok.
+6. Petugas dapat melihat detail transaksi, mengubah status, atau membatalkan transaksi sesuai aturan yang tersedia.
 
-### Phase 1 — Existing System
+Pada implementasi saat ini, transaksi berstatus **Tertunda maupun Selesai sama-sama mengurangi stok saat transaksi dibuat**. Ketika transaksi dibatalkan melalui API, stok dikembalikan satu kali.
 
-- [x] Scaffold dan struktur awal.
-- [x] Kontrak API dan database.
-- [x] Implementasi API Produk.
-- [x] Implementasi API Pelanggan.
-- [x] Implementasi API Penjualan dan Penjualan Detail.
-- [x] Integrasi Web Produk.
-- [x] Integrasi Web Pelanggan.
-- [x] Integrasi Web Penjualan.
-- [x] Pengujian CRUD dan integrasi API yang sudah tersedia.
+### 4.2 Alur yang disepakati untuk penggunaan Mobile SPG dan Desktop Kasir
 
-### Phase 2 — Authentication & Authorization
+1. SPG membantu pelanggan memilih produk dan mencatat pilihan pelanggan melalui aplikasi Mobile.
+2. SPG memilih atau mencatat data pelanggan, lalu membuat **pesanan sementara** beserta produk dan jumlahnya.
+3. SPG mengirim pesanan sementara tersebut kepada Kasir.
+4. Kasir melihat daftar pesanan yang masuk melalui aplikasi Desktop dan mulai memproses pesanan.
+5. Kasir memeriksa kembali produk, harga, dan stok yang tersedia. Apabila harga berubah dari informasi saat pesanan dibuat, perubahan tersebut perlu dikonfirmasi kepada pelanggan sebelum transaksi diselesaikan.
+6. Setelah pesanan disetujui, Kasir membuat transaksi resmi dan memproses pembayaran.
+7. Server menyimpan transaksi dan rinciannya, kemudian mengurangi stok.
+8. Admin dapat memantau transaksi resmi melalui Web Admin.
 
-**Tujuan:** menambahkan autentikasi terpusat dan pembatasan akses berbasis role pada Web, Mobile, dan Desktop tanpa mengubah stack yang telah disepakati.
+**Aturan penting untuk alur ini:**
+- Pesanan sementara belum dianggap sebagai transaksi penjualan dan belum dihitung sebagai omzet.
+- Pesanan sementara tidak mengurangi stok.
+- Stok diperiksa kembali ketika Kasir akan menyelesaikan transaksi.
+- Satu pesanan sementara hanya boleh menghasilkan satu transaksi resmi.
+- Pencatatan transaksi resmi dan pengurangan stok harus berhasil sebagai satu proses. Jika gagal, data tidak boleh tersimpan sebagian.
+- Web Admin berfokus pada pengelolaan dan pemantauan. Pembuatan transaksi resmi pada alur Mobile SPG dan Desktop Kasir dilakukan oleh Kasir.
 
-#### 2.1 Backend — Calvin
+Alur pada bagian 4.2 merupakan tujuan pengembangan berikutnya. Fitur pesanan sementara, aplikasi Mobile SPG, dan aplikasi Desktop Kasir belum tersedia pada source code saat ini.
 
-- [ ] Menambahkan tabel `users`.
-- [ ] Menambahkan penyimpanan password secara aman menggunakan password hashing.
-- [ ] Membuat endpoint login.
-- [ ] Membuat endpoint informasi user/session (`/me`).
-- [ ] Membuat mekanisme JWT.
-- [ ] Membuat authentication middleware.
-- [ ] Membuat role-based authorization middleware.
-- [ ] Melindungi endpoint yang membutuhkan autentikasi.
-- [ ] Menentukan response error authentication/authorization yang konsisten.
-- [ ] Menambahkan manajemen akun oleh ADMIN.
-- [ ] Menambahkan forgot/reset password sesuai keputusan final tim.
-- [ ] Menguji endpoint auth melalui Postman.
+## 5. Pembagian tugas tim
 
-#### 2.2 Web — Kevin
+Pembagian tugas berdasarkan dokumen proyek:
 
-- [ ] Membuat halaman Login.
-- [ ] Menyimpan dan mengelola session/token secara aman untuk kebutuhan client.
-- [ ] Membuat protected navigation/route.
-- [ ] Membatasi Web hanya untuk role ADMIN.
-- [ ] Membuat Logout.
-- [ ] Membuat halaman/manajemen akun oleh ADMIN.
-- [ ] Menambahkan loading state.
-- [ ] Menambahkan success/error notification.
-- [ ] Menambahkan forgot/reset password jika masuk scope final.
-- [ ] Menguji alur login dan akses role ADMIN.
+| Anggota | Tanggung jawab |
+|---|---|
+| **Kevin Federline** | Pengembangan API Produk dan Web Admin berbasis React + TypeScript |
+| **Jeffrey Kosasi** | Pengembangan API Pelanggan dan perancangan aplikasi Mobile SPG berbasis React Native + TypeScript |
+| **Calvin Louis** | Pengembangan API Penjualan dan Penjualan Detail, perancangan database, serta perancangan aplikasi Desktop Kasir berbasis C# Windows Forms |
 
-#### 2.3 Mobile — Jeffrey
+Ketiga anggota perlu menyelaraskan nama field, format data, alamat API, dan aturan proses agar seluruh aplikasi menggunakan data yang sama. Pembagian tugas ini menjelaskan penanggung jawab pekerjaan, bukan jenis pengguna aplikasi.
 
-- [ ] Membuat halaman Login Mobile.
-- [ ] Integrasi endpoint login.
-- [ ] Penyimpanan session/token sesuai platform.
-- [ ] Protected navigation.
-- [ ] Membatasi fitur berdasarkan role SPG.
-- [ ] Logout.
-- [ ] Penanganan token/session expired.
-- [ ] Loading dan error notification.
-- [ ] Pengujian login dan authorization SPG.
+## 6. Struktur data yang tersedia
 
-#### 2.4 Desktop — Calvin
+Database saat ini memiliki empat tabel utama:
 
-- [ ] Membuat halaman Login Desktop.
-- [ ] Integrasi endpoint login.
-- [ ] Penyimpanan session/token sesuai kebutuhan aplikasi.
-- [ ] Protected menu/screen.
-- [ ] Membatasi fitur berdasarkan role KASIR.
-- [ ] Logout.
-- [ ] Penanganan token/session expired.
-- [ ] Loading dan error notification.
-- [ ] Pengujian login dan authorization KASIR.
+| Tabel | Kegunaan |
+|---|---|
+| `produk` | Menyimpan SKU, nama, kategori, warna, ukuran, harga, stok, dan status produk |
+| `pelanggan` | Menyimpan nama, nomor telepon, dan alamat pelanggan |
+| `penjualan` | Menyimpan nomor transaksi, pelanggan, tanggal, metode pembayaran, status, total, dan jumlah bayar |
+| `penjualan_detail` | Menyimpan produk, jumlah, harga satuan saat transaksi, dan subtotal |
 
-#### 2.5 Integration & Security Testing — Tim
+Tabel akun pengguna dan pesanan sementara belum ditambahkan. Penambahannya perlu dilakukan setelah rancangan login dan alur pesanan disepakati serta diselaraskan dengan database yang sudah ada.
 
-- [ ] ADMIN dapat login melalui Web.
-- [ ] SPG dapat login melalui Mobile.
-- [ ] KASIR dapat login melalui Desktop.
-- [ ] Role yang salah ditolak pada client yang tidak sesuai.
-- [ ] Endpoint protected menolak request tanpa token.
-- [ ] Endpoint protected menolak role yang tidak memiliki hak akses.
-- [ ] Credential salah ditolak.
-- [ ] Token/session expired ditangani dengan benar.
-- [ ] Logout mengakhiri akses client.
-- [ ] Tidak ada password plaintext di database.
-- [ ] Tidak ada public registration yang dapat membuat ADMIN.
-- [ ] Loading, success, dan error notification tersedia pada aktivitas auth.
-- [ ] Regression test untuk Produk, Pelanggan, dan Penjualan.
+## 7. Pengembangan berikutnya
 
-## 6. Matriks Akses Awal
+### Tahap 1 — Melengkapi Web Admin dan server API
 
-| Fitur/Client | ADMIN | SPG | KASIR |
-|---|:---:|:---:|:---:|
-| Web Admin | ✓ | — | — |
-| Mobile | — | ✓ | — |
-| Desktop Kasir | — | — | ✓ |
-| Login | ✓ | ✓ | ✓ |
-| Logout | ✓ | ✓ | ✓ |
-| Manajemen akun | ✓ | — | — |
-| Produk | sesuai hak akses | sesuai hak akses | sesuai hak akses |
-| Pelanggan | sesuai hak akses | sesuai hak akses | sesuai hak akses |
-| Penjualan | sesuai hak akses | sesuai hak akses | sesuai hak akses |
+- [x] API Produk tersedia.
+- [x] API Pelanggan tersedia.
+- [x] API Penjualan dan Penjualan Detail tersedia.
+- [x] Web Admin terhubung dengan API untuk Produk, Pelanggan, dan Penjualan.
+- [x] Dashboard dan Laporan menggunakan data transaksi dari aplikasi.
+- [ ] Melakukan pengujian ulang seluruh proses pada lingkungan tim dan mencatat hasilnya.
 
-Matriks endpoint final harus mengikuti kontrak API dan hasil pengujian authorization. Jangan menganggap akses frontend sebagai satu-satunya lapisan keamanan; keputusan akses wajib diterapkan di REST API.
+### Tahap 2 — Login dan hak akses pengguna
 
-## 7. Prinsip Authentication & Authorization
+- [ ] Menambahkan data akun pengguna pada database.
+- [ ] Membuat proses login untuk Admin, SPG, dan Kasir.
+- [ ] Menambahkan pemeriksaan hak akses pada server API.
+- [ ] Menyediakan pengelolaan akun oleh Admin.
+- [ ] Menghubungkan login pada Web Admin.
+- [ ] Menghubungkan login pada Mobile SPG.
+- [ ] Menghubungkan login pada Desktop Kasir.
+- [ ] Menguji pengguna yang berhak dan tidak berhak mengakses setiap fungsi.
 
-- Authentication menentukan identitas pengguna.
-- Authorization menentukan hak akses pengguna setelah login.
-- Client tidak boleh mengakses SQLite secara langsung.
-- Endpoint yang bersifat internal harus dilindungi middleware.
-- Role pengguna tidak boleh ditentukan bebas oleh public registration.
-- Password tidak boleh disimpan sebagai plaintext.
-- Token/session tidak boleh dimasukkan ke source code.
-- Secret dan credential development harus menggunakan environment configuration.
-- Error authentication/authorization harus memberikan informasi yang cukup untuk client tetapi tidak membocorkan credential atau secret.
+Ketentuan yang sudah disepakati: tidak ada pendaftaran akun secara bebas. Akun dibuat dan dikelola oleh Admin. Cara membuat akun Admin pertama serta rincian teknis token/sesi masih perlu ditetapkan sebelum implementasi.
 
-## 8. Urutan Implementasi Phase 2
+### Tahap 3 — Pesanan sementara untuk SPG dan Kasir
 
-1. Finalisasi kontrak authentication API dan role.
-2. Database users dan konfigurasi authentication.
-3. Backend login + JWT + middleware.
-4. Backend authorization dan protected endpoint.
-5. Pengujian backend melalui Postman.
-6. Integrasi Web.
-7. Integrasi Mobile.
-8. Integrasi Desktop.
-9. Cross-platform authorization testing.
-10. Regression testing fitur existing.
-11. Dokumentasi dan update status README.
+- [ ] Menambahkan penyimpanan pesanan sementara tanpa mengubah stok.
+- [ ] Menyediakan fungsi SPG untuk membuat, mengubah, dan mengirim pesanan sementara.
+- [ ] Menyediakan daftar pesanan masuk untuk Kasir.
+- [ ] Menyediakan fungsi Kasir untuk memeriksa dan memproses pesanan.
+- [ ] Memeriksa kembali harga dan stok sebelum transaksi resmi dibuat.
+- [ ] Mencegah satu pesanan dibuat menjadi lebih dari satu transaksi resmi.
 
-## 9. Definition of Done
+### Tahap 4 — Aplikasi Mobile dan Desktop
 
-Fitur tidak boleh diberi status selesai hanya karena UI sudah dibuat.
+- [ ] Mengembangkan Mobile SPG menggunakan React Native + TypeScript.
+- [ ] Mengembangkan Desktop Kasir menggunakan C# Windows Forms.
+- [ ] Menghubungkan kedua aplikasi ke server API yang sama.
+- [ ] Memastikan data pelanggan, produk, pesanan, transaksi, dan stok tetap konsisten antar aplikasi.
 
-Sebuah fitur authentication/authorization dinyatakan selesai apabila:
+### Tahap 5 — Pengujian akhir
 
-- implementasi source code selesai;
-- client terhubung ke REST API;
-- valid credential berhasil;
-- invalid credential ditolak;
-- role yang sesuai dapat mengakses fitur;
-- role yang tidak sesuai ditolak;
-- protected endpoint diuji langsung pada API;
-- loading/success/error state tersedia;
-- tidak menyimpan password plaintext;
-- tidak menambahkan credential/secret ke repository;
-- regression test fitur existing tidak rusak;
-- hasil pengujian dicatat;
-- dokumentasi diperbarui.
+- [ ] Menguji login dan hak akses setiap pengguna.
+- [ ] Menguji pembuatan dan pengiriman pesanan sementara.
+- [ ] Menguji pemrosesan pesanan oleh Kasir.
+- [ ] Menguji perubahan harga dan ketersediaan stok.
+- [ ] Menguji penyimpanan transaksi dan perubahan stok.
+- [ ] Menguji pembatalan transaksi sesuai aturan.
+- [ ] Menguji kembali fitur Produk, Pelanggan, Penjualan, Dashboard, dan Laporan.
 
-## 10. Status Phase 2
+## 8. Hal yang perlu diputuskan sebelum implementasi
 
-**Status: Planned**
+Beberapa rincian belum ditetapkan secara final dan tidak boleh dianggap sudah berjalan:
 
-- [ ] Authentication API
-- [ ] Authorization middleware
-- [ ] User management
-- [ ] Web authentication
-- [ ] Mobile authentication
-- [ ] Desktop authentication
-- [ ] Protected endpoints
-- [ ] Forgot/reset password
-- [ ] Loading & notification
-- [ ] Cross-platform testing
-- [ ] Regression testing
-- [ ] Dokumentasi final
+- Apakah login menggunakan username saja atau dapat menggunakan email.
+- Masa berlaku token dan cara mengakhiri sesi login dari server.
+- Cara aman menyimpan token pada Web, Mobile, dan Desktop.
+- Rincian hak Admin, SPG, dan Kasir untuk setiap operasi data pelanggan.
+- Nama status dan aturan perubahan status pesanan sementara.
+- Kebijakan ketika harga berubah sebelum pesanan diselesaikan.
+- Kebijakan pembatalan dan batas waktu pesanan sementara.
 
-## 11. Aturan Development
+## 9. Aturan pengembangan repository
 
-- Perubahan fitur harus mengikuti kontrak API/database.
-- Setiap fitur harus diuji sebelum ditandai selesai.
-- Perubahan schema harus diselaraskan dengan API dan client.
-- Jangan mengubah behavior bisnis yang sudah berjalan tanpa mencatat dampaknya.
-- Jangan commit credential, password, JWT secret, atau file `.env`.
-- Perubahan besar sebaiknya dikerjakan pada branch fitur dan digabungkan setelah review/testing.
-- README diperbarui setelah status fitur benar-benar sesuai kondisi source code.
+- Kerjakan fitur pada branch tersendiri, bukan langsung di `main`.
+- Pisahkan perubahan berdasarkan fitur agar mudah diperiksa.
+- Pastikan file hasil build, cache, dan file rahasia tidak ikut di-commit.
+- Buat Pull Request ke `main` dan periksa perubahannya sebelum digabungkan.
+- Perbarui dokumentasi jika alamat API, bentuk data, atau alur proses berubah.
+- Tandai fitur selesai hanya setelah implementasi dan pengujiannya benar-benar dilakukan.
 
-## 12. Catatan
+## 10. Dokumen teknis
 
-README ini adalah roadmap kerja tim, bukan bukti bahwa seluruh checklist sudah diimplementasikan. Status checklist harus mengikuti kondisi source code dan hasil pengujian aktual.
+- [Kontrak API](docs/api-contract.md)
+- [Kontrak Database](docs/database-contract.md)
+- [Kontrak Login dan Hak Akses](docs/authentication-contract.md)
 
-Fitur hanya boleh ditandai selesai setelah diimplementasikan dan diuji oleh tim.
+README ini menjelaskan gambaran proyek dan status pengembangannya. Rincian field database dan request/response API dijelaskan pada dokumen teknis masing-masing.

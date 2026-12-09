@@ -1,6 +1,6 @@
 # Kontrak API — BeYou Prestige Apparel
 
-> **Status: IMPLEMENTATION SNAPSHOT.** Dokumen ini merekam kontrak dan perilaku endpoint yang ditemukan pada source code repository `linepur3/BeYou-Aja---PBAD`, branch `main`. Pembaruan terakhir memverifikasi kontrak Web hingga commit `5b8cf2a1636850e51aa0fce4f87cfc1340cfb941`. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
+> **Status: KONDISI IMPLEMENTASI + RANCANGAN PENGEMBANGAN.** Bagian 1–10 menjelaskan API yang tersedia pada repository `linepur3/BeYou-Aja---PBAD`, branch `main`, commit `746bb86` (9 Desember 2026). Bagian 11–14 menjelaskan kebutuhan login, hak akses, dan pesanan sementara yang belum tersedia pada source code. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
 
 ## 1. Tujuan dan arsitektur
 
@@ -8,9 +8,8 @@
 - Web Admin menggunakan REST API melalui `web/src/productApi.ts`, `web/src/customerApi.ts`, dan `web/src/salesApi.ts` untuk modul Produk, Pelanggan, dan Penjualan.
 - Modul Penjualan Web memuat daftar melalui `GET /api/penjualan`, meminta detail per transaksi melalui `GET /api/penjualan/:id`, membuat transaksi melalui `POST /api/penjualan`, dan mengubah status melalui `PATCH /api/penjualan/:id/status`.
 - Data penjualan ditampilkan dari state aplikasi yang bersumber dari API; objek transaksi sementara pada form hanya menjadi payload sebelum dikirim ke API, bukan penyimpanan demo/localStorage.
-- Kode Mobile dan Desktop tidak termasuk dalam snapshot ini. Dokumen ini tidak menyatakan bahwa kedua client sudah terintegrasi.
-- Kode Mobile dan Desktop tidak termasuk dalam snapshot ini. Dokumen ini tidak menyatakan bahwa kedua client sudah terintegrasi.
-- Client tidak mengakses file SQLite secara langsung.
+- Source code Mobile dan Desktop belum termasuk dalam repository yang diperiksa, sehingga integrasi kedua aplikasi belum dapat dinyatakan tersedia.
+- Aplikasi tidak mengakses file SQLite secara langsung.
 
 ## 2. Konvensi umum
 
@@ -21,7 +20,7 @@
 - ID disimpan sebagai `TEXT` dan dibuat oleh server menggunakan UUID.
 - Nominal uang dikirim sebagai integer rupiah.
 - `is_aktif` dikirim sebagai Boolean JSON, meskipun disimpan sebagai integer `0` atau `1` di SQLite.
-- Server menghitung total dan subtotal penjualan dari harga produk di database. Client tidak mengirim harga satuan atau subtotal.
+- Server menghitung total dan subtotal penjualan dari harga produk di database. Aplikasi tidak mengirim harga satuan atau subtotal.
 - Untuk request Penjualan, implementasi saat ini mewajibkan client mengirim `tanggal_penjualan` dan `status`.
 
 ### 2.2 Format response sukses
@@ -457,18 +456,18 @@ Berdasarkan `server/src/sql_scripts/init.sql` dan konfigurasi database:
 | Penjualan | 409 | `INVALID_STATUS_TRANSITION` | Transisi status tidak diizinkan |
 | Penjualan | 409 | `PRODUCT_RESTORE_FAILED` | Produk tidak ditemukan saat stok dikembalikan |
 
-## 8. Status integrasi Web saat snapshot
+## 8. Status integrasi Web saat diperiksa
 
 | Bagian Web | Kondisi |
 |---|---|
 | Produk | Menggunakan `web/src/productApi.ts` untuk operasi API Produk |
 | Pelanggan | Menggunakan `web/src/customerApi.ts` untuk GET, POST, PUT, DELETE |
 | Penjualan | Menggunakan `web/src/salesApi.ts` untuk GET daftar/detail, POST, dan PATCH status |
-| Dashboard dan Reports | Menggunakan state penjualan yang dimuat dari API oleh `App.tsx` |
+| Dashboard dan Laporan | Menggunakan state penjualan yang dimuat dari API oleh `App.tsx` |
 | Data demo penjualan | Tidak ditemukan mekanisme `localStorage`/`demoStorage` untuk penjualan pada source Web yang diperiksa |
-| Mobile/Desktop | Tidak dinilai dalam snapshot ini |
+| Mobile/Desktop | Belum diperiksa karena source code aplikasinya belum tersedia pada repository |
 
-Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data input UI, bukan data demo yang dipakai sebagai sumber daftar/riwayat transaksi. Status ini diverifikasi dari integrasi source Web; pengujian runtime tetap perlu dijalankan di environment lokal tim.
+Keranjang pada form Web hanya berada sementara di tampilan aplikasi. Sebelum `POST /api/penjualan`, data tersebut belum disimpan di server dan belum dapat dilihat oleh Mobile SPG atau Desktop Kasir. Keranjang ini berbeda dari pesanan sementara yang nantinya dibuat dan disimpan oleh SPG melalui Mobile. Objek transaksi yang dibentuk form merupakan data input, bukan data demo untuk daftar/riwayat transaksi. Status integrasi ini diperiksa dari source Web; pengujian runtime tetap perlu dijalankan di environment lokal tim.
 
 ## 9. Keterbatasan yang ditemukan
 
@@ -480,7 +479,7 @@ Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data
 6. Transaksi `Selesai` masih dapat dibatalkan dan stok dikembalikan.
 7. Data Penjualan Web perlu diuji bersama API yang aktif di environment tim; inspeksi source menunjukkan pemanggilan REST API, bukan fallback data demo/localStorage.
 
-Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integrasi, dan pembaruan dokumen. Snapshot ini bukan persetujuan bahwa perilaku tersebut merupakan rancangan bisnis final.
+Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integrasi, dan pembaruan dokumen. Catatan kondisi ini bukan berarti perilaku tersebut sudah disepakati sebagai alur bisnis akhir.
 
 ## 10. Checklist pengujian
 
@@ -494,7 +493,146 @@ Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integras
 - [x] Penjualan: header, detail, dan pengurangan stok atomik.
 - [x] Penjualan: transisi status, pembatalan, serta pencegahan pengembalian stok dua kali.
 - [x] Semua endpoint: format JSON sukses/error dan HTTP status sesuai dokumentasi.
-- [ ] Web: regression test runtime integrasi Produk, Pelanggan, dan Penjualan pada environment tim. Source code menunjukkan client API tersedia, tetapi hasil runtime belum dibuktikan oleh pembaruan dokumen ini.
+- [ ] Web: uji ulang integrasi Produk, Pelanggan, dan Penjualan pada environment tim. Kode aplikasi menunjukkan pemanggilan API tersedia, tetapi hasil uji runtime belum dicatat dalam dokumen ini.
 
 ---
-Dokumen ini mencerminkan source code backend dan Web pada branch serta commit dasar yang disebutkan di bagian status. Perbarui snapshot dan lakukan pengujian ulang setiap kali perilaku endpoint berubah.
+Bagian 1–10 mencerminkan source code backend dan Web pada branch serta commit dasar yang disebutkan di bagian status. Bagian 11–14 merupakan rancangan pengembangan dan belum mencerminkan alamat API atau struktur database yang aktif. Perbarui catatan ini dan lakukan pengujian ulang setiap kali perilaku endpoint berubah.
+
+
+## 11. Login dan hak akses pengguna
+
+> **Status: BELUM DIIMPLEMENTASIKAN.** Pada source code saat ini belum ada tabel akun, endpoint login, token, ataupun pemeriksaan hak akses. Seluruh endpoint Produk, Pelanggan, dan Penjualan yang tercantum pada bagian sebelumnya masih dapat dipanggil tanpa login.
+
+### 11.1 Jenis pengguna
+
+| Pengguna | Aplikasi utama | Kegiatan utama |
+|---|---|---|
+| `ADMIN` | Web Admin | Mengelola data produk/pelanggan, memantau transaksi dan laporan, serta mengelola akun |
+| `SPG` | Mobile SPG | Melihat produk, membantu pelanggan, dan mengirim pesanan sementara |
+| `KASIR` | Desktop Kasir | Memeriksa pesanan, membuat transaksi resmi, memproses pembayaran, dan mencetak nota |
+
+### 11.2 Alamat API login yang diusulkan
+
+Alamat berikut merupakan rancangan, bukan endpoint yang sudah tersedia.
+
+| Method | Alamat | Fungsi |
+|---|---|---|
+| POST | `/api/auth/login` | Memeriksa username dan password, lalu mengembalikan token dan informasi pengguna |
+| GET | `/api/auth/me` | Mengambil informasi pengguna yang sedang login |
+| POST | `/api/auth/logout` | Mengakhiri sesi login |
+
+Contoh request login jika username dipilih sebagai nama yang digunakan untuk login:
+
+~~~json
+{
+  "username": "nama-pengguna",
+  "password": "password"
+}
+~~~
+
+Penggunaan username sebagai nama login masih perlu disepakati. Contoh ini belum menjadi kontrak final.
+
+Contoh response sukses:
+
+~~~json
+{
+  "success": true,
+  "data": {
+    "access_token": "<token>",
+    "token_type": "Bearer",
+    "user": {
+      "id_user": "<id-pengguna>",
+      "username": "nama-pengguna",
+      "nama_lengkap": "Nama Pengguna",
+      "role": "ADMIN"
+    }
+  }
+}
+~~~
+
+Field dan cara kerja token masih perlu disepakati bersama penanggung jawab backend sebelum digunakan oleh Web, Mobile, dan Desktop.
+
+### 11.3 Pengelolaan akun
+
+Akun dibuat dan dikelola oleh Admin. Tidak ada pendaftaran akun secara bebas. Alamat API untuk melihat, menambah, mengubah, menonaktifkan, dan mengatur ulang password akun belum ditetapkan.
+
+Server tidak boleh mengembalikan password atau password hash dalam response. Password harus disimpan dalam bentuk hash.
+
+### 11.4 Aturan hak akses
+
+- Admin menggunakan Web Admin untuk pengelolaan dan pemantauan.
+- SPG menggunakan Mobile untuk membantu pelanggan dan membuat/mengirim pesanan sementara.
+- Kasir menggunakan Desktop untuk memeriksa pesanan dan menyelesaikan transaksi resmi.
+- Server API harus memeriksa hak akses setiap request. Menyembunyikan tombol atau halaman di aplikasi tidak cukup.
+- Rincian izin setiap operasi Pelanggan dan Penjualan perlu disepakati sebelum diterapkan.
+
+## 12. Pesanan sementara dari SPG
+
+> **Status: BELUM DIIMPLEMENTASIKAN.** Database saat ini belum memiliki tabel pesanan sementara dan server belum memiliki alamat API untuk membuat atau mengirim pesanan tersebut.
+
+### 12.1 Alur yang direncanakan
+
+1. SPG memilih pelanggan dan produk melalui Mobile.
+2. SPG mencatat produk serta jumlah yang diminta pelanggan ke pesanan sementara.
+3. SPG mengirim pesanan tersebut kepada Kasir.
+4. Kasir melihat pesanan yang masuk dan mulai memprosesnya.
+5. Kasir memeriksa kembali harga dan stok yang tersedia. Jika harga berubah dari informasi pada saat pesanan dibuat, perubahan perlu dikonfirmasi kepada pelanggan.
+6. Setelah disetujui, Kasir mencatat transaksi resmi dan memproses pembayaran.
+7. Server menyimpan transaksi beserta detail dan mengurangi stok.
+
+Pesanan sementara bukan transaksi penjualan resmi, tidak dihitung sebagai omzet, dan tidak mengurangi stok.
+
+### 12.2 Alamat API yang perlu dibuat
+
+Berikut nama alamat API yang dapat digunakan sebagai rancangan awal. Nama dan bentuk request/response final harus diperiksa bersama sebelum mulai diimplementasikan.
+
+| Method | Alamat yang diusulkan | Kegiatan |
+|---|---|---|
+| POST | \`/api/pesanan-sementara\` | SPG membuat pesanan sementara |
+| GET | \`/api/pesanan-sementara\` | SPG, Kasir, atau Admin melihat pesanan sesuai hak akses |
+| GET | \`/api/pesanan-sementara/:id\` | Melihat detail satu pesanan |
+| PATCH | \`/api/pesanan-sementara/:id\` | SPG memperbarui pesanan sebelum dikirim |
+| POST | \`/api/pesanan-sementara/:id/kirim\` | SPG mengirim pesanan kepada Kasir |
+| POST | \`/api/pesanan-sementara/:id/ambil\` | Kasir mulai menangani pesanan |
+| POST | \`/api/pesanan-sementara/:id/selesaikan\` | Kasir membuat transaksi resmi dari pesanan yang telah diperiksa |
+| POST | \`/api/pesanan-sementara/:id/batalkan\` | Membatalkan pesanan sesuai hak akses dan aturan status |
+
+Semua alamat di atas belum tersedia pada server saat ini. Nama endpoint dan bentuk request/response perlu ditetapkan bersama sebelum implementasi.
+
+### 12.3 Aturan penyelesaian transaksi
+
+- Server memeriksa kembali produk, harga, dan stok saat Kasir menyelesaikan transaksi.
+- Harga yang tersimpan pada pesanan sementara hanya menjadi informasi saat pesanan dibuat. Harga transaksi mengikuti data produk yang berlaku saat transaksi diselesaikan.
+- Perubahan harga harus disampaikan dan dikonfirmasi kepada pelanggan sebelum transaksi disimpan.
+- Pesanan sementara tidak boleh mengurangi stok.
+- Pengurangan stok terjadi ketika transaksi resmi berhasil disimpan.
+- Satu pesanan sementara hanya boleh menghasilkan satu transaksi resmi.
+- Penyimpanan transaksi, detail, perubahan status pesanan, dan pengurangan stok harus dilakukan sebagai satu proses database. Jika salah satu bagian gagal, seluruh proses dibatalkan.
+
+## 13. Perbedaan kondisi saat ini dan alur pengembangan berikutnya
+
+| Bagian | Yang tersedia saat ini | Yang akan dikembangkan |
+|---|---|---|
+| Pencatatan transaksi | Petugas membuat transaksi langsung melalui Web Admin | Kasir menyelesaikan transaksi dari pesanan yang dikirim SPG |
+| Aplikasi SPG | Belum tersedia | Mobile untuk membuat dan mengirim pesanan sementara |
+| Aplikasi Kasir | Belum tersedia | Desktop untuk memeriksa pesanan dan menyelesaikan transaksi |
+| Pesanan sementara | Belum tersedia | Disimpan di database dan dapat dilihat oleh Kasir |
+| Pengurangan stok | Ketika `POST /api/penjualan` berhasil | Ketika transaksi resmi selesai dibuat dari pesanan |
+| Login dan hak akses | Belum tersedia | Login untuk Admin, SPG, dan Kasir serta pembatasan akses melalui server |
+
+Perilaku API Penjualan yang sudah berjalan tidak boleh dianggap sama dengan alur pesanan sementara. Perubahan menuju alur baru perlu diimplementasikan dan diuji.
+
+## 14. Hal yang perlu dipastikan sebelum pengembangan
+
+1. Nama dan bentuk status pesanan sementara.
+2. Apakah data pelanggan harus dipilih saat pesanan dibuat atau dapat dilengkapi sebelum dikirim.
+3. Cara menampilkan dan mengonfirmasi perubahan harga.
+4. Siapa yang boleh membatalkan pesanan dan pada tahap apa.
+5. Apakah pesanan memiliki batas waktu sebelum kedaluwarsa.
+6. Rincian hak akses Admin, SPG, dan Kasir pada setiap operasi API.
+7. Cara kerja token, masa berlaku, dan logout.
+
+Bagian 11–14 adalah rancangan untuk pengembangan berikutnya. Bagian tersebut bukan dokumentasi fitur yang sudah tersedia. Bagian 1–10 tetap menjelaskan perilaku API yang ditemukan pada source code saat ini.
+
+---
+Dokumen ini membedakan perilaku API yang sudah tersedia dari kebutuhan pengembangan berikutnya. Perbarui bagian implementasi setelah alamat API, field, atau aturan proses benar-benar berubah dan telah diuji.
