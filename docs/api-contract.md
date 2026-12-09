@@ -576,7 +576,7 @@ Server tidak boleh mengembalikan password atau password hash dalam response. Pas
 2. SPG mencatat produk serta jumlah yang diminta pelanggan ke pesanan sementara.
 3. SPG mengirim pesanan tersebut kepada Kasir.
 4. Kasir melihat pesanan yang masuk dan mulai memprosesnya.
-5. Kasir memeriksa kembali harga dan stok yang tersedia. Jika harga berubah dari informasi pada saat pesanan dibuat, perubahan perlu dikonfirmasi kepada pelanggan.
+5. Kasir memeriksa kembali harga dan stok yang tersedia. Jika harga berubah dari informasi pada saat pesanan dibuat, Kasir perlu menyampaikan perbedaan tersebut kepada pelanggan. Apakah persetujuan pelanggan wajib diminta dan bagaimana persetujuan itu dicatat masih perlu disepakati.
 6. Setelah disetujui, Kasir mencatat transaksi resmi dan memproses pembayaran.
 7. Server menyimpan transaksi beserta detail dan mengurangi stok.
 
@@ -603,7 +603,7 @@ Semua alamat di atas belum tersedia pada server saat ini. Nama endpoint dan bent
 
 - Server memeriksa kembali produk, harga, dan stok saat Kasir menyelesaikan transaksi.
 - Harga yang tersimpan pada pesanan sementara hanya menjadi informasi saat pesanan dibuat. Harga transaksi mengikuti data produk yang berlaku saat transaksi diselesaikan.
-- Perubahan harga harus disampaikan dan dikonfirmasi kepada pelanggan sebelum transaksi disimpan.
+- Jika harga berubah, perbedaan harga perlu disampaikan kepada pelanggan. Cara meminta dan mencatat persetujuan pelanggan harus disepakati sebelum alur ini diimplementasikan.
 - Pesanan sementara tidak boleh mengurangi stok.
 - Pengurangan stok terjadi ketika transaksi resmi berhasil disimpan.
 - Satu pesanan sementara hanya boleh menghasilkan satu transaksi resmi.
@@ -626,7 +626,7 @@ Perilaku API Penjualan yang sudah berjalan tidak boleh dianggap sama dengan alur
 
 1. Nama dan bentuk status pesanan sementara.
 2. Apakah data pelanggan harus dipilih saat pesanan dibuat atau dapat dilengkapi sebelum dikirim.
-3. Cara menampilkan dan mengonfirmasi perubahan harga.
+3. Apakah perubahan harga memerlukan persetujuan pelanggan dan bagaimana persetujuan tersebut dicatat.
 4. Siapa yang boleh membatalkan pesanan dan pada tahap apa.
 5. Apakah pesanan memiliki batas waktu sebelum kedaluwarsa.
 6. Rincian hak akses Admin, SPG, dan Kasir pada setiap operasi API.
