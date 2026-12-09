@@ -463,11 +463,11 @@ Berdasarkan `server/src/sql_scripts/init.sql` dan konfigurasi database:
 | Produk | Menggunakan `web/src/productApi.ts` untuk operasi API Produk |
 | Pelanggan | Menggunakan `web/src/customerApi.ts` untuk GET, POST, PUT, DELETE |
 | Penjualan | Menggunakan `web/src/salesApi.ts` untuk GET daftar/detail, POST, dan PATCH status |
-| Dashboard dan Reports | Menggunakan state penjualan yang dimuat dari API oleh `App.tsx` |
+| Dashboard dan Laporan | Menggunakan state penjualan yang dimuat dari API oleh `App.tsx` |
 | Data demo penjualan | Tidak ditemukan mekanisme `localStorage`/`demoStorage` untuk penjualan pada source Web yang diperiksa |
 | Mobile/Desktop | Belum diperiksa karena source code aplikasinya belum tersedia pada repository |
 
-Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data input UI, bukan data demo yang dipakai sebagai sumber daftar/riwayat transaksi. Status ini diverifikasi dari integrasi source Web; pengujian runtime tetap perlu dijalankan di environment lokal tim.
+Keranjang pada form Web hanya berada sementara di tampilan aplikasi. Sebelum `POST /api/penjualan`, data tersebut belum disimpan di server dan belum dapat dilihat oleh Mobile SPG atau Desktop Kasir. Keranjang ini berbeda dari pesanan sementara yang nantinya dibuat dan disimpan oleh SPG melalui Mobile. Objek transaksi yang dibentuk form merupakan data input, bukan data demo untuk daftar/riwayat transaksi. Status integrasi ini diperiksa dari source Web; pengujian runtime tetap perlu dijalankan di environment lokal tim.
 
 ## 9. Keterbatasan yang ditemukan
 
