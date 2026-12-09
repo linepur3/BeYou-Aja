@@ -11,7 +11,7 @@ Tabel ini menyimpan akun Admin, SPG, dan Kasir.
 | Kolom | Tipe data | Aturan/kegunaan |
 |---|---|---|
 | `id_pengguna` | TEXT | Primary key; ID unik yang dibuat server |
-| `username` | TEXT | Wajib dan unik; digunakan untuk login |
+| `username` | TEXT | Wajib dan unik; nama pengguna. Penggunaannya sebagai identifier login masih perlu disepakati |
 | `nama_pengguna` | TEXT | Wajib; nama pengguna |
 | `password_hash` | TEXT | Wajib; hasil pengamanan password, bukan password asli |
 | `role` | TEXT | Wajib; salah satu dari `ADMIN`, `SPG`, atau `KASIR` |
