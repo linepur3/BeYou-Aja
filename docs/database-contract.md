@@ -6,7 +6,8 @@ Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada d
 
 ## Aturan umum
 - Database bersama: SQLite.
-- PK/FK bertipe `TEXT` karena ID berupa kode alfanumerik yang dibuat API.
+- Kolom ID dan relasi menggunakan tipe `TEXT`.
+- **PK (Primary Key/Kunci Utama)** adalah kolom ID unik untuk setiap baris data. **FK (Foreign Key/Kunci Relasi)** menghubungkan data pada satu tabel dengan data di tabel lain.
 - Harga dan nominal transaksi bertipe `INTEGER` dalam rupiah bulat.
 - `tanggal_penjualan` disimpan sebagai teks ISO 8601.
 - Satu baris Produk merepresentasikan satu SKU/kombinasi model, warna, dan ukuran.
