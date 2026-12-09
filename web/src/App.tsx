@@ -98,6 +98,7 @@ export default function App() {
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
   const [productDeleteRequest, setProductDeleteRequest] = useState<{ ids: string[]; bulk: boolean } | null>(null);
+  const [productEditConfirmationOpen, setProductEditConfirmationOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -154,7 +155,7 @@ export default function App() {
 
   const notify = (message: string) => {
     setToast(message);
-    window.setTimeout(() => setToast(""), 2800);
+    window.setTimeout(() => setToast(""), 3500);
   };
 
   const showSidebarTooltip = (label: string, target: HTMLButtonElement) => {
@@ -292,12 +293,18 @@ export default function App() {
   };
 
   const createSale = async (sale: Sale, newCustomer?: SaleCustomer): Promise<Sale> => {
+    if (sale.status === "Dibatalkan") {
+      throw new Error("Transaksi baru tidak boleh berstatus Dibatalkan.");
+    }
+
     let customerId = sale.customerId;
+
     if (newCustomer) {
       const createdCustomer = await createCustomer(newCustomer);
       customerId = createdCustomer.id;
       await reloadCustomers();
     }
+
     const created = await createApiSale(
       customerId,
       sale.method,
@@ -306,6 +313,7 @@ export default function App() {
       sale.date,
       sale.lines,
     );
+
     await Promise.all([reloadSales(), reloadProducts()]);
     return created;
   };
@@ -347,6 +355,7 @@ export default function App() {
   const closeProductModal = () => {
     imageReadId.current += 1;
     setModalOpen(false);
+    setProductEditConfirmationOpen(false);
     setImagePreview(null);
   };
 
@@ -390,24 +399,13 @@ export default function App() {
     setScreen("sales");
   };
 
-  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const sku = form.sku.trim().toUpperCase();
-    const name = form.nama_produk.trim();
-    if (!sku || !name || !form.kategori || !form.warna.trim() || !form.ukuran.trim()) {
-      setFormError("Lengkapi semua informasi produk yang wajib diisi.");
-      return;
-    }
-    if (!Number.isInteger(form.harga_jual) || form.harga_jual < 0 || !Number.isInteger(form.stok) || form.stok < 0) {
-      setFormError("Harga dan stok harus berupa bilangan bulat minimal 0.");
-      return;
-    }
-
+  const persistProduct = async () => {
     setSavingProduct(true);
     setFormError("");
+
     const fields = {
-      sku,
-      nama_produk: name,
+      sku: form.sku.trim().toUpperCase(),
+      nama_produk: form.nama_produk.trim(),
       kategori: form.kategori,
       warna: form.warna.trim(),
       ukuran: form.ukuran.trim(),
@@ -418,34 +416,103 @@ export default function App() {
 
     try {
       let savedProduct: Product;
+
       if (editing) {
         savedProduct = await updateApiProduct(editing.id, fields);
+
         if (form.is_aktif !== editing.is_aktif) {
-          savedProduct = await updateProductStatus(editing.id, form.is_aktif);
+          savedProduct = await updateProductStatus(
+            editing.id,
+            form.is_aktif
+          );
         }
-        setProducts((current) => current.map((product) => product.id === savedProduct.id ? savedProduct : product));
-        notify("Perubahan produk disimpan.");
+
+        setProducts((current) =>
+          current.map((product) =>
+            product.id === savedProduct.id ? savedProduct : product
+          )
+        );
+
+        notify("Perubahan produk berhasil disimpan.");
       } else {
         savedProduct = await createApiProduct(fields);
+
         if (!form.is_aktif) {
-          savedProduct = await updateProductStatus(savedProduct.id, false);
+          savedProduct = await updateProductStatus(
+            savedProduct.id,
+            false
+          );
         }
+
         setProducts((current) => [savedProduct, ...current]);
         setPage(1);
+
         notify("Produk berhasil ditambahkan.");
       }
+
       setProductApiError(null);
       closeProductModal();
+
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Produk gagal disimpan ke server.");
+      setProductEditConfirmationOpen(false);
+
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : "Produk gagal disimpan ke server."
+      );
+
+    } finally {
+      setSavingProduct(false);
     }
-    setSavingProduct(false);
+  };
+
+  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const sku = form.sku.trim().toUpperCase();
+    const name = form.nama_produk.trim();
+
+    if (
+      !sku ||
+      !name ||
+      !form.kategori ||
+      !form.warna.trim() ||
+      !form.ukuran.trim()
+    ) {
+      setFormError("Lengkapi semua informasi produk yang wajib diisi.");
+      return;
+    }
+
+    if (
+      !Number.isInteger(form.harga_jual) ||
+      form.harga_jual < 0 ||
+      !Number.isInteger(form.stok) ||
+      form.stok < 0
+    ) {
+      setFormError("Harga dan stok harus berupa bilangan bulat minimal 0.");
+      return;
+    }
+
+    setFormError("");
+
+    if (editing) {
+      setProductEditConfirmationOpen(true);
+      return;
+    }
+
+    await persistProduct();
   };
 
   const toggleStatus = async (product: Product) => {
     try {
       const updatedProduct = await updateProductStatus(product.id, !product.is_aktif);
       setProducts((current) => current.map((item) => item.id === product.id ? updatedProduct : item));
+      notify(
+        updatedProduct.is_aktif
+          ? `${product.nama_produk} berhasil diaktifkan.`
+          : `${product.nama_produk} berhasil dinonaktifkan.`
+      );
       setProductApiError(null);
       if (product.is_aktif) {
         setSelectedProductIds((current) => current.filter((id) => id !== product.id));
@@ -771,6 +838,73 @@ export default function App() {
         </section>
       </div>}
 
+      {productEditConfirmationOpen && editing && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setProductEditConfirmationOpen(false);
+            }
+          }}
+        >
+          <section
+            className="product-modal confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="product-edit-confirm-title"
+          >
+            <div className="modal-header">
+              <div>
+                <span className="eyebrow">KONFIRMASI PERUBAHAN</span>
+
+                <h2 id="product-edit-confirm-title">
+                  Simpan perubahan produk?
+                </h2>
+
+                <p>
+                  Perubahan informasi produk {editing.nama_produk} akan
+                  disimpan ke database. Pastikan seluruh informasi sudah benar.
+                </p>
+              </div>
+
+              <button
+                className="icon-button modal-close"
+                type="button"
+                onClick={() => setProductEditConfirmationOpen(false)}
+                aria-label="Tutup"
+              >
+                <Icon name="close" size={19} />
+              </button>
+            </div>
+
+            <div className="modal-footer">
+              <span>Periksa kembali sebelum menyimpan.</span>
+
+              <div>
+                <button
+                  className="outline-button"
+                  type="button"
+                  onClick={() => setProductEditConfirmationOpen(false)}
+                  disabled={savingProduct}
+                >
+                  Kembali
+                </button>
+
+                <button
+                  className="primary-button"
+                  type="button"
+                  onClick={() => void persistProduct()}
+                  disabled={savingProduct}
+                >
+                  {savingProduct ? "Menyimpan..." : "Ya, simpan perubahan"}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
       {productDeleteRequest && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProductDeleteRequest(null); }}>
         <section className="product-modal confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="product-delete-title">
           <div className="modal-header">
@@ -799,8 +933,8 @@ export default function App() {
               <button className="outline-button" type="button" onClick={() => setProductDeleteRequest(null)}>Batal</button>
               {requestedProducts.length
                 ? <button className="danger-button" type="button" onClick={confirmProductDeletion}>
-                    <Icon name="trash" size={15} />Hapus
-                  </button>
+                  <Icon name="trash" size={15} />Hapus
+                </button>
                 : <button className="primary-button" type="button" onClick={() => setProductDeleteRequest(null)}>Mengerti</button>}
             </div>
           </div>
