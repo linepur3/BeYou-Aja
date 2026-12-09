@@ -508,7 +508,7 @@ Bagian 1–10 mencerminkan source code backend dan Web pada branch serta commit 
 | Pengguna | Aplikasi utama | Kegiatan utama |
 |---|---|---|
 | `ADMIN` | Web Admin | Mengelola data produk/pelanggan, memantau transaksi dan laporan, serta mengelola akun |
-| `SPG` | Mobile SPG | Melihat produk, membantu pelanggan, dan mengirim pesanan sementara |
+| `SPG` | Mobile SPG | Melihat produk, membantu pelanggan, memilih pelanggan yang sudah terdaftar atau menambahkan pelanggan baru, dan mengirim pesanan sementara |
 | `KASIR` | Desktop Kasir | Memeriksa pesanan, membuat transaksi resmi, memproses pembayaran, dan mencetak nota |
 
 ### 11.2 Alamat API login yang diusulkan
@@ -564,7 +564,7 @@ Server tidak boleh mengembalikan password atau password hash dalam response. Pas
 - SPG menggunakan Mobile untuk membantu pelanggan dan membuat/mengirim pesanan sementara.
 - Kasir menggunakan Desktop untuk memeriksa pesanan dan menyelesaikan transaksi resmi.
 - Server API harus memeriksa hak akses setiap request. Menyembunyikan tombol atau halaman di aplikasi tidak cukup.
-- Rincian izin setiap operasi Pelanggan dan Penjualan perlu disepakati sebelum diterapkan.
+- Admin bertanggung jawab mengelola data pelanggan. SPG boleh melihat dan memilih pelanggan yang sudah terdaftar serta menambahkan pelanggan baru untuk kebutuhan pesanan sementara.\n- SPG tidak mengubah atau menghapus data pelanggan yang sudah tersimpan.\n- Kasir memeriksa data pelanggan yang terhubung dengan pesanan dan tidak mengelola data master pelanggan.\n- Hak akses untuk operasi API lainnya tetap harus diperiksa oleh server.
 
 ## 12. Pesanan sementara dari SPG
 
@@ -572,7 +572,7 @@ Server tidak boleh mengembalikan password atau password hash dalam response. Pas
 
 ### 12.1 Alur yang direncanakan
 
-1. SPG memilih pelanggan dan produk melalui Mobile.
+1. SPG memilih pelanggan yang sudah terdaftar atau menambahkan data pelanggan baru melalui Mobile, kemudian memilih produk.
 2. SPG mencatat produk serta jumlah yang diminta pelanggan ke pesanan sementara.
 3. SPG mengirim pesanan tersebut kepada Kasir.
 4. Kasir melihat pesanan yang masuk dan mulai memprosesnya.
@@ -623,9 +623,8 @@ Semua alamat di atas belum tersedia pada server saat ini. Nama endpoint dan bent
 Perilaku API Penjualan yang sudah berjalan tidak boleh dianggap sama dengan alur pesanan sementara. Perubahan menuju alur baru perlu diimplementasikan dan diuji.
 
 ## 14. Hal yang perlu dipastikan sebelum pengembangan
-
 1. Nama dan bentuk status pesanan sementara.
-2. Apakah data pelanggan harus dipilih saat pesanan dibuat atau dapat dilengkapi sebelum dikirim.
+2. Tata cara koreksi data pelanggan yang sudah tersimpan apabila ditemukan kesalahan.
 3. Apakah perubahan harga memerlukan persetujuan pelanggan dan bagaimana persetujuan tersebut dicatat.
 4. Siapa yang boleh membatalkan pesanan dan pada tahap apa.
 5. Apakah pesanan memiliki batas waktu sebelum kedaluwarsa.

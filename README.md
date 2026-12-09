@@ -41,7 +41,7 @@ Sistem direncanakan memiliki tiga jenis pengguna:
 | Pengguna | Aplikasi utama | Tanggung jawab |
 |---|---|---|
 | **Admin** (`ADMIN`) | Web Admin | Mengelola data produk dan pelanggan, memantau transaksi, melihat laporan, serta mengelola akun pengguna |
-| **SPG** (`SPG`) | Mobile SPG | Melihat produk, membantu pelanggan memilih barang, membuat pesanan sementara, dan mengirimkannya kepada Kasir |
+| **SPG** (`SPG`) | Mobile SPG | Melihat produk, membantu pelanggan memilih barang, memilih pelanggan yang sudah terdaftar atau menambahkan pelanggan baru, membuat pesanan sementara, dan mengirimkannya kepada Kasir |
 | **Kasir** (`KASIR`) | Desktop Kasir | Memeriksa pesanan yang dikirim SPG, memastikan harga dan stok, mencatat transaksi resmi, menerima pembayaran, dan mencetak nota |
 
 Nama `ADMIN`, `SPG`, dan `KASIR` adalah kode peran yang akan digunakan sistem. Pengguna tidak memilih perannya sendiri saat login. Akun dibuat dan dikelola oleh Admin.
@@ -64,7 +64,7 @@ Pada implementasi saat ini, transaksi berstatus **Tertunda maupun Selesai sama-s
 ### 4.2 Alur yang disepakati untuk penggunaan Mobile SPG dan Desktop Kasir
 
 1. SPG membantu pelanggan memilih produk dan mencatat pilihan pelanggan melalui aplikasi Mobile.
-2. SPG memilih data pelanggan yang akan dilayani, lalu membuat **pesanan sementara** beserta produk dan jumlahnya. Cara menambahkan pelanggan baru melalui Mobile masih perlu disesuaikan dengan hak akses yang disepakati.
+2. SPG memilih pelanggan yang sudah terdaftar atau menambahkan data pelanggan baru melalui Mobile, lalu membuat **pesanan sementara** beserta produk dan jumlahnya.
 3. SPG mengirim pesanan sementara tersebut kepada Kasir.
 4. Kasir melihat daftar pesanan yang masuk melalui aplikasi Desktop dan mulai memproses pesanan.
 5. Kasir memeriksa kembali produk, harga, dan stok yang tersedia. Jika harga berbeda dari informasi saat pesanan dibuat, Kasir perlu menyampaikan perbedaan tersebut kepada pelanggan. Cara meminta dan mencatat persetujuan pelanggan masih perlu disepakati.
@@ -164,7 +164,7 @@ Beberapa rincian belum ditetapkan secara final dan tidak boleh dianggap sudah be
 - Apakah login menggunakan username saja atau dapat menggunakan email.
 - Masa berlaku token dan cara mengakhiri sesi login dari server.
 - Cara aman menyimpan token pada Web, Mobile, dan Desktop.
-- Rincian hak Admin, SPG, dan Kasir untuk setiap operasi data pelanggan.
+- Rincian izin untuk mengubah atau menghapus data pelanggan oleh SPG atau Kasir.
 - Nama status dan aturan perubahan status pesanan sementara.
 - Apakah perubahan harga memerlukan persetujuan pelanggan dan bagaimana persetujuan tersebut dicatat.
 - Kebijakan pembatalan dan batas waktu pesanan sementara.
