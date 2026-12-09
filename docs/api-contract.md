@@ -521,7 +521,7 @@ Alamat berikut merupakan rancangan, bukan endpoint yang sudah tersedia.
 | GET | `/api/auth/me` | Mengambil informasi pengguna yang sedang login |
 | POST | `/api/auth/logout` | Mengakhiri sesi login |
 
-Contoh request login:
+Contoh request login jika username dipilih sebagai identifier:
 
 ~~~json
 {
@@ -529,6 +529,8 @@ Contoh request login:
   "password": "password"
 }
 ~~~
+
+Penggunaan username sebagai identifier login masih perlu disepakati. Contoh ini belum menjadi kontrak final.
 
 Contoh response sukses:
 
