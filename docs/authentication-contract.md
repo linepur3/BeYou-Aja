@@ -30,10 +30,10 @@ Akun Admin pertama belum dapat dibuat melalui halaman manajemen akun karena belu
 
 ## 4. Alur login yang direncanakan
 
-Penggunaan username sebagai nama untuk login merupakan usulan awal. Tim masih perlu memastikan apakah pengguna cukup memakai username atau perlu identifier lain.
+Penggunaan username sebagai nama login merupakan usulan awal. Tim masih perlu memastikan apakah pengguna cukup memakai username atau dapat menggunakan email.
 
 1. Pengguna membuka aplikasi sesuai tugasnya.
-2. Pengguna mengisi identifier login yang disepakati dan password.
+2. Pengguna mengisi nama login yang disepakati dan password.
 3. Aplikasi mengirim data login ke server API.
 4. Server memeriksa akun, password, status akun, dan peran pengguna.
 5. Jika benar, server mengirim informasi pengguna dan token login.
@@ -55,7 +55,7 @@ Alamat berikut adalah rancangan untuk dibahas bersama, belum tersedia pada serve
 
 ### 5.1 Contoh request login
 
-Contoh bentuk request jika username dipilih sebagai identifier login:
+Contoh bentuk request jika username dipilih sebagai nama login:
 
 ~~~json
 {
@@ -119,7 +119,7 @@ Alamat API untuk fungsi tersebut belum ditetapkan. Server juga harus memastikan 
 Token digunakan sebagai bukti bahwa pengguna sudah login. Rencana awal adalah menggunakan token bertanda tangan (misalnya JWT) yang dikirim aplikasi pada request ke server API.
 
 Hal yang belum diputuskan:
-- apakah identifier login menggunakan username saja atau pilihan lain;
+- apakah nama login menggunakan username saja atau dapat menggunakan email;
 - berapa lama token berlaku;
 - apakah server perlu menyimpan catatan sesi agar token dapat langsung dicabut saat logout;
 - apakah pengguna harus login kembali saat token kedaluwarsa atau tersedia mekanisme perpanjangan sesi;
