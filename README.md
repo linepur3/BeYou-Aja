@@ -161,7 +161,7 @@ Ketentuan yang sudah disepakati: tidak ada pendaftaran akun secara bebas. Akun d
 
 Beberapa rincian belum ditetapkan secara final dan tidak boleh dianggap sudah berjalan:
 
-- Apakah login menggunakan username saja atau identifier lain.
+- Apakah login menggunakan username saja atau dapat menggunakan email.
 - Masa berlaku token dan cara mengakhiri sesi login dari server.
 - Cara aman menyimpan token pada Web, Mobile, dan Desktop.
 - Rincian hak Admin, SPG, dan Kasir untuk setiap operasi data pelanggan.
