@@ -63,7 +63,7 @@ Role ditetapkan pada akun oleh pihak berwenang. Pengguna tidak boleh memilih rol
 
 ## 3. Keputusan proses bisnis — Model A
 
-<badge>Keputusan proses bisnis yang dipilih tim</badge>
+**Keputusan proses bisnis yang dipilih tim**
 
 **Model A: SPG membantu pelanggan dan membuat draft pesanan; Kasir menerima draft dan menyelesaikan transaksi resmi.**
 
