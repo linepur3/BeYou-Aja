@@ -77,171 +77,119 @@ Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada d
 3. API tetap bertanggung jawab membuat operasi penjualan, detail, total, dan perubahan stok secara atomik.
 4. API bertanggung jawab atas aturan bisnis seperti pemulihan stok satu kali saat pembatalan, menonaktifkan produk yang memiliki riwayat, serta validasi payload.
 
-
 ---
 
-## Rancangan perluasan schema — Authentication & Draft Order
+## Rancangan tambahan database untuk akun dan pesanan sementara
 
-> **Status: PROPOSED / BELUM ADA PADA MAIN.** Bagian ini menjelaskan target penambahan tabel. Ini bukan schema yang sudah aktif. Implementasi wajib menggunakan migration/DDL yang aman dan tidak boleh menghapus atau mereset data empat tabel existing.
+> **Status: RANCANGAN, BELUM ADA PADA DATABASE SAAT INI.** Database yang berjalan masih memiliki empat tabel pada bagian awal dokumen ini. Tabel tambahan berikut baru dibuat ketika fitur login dan pesanan sementara mulai diimplementasikan.
 
-## 1. Tabel pengguna (`users`) — usulan
+## 1. Tabel akun pengguna
 
-| Kolom | Tipe | Aturan target |
-|---|---|---|
-| `id_user` | TEXT | PK, UUID dibuat backend |
-| `username` | TEXT | NOT NULL, UNIQUE |
-| `nama_lengkap` | TEXT | NOT NULL |
-| `email` | TEXT | Opsional; UNIQUE jika digunakan |
-| `password_hash` | TEXT | NOT NULL; hasil password hashing adaptif, bukan plaintext |
-| `role` | TEXT | NOT NULL; dibatasi `ADMIN`, `SPG`, `KASIR` |
-| `is_aktif` | INTEGER | NOT NULL; 1 aktif, 0 nonaktif; default 1 |
-| `created_at` | TEXT | NOT NULL; ISO 8601 |
-| `updated_at` | TEXT | NOT NULL; ISO 8601 |
-| `password_changed_at` | TEXT | Opsional; ISO 8601 |
+Tabel ini diperlukan untuk menyimpan akun Admin, SPG, dan Kasir.
 
-Aturan:
-- Username harus unik setelah normalisasi yang konsisten.
-- Role harus divalidasi backend dan dibatasi melalui CHECK constraint.
-- `password_hash` hanya dibuat backend; tidak pernah diterima/dikirim sebagai field client biasa.
-- Jangan menyimpan password plaintext.
-- Jangan membuat akun ADMIN default dengan password statis pada source code.
-- Akun pertama diprovisikan melalui proses setup backend yang terkontrol.
-
-Contoh constraint role:
-
-~~~sql
-CHECK (role IN ('ADMIN', 'SPG', 'KASIR'))
-~~~
-
-## 2. Tabel sesi autentikasi (`auth_sessions`) — usulan
-
-| Kolom | Tipe | Aturan target |
-|---|---|---|
-| `id_session` | TEXT | PK; dapat dipakai sebagai klaim `jti` pada JWT |
-| `id_user` | TEXT | NOT NULL, FK ke `users(id_user)` |
-| `client_type` | TEXT | NOT NULL; `WEB`, `MOBILE`, atau `DESKTOP` |
-| `issued_at` | TEXT | NOT NULL; ISO 8601 |
-| `expires_at` | TEXT | NOT NULL; ISO 8601 |
-| `revoked_at` | TEXT | Nullable; waktu session dicabut |
-| `last_seen_at` | TEXT | Nullable; waktu aktivitas terakhir jika diperlukan |
-
-Relasi:
-- Users 1 — 0..N Auth Sessions.
-- Sesi aktif berarti belum melewati `expires_at` dan `revoked_at IS NULL`.
-- Logout mencabut sesi saat ini.
-- Penonaktifan user mencabut semua sesi aktif milik user tersebut.
-
-Jika tim memilih desain berbeda (misalnya opaque session token atau refresh token), kolom dan indeks harus diperbarui sesuai keputusan final.
-
-## 3. Tabel header draft (`pesanan_draft`) — usulan
-
-| Kolom | Tipe | Aturan target |
-|---|---|---|
-| `id_draft` | TEXT | PK; UUID dibuat backend |
-| `no_draft` | TEXT | NOT NULL, UNIQUE; format nomor ditetapkan backend |
-| `id_spg` | TEXT | NOT NULL, FK ke `users(id_user)` |
-| `id_pelanggan` | TEXT | Nullable, FK ke `pelanggan(id_pelanggan)` jika pelanggan belum dipilih |
-| `id_kasir` | TEXT | Nullable, FK ke `users(id_user)`; Kasir yang mengklaim |
-| `status` | TEXT | NOT NULL; salah satu status draft yang disepakati |
-| `catatan` | TEXT | Nullable |
-| `created_at` | TEXT | NOT NULL; ISO 8601 |
-| `updated_at` | TEXT | NOT NULL; ISO 8601 |
-| `submitted_at` | TEXT | Nullable |
-| `claimed_at` | TEXT | Nullable |
-| `converted_at` | TEXT | Nullable |
-| `cancelled_at` | TEXT | Nullable |
-| `id_penjualan` | TEXT | Nullable, FK ke `penjualan(id_penjualan)`; UNIQUE jika draft sudah dikonversi |
-
-Status draft yang diusulkan:
-- `DRAFT`
-- `MENUNGGU_KASIR`
-- `DIPROSES_KASIR`
-- `DIKONVERSI`
-- `DIBATALKAN`
-
-Status final, transisi, dan penamaan kolom waktu harus dikonfirmasi sebelum DDL dibuat.
-
-Aturan:
-- `id_spg` diambil dari identitas authenticated user, bukan dipercaya dari request body.
-- `id_kasir` diisi saat Kasir berhasil mengklaim draft.
-- `id_penjualan` tetap NULL sampai checkout berhasil.
-- Constraint UNIQUE pada `id_penjualan` (dengan NULL diperbolehkan sesuai SQLite) membantu mencegah satu transaksi resmi dihubungkan ke lebih dari satu draft; backend tetap harus menjamin satu draft hanya dikonversi sekali melalui transaksi database.
-
-## 4. Tabel detail draft (`pesanan_draft_detail`) — usulan
-
-| Kolom | Tipe | Aturan target |
-|---|---|---|
-| `id_detail_draft` | TEXT | PK; UUID dibuat backend |
-| `id_draft` | TEXT | NOT NULL, FK ke `pesanan_draft(id_draft)` |
-| `id_produk` | TEXT | NOT NULL, FK ke `produk(id_produk)` |
-| `sku_snapshot` | TEXT | Snapshot SKU saat draft dibuat, jika diperlukan |
-| `nama_produk_snapshot` | TEXT | Snapshot nama produk untuk tampilan draft, jika diperlukan |
-| `harga_draft` | INTEGER | NOT NULL, >= 0; snapshot harga saat draft dibuat |
-| `qty` | INTEGER | NOT NULL, > 0 |
-| `created_at` | TEXT | NOT NULL; ISO 8601 |
-| `updated_at` | TEXT | NOT NULL; ISO 8601 |
-
-Aturan:
-- Satu draft tidak boleh memiliki baris ganda untuk produk yang sama; backend dapat menggabungkan kuantitas atau menerapkan UNIQUE pada kombinasi `id_draft` dan `id_produk`.
-- `harga_draft` hanya menjadi pembanding. Harga final tetap dibaca ulang dari `produk.harga_jual` saat checkout.
-- FK produk menggunakan RESTRICT agar referensi draft tidak menghilang tanpa penanganan; kebijakan penghapusan/arsip produk harus mempertimbangkan draft aktif.
-
-## 5. Relasi target
-
-- Users 1 — 0..N Auth Sessions.
-- Users (SPG) 1 — 0..N Draft.
-- Users (KASIR) 1 — 0..N Draft yang diklaim.
-- Pelanggan 1 — 0..N Draft (opsional sampai pelanggan dipilih).
-- Draft 1 — 1..N Draft Detail.
-- Produk 1 — 0..N Draft Detail.
-- Draft 0..1 — 0..1 Penjualan resmi melalui `id_penjualan`.
-
-## 6. Indeks yang disarankan
-
-- UNIQUE index pada `users(username)`.
-- Index pada `auth_sessions(id_user, expires_at)`.
-- Index pada `pesanan_draft(id_spg, status, created_at)`.
-- Index pada `pesanan_draft(status, submitted_at)` untuk antrean Kasir.
-- Index pada `pesanan_draft(id_kasir, status)`.
-- Index pada `pesanan_draft_detail(id_draft)`.
-- UNIQUE pada kombinasi `pesanan_draft_detail(id_draft, id_produk)` jika kebijakan satu baris per produk dipilih.
-
-## 7. Aturan transaksi checkout
-
-Checkout draft harus dijalankan dalam transaksi SQLite:
-1. Pastikan draft berada pada status yang dapat di-checkout dan diklaim oleh Kasir yang mengirim request.
-2. Ambil ulang produk dan harga terkini.
-3. Pastikan semua produk aktif dan stok cukup.
-4. Jika ada perubahan harga dibanding snapshot draft, jangan lanjutkan secara otomatis; minta persetujuan pelanggan melalui alur Kasir.
-5. Setelah persetujuan, buat row `penjualan` dan `penjualan_detail` dengan harga final dari database.
-6. Kurangi stok dengan validasi stok atomik.
-7. Ubah draft menjadi `DIKONVERSI` dan tautkan ke `id_penjualan`.
-8. Commit seluruh perubahan sekaligus.
-9. Jika satu tahap gagal, rollback header, detail, perubahan stok, dan perubahan status draft.
-
-Draft tidak membuat reservation atau pengurangan stok. Pengurangan stok hanya terjadi ketika checkout resmi berhasil.
-
-## 8. Migrasi dan kompatibilitas
-
-- Empat tabel existing (`produk`, `pelanggan`, `penjualan`, `penjualan_detail`) harus dipertahankan.
-- Jangan menghapus database lokal atau menjalankan reset schema untuk menambahkan Auth/Draft.
-- Tambahkan tabel baru dan index melalui migration yang dapat dijalankan aman berulang atau memiliki pencatatan versi migration.
-- Periksa foreign key dan indeks setelah migration.
-- Update `init.sql`/mekanisme migration dan kontrak API pada satu perubahan yang terkoordinasi.
-- Migration harus diuji terhadap database baru dan database existing yang sudah memiliki produk/pelanggan/penjualan.
-- Rancangan di bagian ini belum boleh dianggap DDL final sebelum review tim.
-
-## 9. Hal yang menunggu persetujuan
-
-| Topik | Status |
+| Kolom yang dibutuhkan | Kegunaan |
 |---|---|
-| Identifier login username/email | Belum final |
-| Password hashing dan parameter | Menunggu PIC backend |
-| Masa berlaku session/token | Belum final |
-| Strategi token Web/Mobile/Desktop | Belum final |
-| Status dan transisi Draft Order | Belum final |
-| Pelanggan wajib dipilih saat draft dibuat atau boleh menyusul | Belum final |
-| Snapshot data produk yang disimpan pada detail draft | Perlu ditetapkan |
-| Kebijakan expiry dan pembatalan draft | Belum final |
-| Hak ADMIN pada pembatalan penjualan | Belum final |
-| Kebijakan data pelanggan yang dibuat SPG | Belum final |
+| `id_user` | ID unik akun |
+| `username` | Nama pengguna untuk login, harus unik |
+| `nama_lengkap` | Nama pengguna |
+| `password_hash` | Hasil pengamanan password; bukan password asli |
+| `role` | Jenis pengguna: `ADMIN`, `SPG`, atau `KASIR` |
+| `is_aktif` | Menandakan akun aktif atau tidak |
+
+Nama field, tipe data, dan kolom waktu tambahan ditetapkan saat schema final dibuat. Password tidak boleh disimpan dalam bentuk teks biasa.
+
+## 2. Tabel sesi login (jika diperlukan)
+
+Jika rancangan login mengharuskan server dapat mencabut sesi secara langsung ketika pengguna logout atau akun dinonaktifkan, database dapat memerlukan tabel sesi login.
+
+Informasi yang mungkin disimpan:
+- ID sesi;
+- akun pemilik sesi;
+- aplikasi yang digunakan (Web, Mobile, atau Desktop);
+- waktu dibuat dan kedaluwarsa;
+- status atau waktu pencabutan sesi.
+
+Tabel ini belum diputuskan. Kebutuhannya bergantung pada cara token dan logout yang dipilih oleh tim backend.
+
+## 3. Tabel pesanan sementara
+
+Tabel header pesanan sementara menyimpan informasi utama pesanan yang dibuat SPG dan dikirim kepada Kasir.
+
+| Kolom yang dibutuhkan | Kegunaan |
+|---|---|
+| `id_pesanan` | ID unik pesanan |
+| `id_spg` | Akun SPG yang membuat pesanan |
+| `id_pelanggan` | Pelanggan yang dilayani |
+| `status` | Posisi pesanan dalam proses |
+| `id_kasir` | Kasir yang menangani pesanan, jika sudah diambil |
+| `id_penjualan` | Referensi transaksi resmi setelah pesanan diselesaikan |
+| Waktu dibuat/diperbarui | Mengetahui kapan pesanan dibuat dan diubah |
+
+Nama tabel, nama field, tipe data, dan aturan status masih perlu ditetapkan sebelum implementasi.
+
+Status yang dapat dipertimbangkan:
+- `DRAFT`: pesanan masih disusun oleh SPG;
+- `MENUNGGU_KASIR`: pesanan sudah dikirim dan menunggu Kasir;
+- `DIPROSES_KASIR`: pesanan sedang ditangani Kasir;
+- `DIKONVERSI`: pesanan sudah menjadi transaksi resmi;
+- `DIBATALKAN`: pesanan tidak dilanjutkan.
+
+Nama status dan aturan perubahan status tersebut merupakan rancangan awal, bukan nilai yang sudah ada di database.
+
+## 4. Tabel detail pesanan sementara
+
+Tabel detail menyimpan produk dan jumlah barang pada setiap pesanan.
+
+| Kolom yang dibutuhkan | Kegunaan |
+|---|---|
+| `id_detail_pesanan` | ID unik baris detail |
+| `id_pesanan` | Menghubungkan detail dengan pesanan |
+| `id_produk` | Produk yang dipilih |
+| `qty` | Jumlah produk |
+| `harga_saat_dibuat` | Opsional; menyimpan harga ketika SPG menyusun pesanan untuk dibandingkan saat Kasir memeriksa ulang |
+
+Kebutuhan menyimpan harga saat pesanan dibuat harus dikonfirmasi karena harga transaksi resmi tetap perlu mengikuti harga yang berlaku ketika transaksi diselesaikan.
+
+## 5. Hubungan data yang direncanakan
+
+- Satu akun SPG dapat membuat banyak pesanan sementara.
+- Satu pelanggan dapat memiliki banyak pesanan sementara.
+- Satu pesanan sementara memiliki satu atau lebih detail pesanan.
+- Satu produk dapat muncul pada banyak detail pesanan.
+- Satu pesanan sementara dapat dihubungkan dengan paling banyak satu transaksi resmi.
+- Satu transaksi resmi tetap tersimpan pada tabel `penjualan` dan `penjualan_detail` yang sudah ada.
+
+Pesanan sementara tidak menggantikan tabel Penjualan. Pesanan baru menjadi transaksi resmi setelah diperiksa dan diselesaikan oleh Kasir.
+
+## 6. Aturan penyimpanan dan perubahan stok
+
+1. Membuat atau mengubah pesanan sementara tidak mengurangi stok pada tabel `produk`.
+2. Kasir memeriksa kembali harga dan stok sebelum menyelesaikan transaksi.
+3. Jika harga berubah, perubahan tersebut perlu dikonfirmasi kepada pelanggan.
+4. Setelah disetujui, server menyimpan data ke tabel `penjualan` dan `penjualan_detail`.
+5. Pengurangan stok dilakukan pada saat transaksi resmi berhasil disimpan.
+6. Satu pesanan tidak boleh menghasilkan lebih dari satu transaksi resmi.
+7. Jika penyimpanan transaksi atau pengurangan stok gagal, seluruh proses harus dibatalkan agar database tidak menyimpan data sebagian.
+
+## 7. Hubungan dengan database yang sudah ada
+
+Empat tabel existing—`produk`, `pelanggan`, `penjualan`, dan `penjualan_detail`—tetap digunakan.
+
+Penambahan tabel akun dan pesanan sementara harus dilakukan tanpa menghapus database atau data yang sudah tersimpan. Perubahan schema perlu dibuat sebagai perubahan/migrasi terpisah dan diuji pada:
+- database baru;
+- database yang sudah memiliki data produk dan pelanggan;
+- database yang sudah memiliki riwayat penjualan.
+
+Rincian nama tabel, field, tipe data, relasi, dan indeks final harus disepakati sebelum perubahan `init.sql` atau migration dibuat.
+
+## 8. Hal yang masih perlu ditetapkan
+
+- Apakah tabel sesi login diperlukan.
+- Nama tabel dan field final untuk pesanan sementara.
+- Status serta perubahan status pesanan.
+- Apakah harga saat pesanan dibuat harus disimpan.
+- Apakah pesanan dapat dibatalkan setelah mulai ditangani Kasir.
+- Kebijakan batas waktu pesanan.
+- Aturan jika data pelanggan atau produk berubah ketika pesanan masih menunggu Kasir.
+
+Rancangan pada bagian ini tidak menggantikan schema aktual di bagian awal dokumen. Jangan menganggap tabel-tabel tambahan sudah tersedia sebelum perubahan database benar-benar dibuat dan diuji.
