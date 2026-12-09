@@ -92,7 +92,7 @@ Nama field dan bentuk token masih perlu disesuaikan dengan implementasi backend.
 |---|:---:|:---:|:---:|
 | Mengelola produk | Ya | Tidak | Tidak |
 | Melihat produk dan informasi stok | Ya | Ya | Ya |
-| Mengelola data pelanggan | Ya | Sesuai izin yang ditetapkan | Sesuai izin yang ditetapkan |
+| Melihat dan memilih pelanggan yang sudah terdaftar | Ya | Ya | Ya |\n| Menambahkan pelanggan baru | Ya | Ya | Tidak |\n| Mengubah atau menghapus data pelanggan | Ya | Tidak | Tidak |
 | Membuat dan mengirim pesanan sementara | Tidak | Ya | Tidak |
 | Melihat pesanan yang dikirim SPG | Memantau | Pesanan yang dibuat sendiri | Ya |
 | Memproses pesanan dan membuat transaksi resmi | Tidak | Tidak | Ya |
@@ -100,7 +100,7 @@ Nama field dan bentuk token masih perlu disesuaikan dengan implementasi backend.
 | Melihat laporan penjualan | Ya | Tidak | Belum ditetapkan |
 | Mengelola akun pengguna | Ya | Tidak | Tidak |
 
-Tabel ini menunjukkan batas pekerjaan utama yang telah direncanakan. Hak untuk setiap operasi rinci—misalnya mengubah atau menghapus pelanggan, melihat seluruh riwayat transaksi, dan membatalkan transaksi—harus dipastikan sebelum diterapkan pada setiap alamat API.
+Matriks ini menetapkan bahwa SPG dapat menambahkan pelanggan baru untuk kebutuhan pesanan sementara, tetapi tidak mengubah atau menghapus data pelanggan yang sudah tersimpan. Pengelolaan data pelanggan secara keseluruhan tetap menjadi tanggung jawab Admin. Kasir menggunakan dan memeriksa data pelanggan yang terhubung dengan pesanan.\n\nHak akses untuk operasi lain—misalnya melihat seluruh riwayat transaksi, membatalkan transaksi, dan melihat laporan—harus ditetapkan sebelum diterapkan pada setiap alamat API.
 
 ## 7. Pengelolaan akun
 
