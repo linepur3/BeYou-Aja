@@ -1,6 +1,6 @@
 # Kontrak API — BeYou Prestige Apparel
 
-> **Status: IMPLEMENTATION SNAPSHOT.** Dokumen ini merekam kontrak dan perilaku endpoint yang ditemukan pada source code repository `linepur3/BeYou-Aja---PBAD`, branch `main`. Pembaruan terakhir memverifikasi kontrak Web hingga commit `5b8cf2a1636850e51aa0fce4f87cfc1340cfb941`. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
+> **Status: IMPLEMENTATION SNAPSHOT + TARGET PROPOSAL.** Bagian 1–10 merekam kontrak dan perilaku endpoint yang ditemukan pada source code repository `linepur3/BeYou-Aja---PBAD`, branch `main`, commit dasar `746bb86` (9 Desember 2026). Bagian 11–14 berisi rancangan Authentication, Authorization, dan Draft Order yang belum tersedia di source code. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
 
 ## 1. Tujuan dan arsitektur
 
@@ -498,3 +498,221 @@ Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integras
 
 ---
 Dokumen ini mencerminkan source code backend dan Web pada branch serta commit dasar yang disebutkan di bagian status. Perbarui snapshot dan lakukan pengujian ulang setiap kali perilaku endpoint berubah.
+
+
+## 11. Authentication & Authorization — rancangan target
+
+> **Status: PROPOSED / BELUM DIIMPLEMENTASIKAN.** Pada `main` commit `746bb86`, backend belum mempunyai tabel pengguna, endpoint login/logout/me, JWT/session, atau middleware authentication/authorization. Semua endpoint pada bagian ini merupakan rancangan untuk review, bukan endpoint yang sudah dapat dipanggil.
+
+### 11.1 Role dan client utama
+
+| Role | Client utama | Tujuan |
+|---|---|---|
+| `ADMIN` | Web | Administrasi, master data, pemantauan transaksi resmi, laporan, manajemen akun |
+| `SPG` | Mobile | Katalog/stok, pelanggan sesuai izin, draft pesanan miliknya |
+| `KASIR` | Desktop | Antrean draft, validasi, checkout, pembayaran, dan nota |
+
+Role harus ditetapkan pada akun di backend. Client tidak boleh mengirim role arbitrer untuk memperoleh akses.
+
+### 11.2 Endpoint Auth yang diusulkan
+
+Base path: `/api/auth`.
+
+| Method | Endpoint | Akses | Tujuan |
+|---|---|---|---|
+| POST | `/api/auth/login` | Publik + rate limit | Verifikasi kredensial, status akun, dan client-role |
+| GET | `/api/auth/me` | Authenticated | Mengembalikan identitas pengguna aktif |
+| POST | `/api/auth/logout` | Authenticated | Mencabut session pada server |
+
+Contoh login awal (field masih menunggu persetujuan):
+
+~~~json
+{
+  "username": "spg01",
+  "password": "<password>",
+  "client": "MOBILE"
+}
+~~~
+
+Response sukses awal:
+
+~~~json
+{
+  "success": true,
+  "data": {
+    "access_token": "<jwt>",
+    "token_type": "Bearer",
+    "expires_in_seconds": 28800,
+    "user": {
+      "id_user": "<uuid>",
+      "username": "spg01",
+      "nama_lengkap": "Nama Staf",
+      "role": "SPG"
+    }
+  }
+}
+~~~
+
+Header endpoint protected jika skema Bearer digunakan:
+
+~~~http
+Authorization: Bearer <access_token>
+~~~
+
+Usulan logout mencabut session server-side. Menghapus token di client saja tidak memenuhi revocation server-side.
+
+### 11.3 User Management API yang diusulkan
+
+Semua endpoint hanya untuk ADMIN:
+
+| Method | Endpoint | Tujuan |
+|---|---|---|
+| GET | `/api/users` | Daftar akun dan pagination |
+| GET | `/api/users/:id` | Detail akun tanpa password hash |
+| POST | `/api/users` | Membuat akun |
+| PATCH | `/api/users/:id` | Mengubah atribut profil yang diizinkan |
+| PATCH | `/api/users/:id/status` | Mengaktifkan/menonaktifkan akun |
+| PATCH | `/api/users/:id/password` | Reset password oleh ADMIN sesuai kebijakan final |
+
+Tidak ada public registration. Akun ADMIN pertama diprovisikan melalui script/backend setup terkontrol, bukan endpoint publik atau credential hardcoded.
+
+### 11.4 Error Auth yang diusulkan
+
+| HTTP | Kode | Makna |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Body tidak valid |
+| 401 | `INVALID_CREDENTIALS` | Username/password tidak valid; pesan generik |
+| 401 | `UNAUTHORIZED` | Token tidak ada, invalid, expired, atau revoked |
+| 403 | `FORBIDDEN` | Pengguna tidak memiliki role/akses resource |
+| 429 | `TOO_MANY_ATTEMPTS` | Login dibatasi |
+| 500 | `INTERNAL_ERROR` | Error server |
+
+### 11.5 Rancangan policy endpoint bisnis
+
+Matriks ini perlu disetujui sebelum diterapkan pada route/controller.
+
+| Modul/aksi | ADMIN | SPG | KASIR |
+|---|:---:|:---:|:---:|
+| GET Produk | Ya | Ya | Ya |
+| Mutasi Produk | Ya | Tidak | Tidak |
+| GET Pelanggan | Ya | Ya | Ya |
+| POST/PUT Pelanggan | Ya | Ya* | Perlu keputusan |
+| DELETE Pelanggan | Ya** | Tidak | Tidak |
+| GET Penjualan | Ya | Tidak/terbatas | Ya |
+| POST Penjualan resmi | Tidak | Tidak | Ya, melalui checkout draft |
+| PATCH status Penjualan | Perlu keputusan | Tidak | Ya, sesuai transisi |
+| Manajemen akun | Ya | Tidak | Tidak |
+
+* Scope data pelanggan SPG perlu diputuskan.
+  
+** Penghapusan tetap ditolak jika pelanggan memiliki riwayat penjualan.
+
+Backend harus menegakkan role dan kepemilikan resource; route guard client bukan pengganti middleware.
+
+## 12. Draft Order dan Model A — rancangan target
+
+> **Status: PROPOSED / BELUM ADA TABEL ATAU ENDPOINT DRAFT PADA MAIN.** Model A dipilih sebagai alur bisnis target: SPG membuat draft melalui Mobile; Kasir memvalidasi dan mengubahnya menjadi transaksi resmi melalui Desktop.
+
+### 12.1 Pemisahan draft dan penjualan resmi
+
+Draft disimpan di tabel terpisah dan tidak dibuat sebagai row `penjualan` dengan status khusus. Alasan:
+- draft bukan transaksi resmi atau omzet;
+- draft tidak boleh mengurangi/reservasi stok;
+- lifecycle draft berbeda dari status Penjualan (`Tertunda`, `Selesai`, `Dibatalkan`);
+- konversi draft ke penjualan harus eksplisit dan hanya boleh terjadi sekali.
+
+### 12.2 Status draft yang diusulkan
+
+| Status | Arti |
+|---|---|
+| `DRAFT` | Disusun SPG dan belum diserahkan |
+| `MENUNGGU_KASIR` | Sudah dikirim dan masuk antrean |
+| `DIPROSES_KASIR` | Sudah diklaim Kasir |
+| `DIKONVERSI` | Berhasil menjadi transaksi resmi |
+| `DIBATALKAN` | Draft dibatalkan |
+
+Status kedaluwarsa dapat ditambahkan jika tim memerlukan kebijakan expiry. Transisi status final harus dikonfirmasi bersama implementasi database.
+
+### 12.3 Endpoint Draft Order yang diusulkan
+
+Base path usulan: `/api/pesanan-draft`.
+
+| Method | Endpoint | Akses | Tujuan |
+|---|---|---|---|
+| POST | `/api/pesanan-draft` | SPG | Membuat draft |
+| GET | `/api/pesanan-draft` | SPG/KASIR/ADMIN sesuai filter & role | Daftar draft sesuai kewenangan |
+| GET | `/api/pesanan-draft/:id` | SPG owner/KASIR yang berwenang/ADMIN sesuai policy | Detail draft |
+| PATCH | `/api/pesanan-draft/:id` | SPG owner, hanya sebelum submit | Mengubah pelanggan atau detail item |
+| POST | `/api/pesanan-draft/:id/submit` | SPG owner | Mengirim draft ke antrean Kasir |
+| POST | `/api/pesanan-draft/:id/claim` | KASIR | Mengklaim draft agar tidak diproses ganda |
+| POST | `/api/pesanan-draft/:id/checkout` | KASIR yang mengklaim | Validasi akhir dan konversi menjadi Penjualan resmi |
+| POST | `/api/pesanan-draft/:id/cancel` | SPG owner sebelum claim/KASIR sesuai policy | Membatalkan draft sesuai transisi yang diizinkan |
+
+Daftar endpoint adalah rancangan awal. Detail payload, filter, pagination, dan error perlu ditetapkan sebelum implementasi.
+
+### 12.4 Contoh pembuatan draft
+
+~~~json
+{
+  "id_pelanggan": "<uuid-pelanggan>",
+  "detail": [
+    {
+      "id_produk": "<uuid-produk>",
+      "qty": 2
+    }
+  ],
+  "catatan": "Permintaan pelanggan"
+}
+~~~
+
+Backend mengambil identitas SPG dari token; client tidak boleh menetapkan `id_spg` untuk mengatasnamakan pengguna lain.
+
+### 12.5 Aturan checkout dan stok
+
+1. Pembuatan maupun perubahan draft tidak mengurangi atau mereservasi stok.
+2. Saat checkout, backend memvalidasi lagi produk masih aktif, harga terkini, dan stok tersedia.
+3. Harga pada draft berfungsi sebagai snapshot pembanding, bukan harga final.
+4. Jika harga berubah, backend mengembalikan rincian perubahan dan meminta Kasir memperoleh persetujuan pelanggan sebelum melanjutkan.
+5. Backend tidak boleh otomatis menerima perubahan harga tanpa persetujuan.
+6. Setelah persetujuan dan validasi stok berhasil, backend membuat header Penjualan dan Penjualan Detail memakai harga final dari database.
+7. Pembuatan Penjualan, detail, perubahan status draft menjadi `DIKONVERSI`, dan pengurangan stok dilakukan atomik.
+8. Simpan referensi draft pada Penjualan atau relasi yang memiliki constraint UNIQUE agar satu draft tidak menghasilkan dua transaksi.
+9. Claim dan checkout harus aman terhadap request bersamaan/retry. Draft yang sudah diklaim atau dikonversi tidak boleh diklaim/dikonversi ulang secara tidak sah.
+10. Jika proses gagal, perubahan transaksi dan stok harus di-rollback; draft tetap pada status yang dapat ditindaklanjuti sesuai error.
+
+Response error target yang mungkin diperlukan: `409 PRICE_CHANGED`, `409 INSUFFICIENT_STOCK`, `409 DRAFT_ALREADY_CLAIMED`, `409 DRAFT_ALREADY_CONVERTED`, dan `403 FORBIDDEN`. Kode final perlu disepakati.
+
+## 13. Ketidaksesuaian antara implementasi saat ini dan target Model A
+
+Bagian ini penting agar implementer tidak menganggap Model A sudah tersedia.
+
+| Area | Implementasi pada main | Target |
+|---|---|---|
+| Auth | Endpoint bisnis belum dilindungi | JWT/session dan role middleware |
+| POST Penjualan | Dapat membuat penjualan resmi secara langsung; route belum dilindungi | Hanya KASIR membuat penjualan resmi melalui checkout draft |
+| Stok | Dikurangi saat POST Penjualan berhasil, termasuk status Tertunda | Dikurangi saat checkout resmi setelah validasi |
+| Draft | Belum ada | Tabel/API terpisah |
+| Kasir Desktop | Folder aplikasi belum ada di main | Client untuk antrean, checkout, pembayaran, nota |
+| SPG Mobile | Folder aplikasi belum ada di main | Client untuk membuat dan mengirim draft |
+| Web Admin | Modul Web tersedia, termasuk pembuatan penjualan di UI saat ini | Fokus master data, pemantauan, laporan, dan akun; bukan checkout utama |
+
+Perubahan dari implementasi saat ini ke target tidak boleh dilakukan secara diam-diam. Update source code, kontrak, migration, UI, dan regression test harus dikoordinasikan.
+
+## 14. Urutan implementasi yang direkomendasikan
+
+1. Review dan setujui role-client policy, endpoint Auth, token/session, dan matriks akses.
+2. Tambahkan schema `users` dan `auth_sessions`.
+3. Implementasikan login, /me, logout/revocation, middleware, dan user management.
+4. Uji Auth dan authorization langsung pada API.
+5. Integrasikan login pada Web, Mobile, dan Desktop.
+6. Finalisasi kontrak Draft Order dan schema terpisah.
+7. Implementasikan Draft Order API dan claim/checkout atomik.
+8. Integrasikan SPG Mobile dan Kasir Desktop.
+9. Sesuaikan Web Admin dengan Model A.
+10. Jalankan pengujian keamanan, cross-client, dan regression.
+
+## 15. Catatan status
+
+- Bagian 1–10 mendokumentasikan perilaku API Produk/Pelanggan/Penjualan pada snapshot source saat ini.
+- Bagian 11–14 adalah rancangan target yang belum diimplementasikan.
+- Draft Order API, tabel Auth, dan role middleware tidak boleh ditandai selesai sampai source code dan hasil pengujiannya tersedia.
