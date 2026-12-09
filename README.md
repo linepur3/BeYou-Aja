@@ -2,225 +2,280 @@
 
 Sistem Informasi Penjualan Toko BeYou Prestige Apparel.
 
-Repositori ini menggunakan arsitektur multi-client dengan satu REST API terpusat. Dokumentasi ini juga menjadi acuan kerja tim untuk pengembangan bertahap dan pembagian tugas.
+Repository ini mengembangkan sistem multi-client dengan satu REST API terpusat dan satu database SQLite. Dokumen ini menjadi ringkasan arsitektur, kondisi implementasi, pembagian tanggung jawab, keputusan proses bisnis, dan roadmap tim.
 
-## 1. Arsitektur
+> **Status dokumentasi:** diperbarui berdasarkan kondisi `main` pada commit `746bb86` (9 Desember 2026). Rancangan yang belum tersedia di source code ditandai sebagai **usulan** atau **planned**, bukan fitur yang sudah berjalan.
 
-- Web Admin: React + TypeScript
-- Mobile Sales Assistant: React Native + TypeScript
-- Desktop Kasir: C# WinForms
-- Centralized REST API: Node.js + Express
-- Database bersama: SQLite
-- Komunikasi client-server: HTTP/JSON
+## 1. Arsitektur sistem
 
-Ketiga client mengakses data melalui REST API; client tidak mengakses SQLite secara langsung.
+### 1.1 Target arsitektur
 
-## 2. Entitas Utama
+| Komponen | Teknologi | Pengguna utama | Tanggung jawab |
+|---|---|---|---|
+| Web Admin | React + TypeScript | ADMIN | Administrasi master data, pemantauan transaksi resmi, laporan, dan manajemen akun |
+| Mobile Sales Assistant | React Native + TypeScript | SPG | Membantu pelanggan, melihat katalog/stok, dan membuat serta mengirim draft pesanan |
+| Desktop Kasir | C# Windows Forms | KASIR | Menerima draft, memvalidasi pesanan, membuat transaksi resmi, memproses pembayaran, dan mencetak nota |
+| Centralized REST API | Node.js + Express | Ketiga client | Validasi, logika bisnis, autentikasi, otorisasi, dan akses data |
+| Database bersama | SQLite | Backend saja | Penyimpanan data bersama |
 
-- Produk
-- Pelanggan
-- Penjualan
-- Penjualan Detail
+Ketiga client berkomunikasi dengan REST API melalui HTTP/JSON. Client **tidak boleh** membaca atau menulis file SQLite secara langsung.
 
-Lihat [kontrak database](docs/database-contract.md) dan [kontrak API](docs/api-contract.md).
+### 1.2 Kondisi repository saat ini
 
-## 3. Role Pengguna Aplikasi
+Pada `main` commit `746bb86`, struktur implementasi yang tersedia mencakup `web/`, `server/`, dan `docs/`.
 
-| Role | Client utama | Tanggung jawab |
+| Komponen | Kondisi pada `main` |
+|---|---|
+| Web Admin | Source React + TypeScript tersedia; modul Produk, Pelanggan, Penjualan, Dashboard, dan Laporan terhubung ke API |
+| Backend REST API | Endpoint Produk, Pelanggan, dan Penjualan tersedia |
+| SQLite | Empat tabel bisnis tersedia: `produk`, `pelanggan`, `penjualan`, `penjualan_detail` |
+| Mobile SPG | Folder/aplikasi belum tersedia pada snapshot `main` |
+| Desktop Kasir | Folder/aplikasi belum tersedia pada snapshot `main` |
+| Authentication & Authorization | Tabel pengguna, login, JWT/session, dan middleware belum tersedia |
+| Draft Order | Tabel dan endpoint draft pesanan belum tersedia |
+
+**Jangan menyamakan target arsitektur dengan status implementasi.** Satu database dan REST API sudah menjadi arsitektur yang ditetapkan, tetapi integrasi lintas tiga client belum dapat dinyatakan selesai sebelum Mobile dan Desktop tersedia serta diuji.
+
+### 1.3 Verifikasi lokal terakhir yang dilaporkan
+
+Pemeriksaan lokal pada 9 Desember 2026 dilaporkan menghasilkan:
+
+- `npm run build` pada Web berhasil tanpa error.
+- `GET /api/health` mengembalikan `success: true`, `status: ok`, dan `database: ok`.
+- GET Produk, Pelanggan, dan Penjualan mengembalikan `success: true` dengan data kosong pada database lokal saat awal pemeriksaan.
+- Satu produk uji berhasil dibuat dan tetap muncul setelah halaman Web di-refresh.
+
+Pemeriksaan tersebut membuktikan build Web, konektivitas dasar API/database, dan persistensi produk pada environment lokal yang diuji. Ini **belum** membuktikan seluruh skenario CRUD, pembayaran, pembatalan, keamanan, atau integrasi lintas platform telah lulus.
+
+Script `test` pada `server/package.json` masih merupakan placeholder. Karena itu, jangan mengklaim bahwa automated API test suite telah tersedia.
+
+## 2. Role pengguna dan tanggung jawab
+
+Role pengguna aplikasi berbeda dari Role A/B/C yang dipakai untuk pembagian tugas developer.
+
+| Role aplikasi | Client utama | Tanggung jawab |
 |---|---|---|
-| ADMIN | Web | Administrasi, pengelolaan master data, riwayat penjualan, laporan, dan manajemen akun |
-| SPG | Mobile | Membantu proses penjualan dan pengelolaan data pelanggan sesuai hak akses |
-| KASIR | Desktop | Melakukan transaksi penjualan dan mengelola proses transaksi sesuai hak akses |
+| `ADMIN` | Web | Administrasi sistem, pengelolaan master data, pemantauan penjualan resmi, laporan, dan manajemen akun |
+| `SPG` | Mobile | Membantu pelanggan, melihat produk/stok, mengelola draft pesanan yang dibuat, dan menyerahkan draft kepada Kasir |
+| `KASIR` | Desktop | Memeriksa antrean draft, memvalidasi harga dan stok, melakukan checkout, memproses pembayaran, dan mencetak nota |
 
-**Catatan:** Role A/B/C pada pembagian tugas tim adalah role developer, bukan role pengguna aplikasi.
+Role ditetapkan pada akun oleh pihak berwenang. Pengguna tidak boleh memilih role sendiri melalui form login atau registrasi publik.
 
-## 4. Pembagian Tugas Tim
+## 3. Keputusan proses bisnis — Model A
 
-| Anggota | Role Tim | Tanggung Jawab |
-|---|---|---|
-| Kevin Federline | Role A — Project Manager + Web | Koordinasi proyek, kontrak integrasi, endpoint Produk, Web React TypeScript, integrasi Web, dan koordinasi Authentication & Authorization |
-| Jeffrey Kosasi | Role B — Mobile | Endpoint Pelanggan, Mobile React Native TypeScript, dan integrasi authentication/authorization pada Mobile |
-| Calvin Louis | Role C — Backend + Desktop | Endpoint Penjualan dan Penjualan Detail, schema/database, REST API authentication/authorization, serta Desktop C# WinForms |
+<badge>Keputusan proses bisnis yang dipilih tim</badge>
 
-Pembagian dapat berubah berdasarkan kebutuhan sprint, tetapi perubahan harus disepakati tim dan dicatat di dokumentasi.
+**Model A: SPG membantu pelanggan dan membuat draft pesanan; Kasir menerima draft dan menyelesaikan transaksi resmi.**
 
-## 5. Pengembangan Saat Ini
+Alur target:
+
+1. SPG mencari/memilih pelanggan dan produk melalui Mobile.
+2. SPG membuat draft pesanan dan dapat memperbarui draft selama belum diserahkan ke Kasir.
+3. SPG mengirim draft ke antrean Kasir.
+4. Kasir membuka dan mengklaim draft untuk diproses.
+5. Kasir memeriksa ulang produk, harga terkini, status aktif produk, dan stok terkini.
+6. Jika harga berubah sejak draft dibuat, perubahan harus ditampilkan dan dikonfirmasi kepada pelanggan sebelum checkout.
+7. Setelah validasi dan persetujuan, Kasir membuat transaksi resmi dan memproses pembayaran.
+8. Backend menyimpan transaksi beserta detail serta mengurangi stok secara atomik.
+9. Web Admin memantau transaksi resmi dan laporan.
+
+Aturan utama Model A:
+
+- Draft bukan transaksi penjualan resmi, bukan omzet, dan tidak masuk laporan penjualan.
+- Draft tidak mengurangi atau mereservasi stok.
+- Satu draft hanya boleh dikonversi menjadi maksimal satu transaksi resmi.
+- Checkout/konversi hanya dilakukan oleh KASIR melalui backend.
+- Validasi stok dan harga dilakukan kembali pada saat checkout; data draft bukan jaminan harga atau stok.
+- Web Admin berfungsi untuk administrasi dan pemantauan, bukan sebagai client checkout utama.
+
+**Batas implementasi saat ini:** aturan Model A adalah keputusan target, belum menjadi fitur pada source code `main`. Saat ini `POST /api/penjualan` masih membuat penjualan resmi secara langsung dan mengurangi stok ketika request berhasil. Endpoint tersebut belum dilindungi autentikasi/role. Perilaku saat ini harus diubah dan diuji pada tahap implementasi Auth serta Draft Order.
+
+## 4. Matriks hak akses awal
+
+Matriks berikut adalah **target awal berdasarkan Model A**. Detail izin per endpoint harus disetujui tim sebelum middleware backend dibuat.
+
+| Fitur | ADMIN — Web | SPG — Mobile | KASIR — Desktop |
+|---|:---:|:---:|:---:|
+| Melihat katalog produk dan stok | Ya | Ya | Ya |
+| Menambah/mengubah/menonaktifkan produk | Ya | Tidak | Tidak |
+| Melihat data pelanggan | Ya | Ya | Ya |
+| Membuat/memperbarui pelanggan | Ya | Ya* | Perlu keputusan |
+| Menghapus pelanggan | Ya** | Tidak | Tidak |
+| Membuat dan mengubah draft milik sendiri | Tidak | Ya | Tidak |
+| Mengirim draft ke antrean Kasir | Tidak | Ya | Tidak |
+| Melihat antrean draft yang diserahkan | Memantau sesuai kebijakan | Draft sendiri | Ya |
+| Mengklaim/memproses draft | Tidak | Tidak | Ya |
+| Membuat transaksi resmi dari draft | Tidak | Tidak | Ya |
+| Memproses pembayaran dan mencetak nota | Tidak | Tidak | Ya |
+| Melihat seluruh riwayat transaksi resmi | Ya | Tidak / terbatas | Sesuai cakupan kasir |
+| Melihat laporan seluruh penjualan | Ya | Tidak | Perlu keputusan |
+| Manajemen akun pengguna | Ya | Tidak | Tidak |
+
+* SPG dapat membuat/memperbarui pelanggan sesuai ruang lingkup operasional; batas field dan kepemilikan data perlu disepakati.
+  
+** Penghapusan pelanggan tetap tunduk pada foreign key dan riwayat penjualan yang sudah ada. Pelanggan dengan riwayat transaksi tidak boleh dihapus menggunakan perilaku API saat ini.
+
+Authorization harus ditegakkan pada REST API. Menyembunyikan menu atau tombol di client bukan pengganti pemeriksaan role pada backend.
+
+## 5. Pembagian tugas tim
+
+Pembagian berikut mempertahankan tanggung jawab yang tercatat pada README sebelumnya.
+
+| Anggota | Role developer | Tanggung jawab utama | Area source |
+|---|---|---|---|
+| Kevin Federline | Role A — Project Manager + Web | Koordinasi proyek dan kontrak integrasi; Web Admin; API Produk; dokumentasi dan integrasi Web | `web/`, `docs/`, `README.md`, modul Produk backend jika diperlukan |
+| Jeffrey Kosasi | Role B — Mobile | Aplikasi Mobile; API Pelanggan; integrasi Mobile dan fitur pelanggan | `mobile/`, `server/src/routes/customerRoutes.js`, controller/model pelanggan |
+| Calvin Louis | Role C — Backend + Desktop | API Penjualan; schema/database; Authentication & Authorization backend; aplikasi Desktop; integrasi Desktop | `server/`, `desktop/` |
+
+Folder `mobile/` dan `desktop/` belum tersedia pada snapshot `main` yang menjadi dasar dokumen ini. Pembangunan kedua client harus mengikuti stack yang telah ditetapkan.
+
+Perubahan area kerja atau pembagian tanggung jawab harus dibicarakan dan dicatat bersama. Kevin sebagai koordinator mengatur integrasi, tetapi setiap anggota tetap bertanggung jawab atas perubahan source code yang dikerjakannya sendiri.
+
+## 6. Roadmap pengembangan
 
 ### Phase 1 — Existing System
 
-- [x] Scaffold dan struktur awal.
-- [x] Kontrak API dan database.
-- [x] Implementasi API Produk.
-- [x] Implementasi API Pelanggan.
-- [x] Implementasi API Penjualan dan Penjualan Detail.
-- [x] Integrasi Web Produk.
-- [x] Integrasi Web Pelanggan.
-- [x] Integrasi Web Penjualan.
-- [x] Pengujian CRUD dan integrasi API yang sudah tersedia.
+| Item | Status |
+|---|---|
+| Struktur awal Web dan Backend | Implemented |
+| Kontrak API Produk, Pelanggan, Penjualan | Tersedia; perlu diperbarui untuk target Auth dan Draft |
+| API Produk | Implemented |
+| API Pelanggan | Implemented |
+| API Penjualan dan Detail | Implemented; perilaku saat ini belum menerapkan Model A |
+| Integrasi Web Produk | Implemented |
+| Integrasi Web Pelanggan | Implemented |
+| Integrasi Web Penjualan | Implemented; layar Web masih memiliki kemampuan membuat transaksi langsung |
+| Build Web | Lulus pada pemeriksaan lokal 9 Desember 2026 |
+| Pemeriksaan health check dan GET koleksi | Lulus pada pemeriksaan lokal yang dilaporkan |
+| Persistensi satu produk uji setelah refresh | Lulus pada pemeriksaan lokal yang dilaporkan |
+| Regression test lengkap semua modul | Belum dibuktikan pada pemeriksaan terakhir |
 
 ### Phase 2 — Authentication & Authorization
 
-**Tujuan:** menambahkan autentikasi terpusat dan pembatasan akses berbasis role pada Web, Mobile, dan Desktop tanpa mengubah stack yang telah disepakati.
+**Tujuan:** menyediakan autentikasi terpusat dan enforcement hak akses ADMIN, SPG, dan KASIR pada REST API serta semua client.
 
-#### 2.1 Backend — Calvin
-
-- [ ] Menambahkan tabel `users`.
-- [ ] Menambahkan penyimpanan password secara aman menggunakan password hashing.
-- [ ] Membuat endpoint login.
-- [ ] Membuat endpoint informasi user/session (`/me`).
-- [ ] Membuat mekanisme JWT.
+**Backend — Calvin**
+- [ ] Menambahkan tabel `users` dan sesi autentikasi.
+- [ ] Menetapkan algoritma dan konfigurasi password hashing.
+- [ ] Membuat endpoint login, identitas pengguna aktif, dan logout/revocation.
+- [ ] Membuat token/session dan validasi masa berlaku.
 - [ ] Membuat authentication middleware.
-- [ ] Membuat role-based authorization middleware.
-- [ ] Melindungi endpoint yang membutuhkan autentikasi.
-- [ ] Menentukan response error authentication/authorization yang konsisten.
-- [ ] Menambahkan manajemen akun oleh ADMIN.
-- [ ] Menambahkan forgot/reset password sesuai keputusan final tim.
-- [ ] Menguji endpoint auth melalui Postman.
+- [ ] Membuat role authorization middleware.
+- [ ] Melindungi endpoint bisnis sesuai matriks yang disetujui.
+- [ ] Membuat endpoint manajemen akun ADMIN.
+- [ ] Menyiapkan bootstrap akun ADMIN pertama tanpa kredensial hardcoded.
+- [ ] Menguji autentikasi dan otorisasi langsung pada API.
 
-#### 2.2 Web — Kevin
-
-- [ ] Membuat halaman Login.
-- [ ] Menyimpan dan mengelola session/token secara aman untuk kebutuhan client.
-- [ ] Membuat protected navigation/route.
-- [ ] Membatasi Web hanya untuk role ADMIN.
+**Web — Kevin**
+- [ ] Membuat halaman Login ADMIN.
+- [ ] Menentukan penyimpanan session/token Web sesuai keputusan keamanan.
+- [ ] Membuat auth state dan proteksi halaman.
+- [ ] Membatasi Web ke role ADMIN.
 - [ ] Membuat Logout.
-- [ ] Membuat halaman/manajemen akun oleh ADMIN.
-- [ ] Menambahkan loading state.
-- [ ] Menambahkan success/error notification.
-- [ ] Menambahkan forgot/reset password jika masuk scope final.
-- [ ] Menguji alur login dan akses role ADMIN.
+- [ ] Membuat halaman manajemen akun.
+- [ ] Menguji role guard dan session expired.
 
-#### 2.3 Mobile — Jeffrey
+**Mobile — Jeffrey**
+- [ ] Menyiapkan struktur React Native + TypeScript.
+- [ ] Membuat Login SPG.
+- [ ] Menyimpan token menggunakan secure storage platform.
+- [ ] Membuat protected navigation.
+- [ ] Membatasi fitur untuk SPG.
+- [ ] Membuat Logout dan penanganan session expired.
 
-- [ ] Membuat halaman Login Mobile.
-- [ ] Integrasi endpoint login.
-- [ ] Penyimpanan session/token sesuai platform.
-- [ ] Protected navigation.
-- [ ] Membatasi fitur berdasarkan role SPG.
-- [ ] Logout.
-- [ ] Penanganan token/session expired.
-- [ ] Loading dan error notification.
-- [ ] Pengujian login dan authorization SPG.
+**Desktop — Calvin**
+- [ ] Menyiapkan struktur C# Windows Forms.
+- [ ] Membuat Login KASIR.
+- [ ] Menyimpan kredensial/token menggunakan mekanisme penyimpanan Windows yang sesuai.
+- [ ] Membuat protected screen/menu.
+- [ ] Membatasi fitur untuk KASIR.
+- [ ] Membuat Logout dan penanganan session expired.
 
-#### 2.4 Desktop — Calvin
+### Phase 3 — Draft Order dan Model A
 
-- [ ] Membuat halaman Login Desktop.
-- [ ] Integrasi endpoint login.
-- [ ] Penyimpanan session/token sesuai kebutuhan aplikasi.
-- [ ] Protected menu/screen.
-- [ ] Membatasi fitur berdasarkan role KASIR.
-- [ ] Logout.
-- [ ] Penanganan token/session expired.
-- [ ] Loading dan error notification.
-- [ ] Pengujian login dan authorization KASIR.
+- [ ] Finalisasi kontrak Draft Order dan matriks status.
+- [ ] Menambahkan tabel `pesanan_draft` dan `pesanan_draft_detail`.
+- [ ] Membuat API pembuatan, perubahan, dan pengiriman draft oleh SPG.
+- [ ] Membuat API antrean, claim, dan checkout oleh KASIR.
+- [ ] Menegakkan kepemilikan draft dan mencegah claim/konversi ganda.
+- [ ] Memvalidasi harga dan stok terkini saat checkout.
+- [ ] Menjaga proses konversi penjualan dan pengurangan stok tetap atomik.
+- [ ] Memastikan draft tidak mengurangi stok dan tidak dihitung sebagai omzet.
+- [ ] Menyediakan status draft untuk dipantau SPG, Kasir, dan Admin sesuai hak akses.
 
-#### 2.5 Integration & Security Testing — Tim
+### Phase 4 — Integrasi Multi-Client
 
-- [ ] ADMIN dapat login melalui Web.
-- [ ] SPG dapat login melalui Mobile.
-- [ ] KASIR dapat login melalui Desktop.
-- [ ] Role yang salah ditolak pada client yang tidak sesuai.
-- [ ] Endpoint protected menolak request tanpa token.
-- [ ] Endpoint protected menolak role yang tidak memiliki hak akses.
-- [ ] Credential salah ditolak.
-- [ ] Token/session expired ditangani dengan benar.
-- [ ] Logout mengakhiri akses client.
-- [ ] Tidak ada password plaintext di database.
-- [ ] Tidak ada public registration yang dapat membuat ADMIN.
-- [ ] Loading, success, dan error notification tersedia pada aktivitas auth.
-- [ ] Regression test untuk Produk, Pelanggan, dan Penjualan.
+- [ ] Web Admin membaca data bersama dari API.
+- [ ] Mobile SPG membaca katalog dan mengirim draft melalui API.
+- [ ] Desktop Kasir menerima dan memproses draft melalui API.
+- [ ] Data pelanggan yang dibuat melalui client berizin tampil pada client lain.
+- [ ] Transaksi resmi dan perubahan stok tercermin konsisten.
+- [ ] Tidak ada client yang mengakses SQLite secara langsung.
 
-## 6. Matriks Akses Awal
+### Phase 5 — Pengujian keamanan, integrasi, dan finalisasi
 
-| Fitur/Client | ADMIN | SPG | KASIR |
-|---|:---:|:---:|:---:|
-| Web Admin | ✓ | — | — |
-| Mobile | — | ✓ | — |
-| Desktop Kasir | — | — | ✓ |
-| Login | ✓ | ✓ | ✓ |
-| Logout | ✓ | ✓ | ✓ |
-| Manajemen akun | ✓ | — | — |
-| Produk | sesuai hak akses | sesuai hak akses | sesuai hak akses |
-| Pelanggan | sesuai hak akses | sesuai hak akses | sesuai hak akses |
-| Penjualan | sesuai hak akses | sesuai hak akses | sesuai hak akses |
-
-Matriks endpoint final harus mengikuti kontrak API dan hasil pengujian authorization. Jangan menganggap akses frontend sebagai satu-satunya lapisan keamanan; keputusan akses wajib diterapkan di REST API.
+- [ ] Valid/invalid credentials.
+- [ ] Request tanpa token, token invalid, expired, atau revoked.
+- [ ] Role yang tidak berhak ditolak oleh backend.
+- [ ] Logout benar-benar mencabut sesi sesuai kontrak.
+- [ ] Tidak ada password plaintext atau secret di repository.
+- [ ] Satu draft tidak dapat diklaim/dikonversi dua kali.
+- [ ] Harga/stok berubah ditangani benar pada checkout.
+- [ ] Pengurangan stok dan penjualan atomik.
+- [ ] Regression test Produk, Pelanggan, Penjualan, dan laporan.
+- [ ] Dokumentasi dan hasil test diperbarui.
 
 ## 7. Prinsip Authentication & Authorization
 
-- Authentication menentukan identitas pengguna.
-- Authorization menentukan hak akses pengguna setelah login.
-- Client tidak boleh mengakses SQLite secara langsung.
-- Endpoint yang bersifat internal harus dilindungi middleware.
-- Role pengguna tidak boleh ditentukan bebas oleh public registration.
-- Password tidak boleh disimpan sebagai plaintext.
-- Token/session tidak boleh dimasukkan ke source code.
-- Secret dan credential development harus menggunakan environment configuration.
-- Error authentication/authorization harus memberikan informasi yang cukup untuk client tetapi tidak membocorkan credential atau secret.
+- Authentication membuktikan identitas pengguna.
+- Authorization menentukan aksi/resource yang dapat diakses pengguna.
+- Backend menjadi sumber keputusan otorisasi untuk setiap endpoint.
+- Tidak ada public registration yang dapat membuat akun ADMIN, SPG, atau KASIR secara bebas.
+- Akun dibuat oleh ADMIN setelah ada akun ADMIN pertama yang diprovisikan melalui proses setup backend yang terkontrol.
+- Password disimpan sebagai hash adaptif dengan salt, tidak pernah plaintext.
+- Secret JWT dan credential bootstrap hanya melalui environment/secret configuration; jangan pernah di-commit.
+- Token/session memiliki masa berlaku dan mekanisme revocation yang sesuai dengan kontrak.
+- Web, Mobile, dan Desktop mempunyai strategi penyimpanan token yang sesuai platform masing-masing.
 
-## 8. Urutan Implementasi Phase 2
+## 8. Prinsip Draft Order dan Penjualan Resmi
 
-1. Finalisasi kontrak authentication API dan role.
-2. Database users dan konfigurasi authentication.
-3. Backend login + JWT + middleware.
-4. Backend authorization dan protected endpoint.
-5. Pengujian backend melalui Postman.
-6. Integrasi Web.
-7. Integrasi Mobile.
-8. Integrasi Desktop.
-9. Cross-platform authorization testing.
-10. Regression testing fitur existing.
-11. Dokumentasi dan update status README.
+- Draft pesanan adalah data sementara untuk proses assisted selling.
+- Draft bukan record pada tabel `penjualan` dan tidak menambah omzet.
+- Draft tidak mengurangi atau memesan stok.
+- SPG hanya dapat mengubah draft yang menjadi kewenangannya dan belum masuk tahap pemrosesan Kasir.
+- Setelah draft dikirim, Kasir harus mengklaimnya sebelum memproses checkout.
+- Backend wajib memvalidasi ulang produk aktif, harga terkini, dan stok terkini.
+- Perubahan harga perlu persetujuan pelanggan melalui proses yang ditangani Kasir.
+- Checkout mengonversi draft menjadi satu transaksi resmi dan detail penjualan dalam satu proses atomik.
+- Penjualan resmi dan pengurangan stok hanya berhasil jika keseluruhan proses checkout berhasil.
+- Permintaan duplikat/retry tidak boleh membuat lebih dari satu penjualan untuk draft yang sama.
 
 ## 9. Definition of Done
 
-Fitur tidak boleh diberi status selesai hanya karena UI sudah dibuat.
+Fitur tidak dinyatakan selesai hanya karena UI sudah dibuat atau endpoint mengembalikan HTTP sukses.
 
-Sebuah fitur authentication/authorization dinyatakan selesai apabila:
+Fitur selesai setelah:
+- source code diimplementasikan;
+- kontrak request/response diperbarui;
+- role dan kepemilikan resource diperiksa di backend;
+- skenario sukses dan gagal diuji;
+- regression test modul terkait lulus;
+- hasil pengujian aktual dicatat;
+- tidak ada secret atau credential di repository;
+- dokumentasi dan checklist status diperbarui.
 
-- implementasi source code selesai;
-- client terhubung ke REST API;
-- valid credential berhasil;
-- invalid credential ditolak;
-- role yang sesuai dapat mengakses fitur;
-- role yang tidak sesuai ditolak;
-- protected endpoint diuji langsung pada API;
-- loading/success/error state tersedia;
-- tidak menyimpan password plaintext;
-- tidak menambahkan credential/secret ke repository;
-- regression test fitur existing tidak rusak;
-- hasil pengujian dicatat;
-- dokumentasi diperbarui.
+## 10. Aturan Git dan dokumentasi
 
-## 10. Status Phase 2
+- Jangan mengerjakan fitur langsung di `main`.
+- Gunakan branch terpisah per fitur/anggota, misalnya `feat/api-auth`, `feat/web-auth`, `feat/mobile-auth`, `feat/desktop-auth`, dan `feat/draft-orders`.
+- Gunakan `git add` pada file yang memang terkait; hindari staging file build/cache atau file environment.
+- Buka Pull Request ke `main`, review perubahan, dan jalankan pemeriksaan yang relevan sebelum merge.
+- README dan kontrak API/database harus mencerminkan implementasi aktual. Checklist tidak boleh dicentang hanya karena fitur direncanakan.
 
-**Status: Planned**
+## 11. Dokumen acuan
 
-- [ ] Authentication API
-- [ ] Authorization middleware
-- [ ] User management
-- [ ] Web authentication
-- [ ] Mobile authentication
-- [ ] Desktop authentication
-- [ ] Protected endpoints
-- [ ] Forgot/reset password
-- [ ] Loading & notification
-- [ ] Cross-platform testing
-- [ ] Regression testing
-- [ ] Dokumentasi final
+- [Kontrak API](docs/api-contract.md)
+- [Kontrak Database](docs/database-contract.md)
+- [Kontrak Authentication & Authorization](docs/authentication-contract.md)
 
-## 11. Aturan Development
-
-- Perubahan fitur harus mengikuti kontrak API/database.
-- Setiap fitur harus diuji sebelum ditandai selesai.
-- Perubahan schema harus diselaraskan dengan API dan client.
-- Jangan mengubah behavior bisnis yang sudah berjalan tanpa mencatat dampaknya.
-- Jangan commit credential, password, JWT secret, atau file `.env`.
-- Perubahan besar sebaiknya dikerjakan pada branch fitur dan digabungkan setelah review/testing.
-- README diperbarui setelah status fitur benar-benar sesuai kondisi source code.
-
-## 12. Catatan
-
-README ini adalah roadmap kerja tim, bukan bukti bahwa seluruh checklist sudah diimplementasikan. Status checklist harus mengikuti kondisi source code dan hasil pengujian aktual.
-
-Fitur hanya boleh ditandai selesai setelah diimplementasikan dan diuji oleh tim.
+Dokumen ini adalah roadmap dan ringkasan status. Dokumen kontrak masing-masing menjadi sumber detail teknis untuk implementasi.
