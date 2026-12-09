@@ -4,7 +4,7 @@ Sistem Informasi Penjualan Toko BeYou Prestige Apparel.
 
 Proyek ini mengembangkan sistem penjualan yang menggunakan Web Admin, aplikasi Mobile untuk SPG, dan aplikasi Desktop untuk Kasir. Ketiga aplikasi dirancang menggunakan satu REST API dan satu database SQLite agar data yang digunakan tetap sama.
 
-> **Keterangan status:** dokumen ini membedakan fitur yang sudah tersedia di repository dengan fitur yang masih direncanakan. Kondisi source code yang dijelaskan di bawah mengacu pada branch `main` commit `746bb86` tanggal 9 Desember 2026.
+> **Keterangan status:** dokumen ini membedakan fitur yang sudah tersedia dengan fitur yang masih direncanakan. Pengecekan source code mengacu pada commit `746bb86` tanggal 9 Desember 2026. Perubahan setelah commit tersebut hanya memperbarui dokumentasi, bukan source code aplikasi.
 
 ## 1. Gambaran sistem
 
@@ -64,10 +64,10 @@ Pada implementasi saat ini, transaksi berstatus **Tertunda maupun Selesai sama-s
 ### 4.2 Alur yang disepakati untuk penggunaan Mobile SPG dan Desktop Kasir
 
 1. SPG membantu pelanggan memilih produk dan mencatat pilihan pelanggan melalui aplikasi Mobile.
-2. SPG memilih atau mencatat data pelanggan, lalu membuat **pesanan sementara** beserta produk dan jumlahnya.
+2. SPG memilih data pelanggan yang akan dilayani, lalu membuat **pesanan sementara** beserta produk dan jumlahnya. Cara menambahkan pelanggan baru melalui Mobile masih perlu disesuaikan dengan hak akses yang disepakati.
 3. SPG mengirim pesanan sementara tersebut kepada Kasir.
 4. Kasir melihat daftar pesanan yang masuk melalui aplikasi Desktop dan mulai memproses pesanan.
-5. Kasir memeriksa kembali produk, harga, dan stok yang tersedia. Apabila harga berubah dari informasi saat pesanan dibuat, perubahan tersebut perlu dikonfirmasi kepada pelanggan sebelum transaksi diselesaikan.
+5. Kasir memeriksa kembali produk, harga, dan stok yang tersedia. Jika harga berbeda dari informasi saat pesanan dibuat, Kasir perlu menyampaikan perbedaan tersebut kepada pelanggan. Cara meminta dan mencatat persetujuan pelanggan masih perlu disepakati.
 6. Setelah pesanan disetujui, Kasir membuat transaksi resmi dan memproses pembayaran.
 7. Server menyimpan transaksi dan rinciannya, kemudian mengurangi stok.
 8. Admin dapat memantau transaksi resmi melalui Web Admin.
@@ -166,7 +166,7 @@ Beberapa rincian belum ditetapkan secara final dan tidak boleh dianggap sudah be
 - Cara aman menyimpan token pada Web, Mobile, dan Desktop.
 - Rincian hak Admin, SPG, dan Kasir untuk setiap operasi data pelanggan.
 - Nama status dan aturan perubahan status pesanan sementara.
-- Kebijakan ketika harga berubah sebelum pesanan diselesaikan.
+- Apakah perubahan harga memerlukan persetujuan pelanggan dan bagaimana persetujuan tersebut dicatat.
 - Kebijakan pembatalan dan batas waktu pesanan sementara.
 
 ## 9. Aturan pengembangan repository
