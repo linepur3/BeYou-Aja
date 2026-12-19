@@ -2,7 +2,7 @@ const sqlite3 = require('sqlite3').verbose();
 const fs = require('fs');
 const path = require('path');
 
-const dbPath = path.resolve(__dirname, '../../database.sqlite');
+const dbPath = path.resolve(process.env.DATABASE_PATH || path.resolve(__dirname, '../../database.sqlite'));
 const initSQL = fs.readFileSync(
   path.join(__dirname, '../sql_scripts/init.sql'),
   'utf8'
@@ -16,24 +16,115 @@ const db = new sqlite3.Database(dbPath, (err) => {
   console.log('✅ Terhubung ke SQLite:', dbPath);
 });
 
-const initializeDatabase = () =>
-  new Promise((resolve, reject) => {
-    db.run('PRAGMA foreign_keys = ON', (err) => {
-      if (err) return reject(err);
+const run = (sql, params = []) => new Promise((resolve, reject) => {
+  db.run(sql, params, (error) => (error ? reject(error) : resolve()));
+});
 
-      db.get('PRAGMA foreign_keys', (pragmaError, row) => {
-        if (pragmaError) return reject(pragmaError);
-        if (row.foreign_keys !== 1) {
-          return reject(new Error('Foreign key SQLite gagal diaktifkan'));
-        }
+const get = (sql, params = []) => new Promise((resolve, reject) => {
+  db.get(sql, params, (error, row) => (error ? reject(error) : resolve(row)));
+});
 
-        db.exec(initSQL, (initError) => {
-          if (initError) reject(initError);
-          else resolve();
-        });
-      });
-    });
-  });
+const all = (sql, params = []) => new Promise((resolve, reject) => {
+  db.all(sql, params, (error, rows) => (error ? reject(error) : resolve(rows)));
+});
+
+const exec = (sql) => new Promise((resolve, reject) => {
+  db.exec(sql, (error) => (error ? reject(error) : resolve()));
+});
+
+const migrateSalesSchema = async () => {
+  const columns = await all('PRAGMA table_info(penjualan)');
+  if (columns.length === 0) return;
+  const customerColumn = columns.find((column) => column.name === 'id_pelanggan');
+  const needsRebuild = !columns.some((column) => column.name === 'id_kasir') ||
+    !columns.some((column) => column.name === 'id_pesanan_sementara') ||
+    customerColumn?.notnull === 1;
+  if (!needsRebuild) return;
+
+  await run('PRAGMA foreign_keys = OFF');
+  try {
+    await run('BEGIN IMMEDIATE');
+    await run('DROP TABLE IF EXISTS penjualan_rebuild');
+    await exec(`
+      CREATE TABLE penjualan_rebuild (
+        id_penjualan TEXT PRIMARY KEY,
+        no_penjualan TEXT NOT NULL UNIQUE,
+        id_pelanggan TEXT,
+        id_kasir TEXT,
+        id_pesanan_sementara TEXT UNIQUE,
+        tanggal_penjualan TEXT NOT NULL,
+        metode_bayar TEXT NOT NULL CHECK (metode_bayar IN ('Tunai', 'QRIS', 'Debit', 'Kredit')),
+        status TEXT NOT NULL CHECK (status IN ('Tertunda', 'Selesai', 'Dibatalkan')),
+        total_penjualan INTEGER NOT NULL CHECK (total_penjualan >= 0),
+        jumlah_bayar INTEGER NOT NULL CHECK (jumlah_bayar >= 0),
+        FOREIGN KEY (id_pelanggan) REFERENCES pelanggan(id_pelanggan)
+          ON UPDATE CASCADE ON DELETE SET NULL,
+        FOREIGN KEY (id_kasir) REFERENCES pengguna(id_pengguna)
+          ON UPDATE CASCADE ON DELETE SET NULL,
+        FOREIGN KEY (id_pesanan_sementara) REFERENCES pesanan_sementara(id_pesanan_sementara)
+          ON UPDATE CASCADE ON DELETE RESTRICT
+      );
+    `);
+    await run(`
+      INSERT INTO penjualan_rebuild (
+        id_penjualan, no_penjualan, id_pelanggan, id_kasir, id_pesanan_sementara,
+        tanggal_penjualan, metode_bayar, status, total_penjualan, jumlah_bayar
+      )
+      SELECT
+        id_penjualan, no_penjualan, id_pelanggan, NULL, NULL,
+        tanggal_penjualan, metode_bayar, status, total_penjualan, jumlah_bayar
+      FROM penjualan
+    `);
+    await run('DROP TABLE penjualan');
+    await run('ALTER TABLE penjualan_rebuild RENAME TO penjualan');
+    await exec(`
+      CREATE INDEX IF NOT EXISTS idx_penjualan_pelanggan ON penjualan(id_pelanggan);
+      CREATE INDEX IF NOT EXISTS idx_penjualan_tanggal ON penjualan(tanggal_penjualan);
+      CREATE INDEX IF NOT EXISTS idx_penjualan_kasir ON penjualan(id_kasir);
+    `);
+    await run('COMMIT');
+  } catch (error) {
+    try {
+      await run('ROLLBACK');
+    } catch (rollbackError) {
+      console.error('[database migration] rollback failed', rollbackError);
+    }
+    throw error;
+  } finally {
+    await run('PRAGMA foreign_keys = ON');
+  }
+};
+
+const migrateUserEmailSchema = async () => {
+  const columns = await all('PRAGMA table_info(pengguna)');
+  if (columns.length && !columns.some((column) => column.name === 'email')) {
+    await run('ALTER TABLE pengguna ADD COLUMN email TEXT COLLATE NOCASE');
+  }
+  await run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_pengguna_email_unique
+    ON pengguna(email COLLATE NOCASE) WHERE email IS NOT NULL AND length(trim(email)) > 0`);
+};
+
+const initializeDatabase = async () => {
+  await run('PRAGMA foreign_keys = ON');
+  const beforeInit = await get('PRAGMA foreign_keys');
+  if (beforeInit.foreign_keys !== 1) {
+    throw new Error('Foreign key SQLite gagal diaktifkan');
+  }
+
+  await migrateSalesSchema();
+  await exec(initSQL);
+  await migrateUserEmailSchema();
+
+  await run('PRAGMA foreign_keys = ON');
+  const afterMigration = await get('PRAGMA foreign_keys');
+  if (afterMigration.foreign_keys !== 1) {
+    throw new Error('Foreign key SQLite gagal diaktifkan setelah migrasi');
+  }
+  const violations = await all('PRAGMA foreign_key_check');
+  if (violations.length > 0) {
+    throw new Error(`Migrasi menghasilkan ${violations.length} pelanggaran foreign key`);
+  }
+};
 
 
 module.exports = { db, initializeDatabase };
