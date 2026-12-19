@@ -2,6 +2,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import type { Sale, SaleCustomer } from "./salesData";
 import { downloadCsv } from "./csv";
+import ModalDialog from "./ModalDialog";
 
 type CustomerInput = Omit<SaleCustomer, "id">;
 
@@ -386,20 +387,9 @@ export default function CustomersScreen({
 
       {/* Modal tambah/edit pelanggan */}
       {modalOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closeCustomerModal();
-            }
-          }}
-        >
+        <ModalDialog labelledBy="customer-modal-title" onClose={closeCustomerModal}>
           <section
             className="product-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="customer-modal-title"
           >
             <div className="modal-header">
               <div>
@@ -523,28 +513,19 @@ export default function CustomersScreen({
               </div>
             </form>
           </section>
-        </div>
+        </ModalDialog>
       )}
 
       {/* Dialog konfirmasi edit pelanggan */}
       {editConfirmation && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (
-              event.target === event.currentTarget &&
-              !savingCustomer
-            ) {
-              setEditConfirmation(null);
-            }
-          }}
+        <ModalDialog
+          labelledBy="customer-edit-confirm-title"
+          alert
+          closeDisabled={savingCustomer}
+          onClose={() => setEditConfirmation(null)}
         >
           <section
             className="product-modal confirm-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="customer-edit-confirm-title"
           >
             <div className="modal-header">
               <div>
@@ -600,25 +581,14 @@ export default function CustomersScreen({
               </div>
             </div>
           </section>
-        </div>
+        </ModalDialog>
       )}
 
       {/* Dialog konfirmasi hapus pelanggan */}
       {deleteRequest && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setDeleteRequest(null);
-            }
-          }}
-        >
+        <ModalDialog labelledBy="customer-delete-title" alert onClose={() => setDeleteRequest(null)}>
           <section
             className="product-modal confirm-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="customer-delete-title"
           >
             <div className="modal-header">
               <div>
@@ -693,7 +663,7 @@ export default function CustomersScreen({
               </div>
             </div>
           </section>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );
