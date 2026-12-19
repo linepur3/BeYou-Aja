@@ -1,15 +1,14 @@
 # Kontrak API — BeYou Prestige Apparel
 
-> **Status: IMPLEMENTATION SNAPSHOT.** Dokumen ini merekam kontrak dan perilaku endpoint yang ditemukan pada source code repository `linepur3/BeYou-Aja---PBAD`, branch `main`. Pembaruan terakhir memverifikasi kontrak Web hingga commit `5b8cf2a1636850e51aa0fce4f87cfc1340cfb941`. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
+> **Status: IMPLEMENTATION SNAPSHOT.** Bagian awal mencatat baseline Web dari `main`; bagian 11–12 mendokumentasikan Auth dan Model A yang ditambahkan pada working tree lokal. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
 
 ## 1. Tujuan dan arsitektur
 
 - Backend: Node.js + Express; database: SQLite; transport: HTTP/JSON; base path: `/api`.
 - Web Admin menggunakan REST API melalui `web/src/productApi.ts`, `web/src/customerApi.ts`, dan `web/src/salesApi.ts` untuk modul Produk, Pelanggan, dan Penjualan.
-- Modul Penjualan Web memuat daftar melalui `GET /api/penjualan`, meminta detail per transaksi melalui `GET /api/penjualan/:id`, membuat transaksi melalui `POST /api/penjualan`, dan mengubah status melalui `PATCH /api/penjualan/:id/status`.
-- Data penjualan ditampilkan dari state aplikasi yang bersumber dari API; objek transaksi sementara pada form hanya menjadi payload sebelum dikirim ke API, bukan penyimpanan demo/localStorage.
-- Kode Mobile dan Desktop tidak termasuk dalam snapshot ini. Dokumen ini tidak menyatakan bahwa kedua client sudah terintegrasi.
-- Kode Mobile dan Desktop tidak termasuk dalam snapshot ini. Dokumen ini tidak menyatakan bahwa kedua client sudah terintegrasi.
+- Modul Riwayat Penjualan Web memuat daftar melalui `GET /api/penjualan` dan meminta detail per transaksi melalui `GET /api/penjualan/:id`. Transaksi resmi dibuat melalui checkout draft pada Desktop Kasir.
+- Riwayat penjualan Web dibaca dari API; Web tidak lagi membuat atau menyelesaikan transaksi.
+- Mobile SPG dan Desktop Kasir mengikuti alur Model A pada bagian 12.
 - Client tidak mengakses file SQLite secara langsung.
 
 ## 2. Konvensi umum
@@ -22,7 +21,7 @@
 - Nominal uang dikirim sebagai integer rupiah.
 - `is_aktif` dikirim sebagai Boolean JSON, meskipun disimpan sebagai integer `0` atau `1` di SQLite.
 - Server menghitung total dan subtotal penjualan dari harga produk di database. Client tidak mengirim harga satuan atau subtotal.
-- Untuk request Penjualan, implementasi saat ini mewajibkan client mengirim `tanggal_penjualan` dan `status`.
+- Checkout resmi hanya tersedia melalui `POST /api/pesanan-sementara/:id/checkout`; API membaca harga terkini dan mengatur waktu/status transaksi.
 
 ### 2.2 Format response sukses
 
@@ -135,6 +134,8 @@ ID aktual berupa UUID, bukan format contoh `PRD-001`.
 | PUT | `/api/produk/:id` | Memperbarui satu atau lebih field yang diizinkan | 200 |
 | PATCH | `/api/produk/:id/status` | Mengubah status aktif/nonaktif | 200 |
 | DELETE | `/api/produk/:id` | Menghapus produk jika tidak terhalang foreign key | 200 |
+
+Field `stok` tidak dapat diperbarui melalui endpoint ini. Gunakan endpoint penyesuaian persediaan agar perubahan tersimpan dalam riwayat.
 
 ### 3.3 Query GET daftar
 
@@ -283,10 +284,12 @@ ID berupa UUID. Nomor transaksi dibuat server dengan pola `PJ-` dan nomor urut l
 |---|---|---|---|
 | GET | `/api/penjualan` | Seluruh header transaksi, diurutkan terbaru | 200 |
 | GET | `/api/penjualan/:id` | Header beserta array `detail` | 200 |
-| POST | `/api/penjualan` | Membuat transaksi dan detail serta langsung mengurangi stok | 201 |
-| PATCH | `/api/penjualan/:id/status` | Mengubah status sesuai transisi yang diizinkan | 200 |
+| POST | `/api/penjualan` | Tidak tersedia; checkout dilakukan melalui draft di Desktop Kasir | — |
+| PATCH | `/api/penjualan/:id/status` | Admin dapat membatalkan transaksi lama | 200 |
 
 Belum ada endpoint DELETE Penjualan.
+
+Request dan validasi POST Penjualan yang terdokumentasi pada snapshot lama di bawah hanya menjadi catatan historis. Route langsung tersebut tidak lagi dipasang; gunakan alur Model A pada bagian 12 untuk membuat penjualan.
 
 ### 5.3 GET daftar
 
@@ -496,5 +499,94 @@ Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integras
 - [x] Semua endpoint: format JSON sukses/error dan HTTP status sesuai dokumentasi.
 - [ ] Web: regression test runtime integrasi Produk, Pelanggan, dan Penjualan pada environment tim. Source code menunjukkan client API tersedia, tetapi hasil runtime belum dibuktikan oleh pembaruan dokumen ini.
 
+## 11. Autentikasi dan pengguna (branch `feat/web-auth`)
+
+Endpoint data Produk, Pelanggan, dan Penjualan kini memerlukan sesi autentikasi. Web menggunakan cookie JWT `HttpOnly`, `SameSite=Strict`, `Path=/`, dan masa berlaku 8 jam. Client non-browser dapat mengirim JWT melalui `Authorization: Bearer <token>`. Token membawa ID pengguna, role, versi sesi, waktu terbit, dan waktu kedaluwarsa. API memeriksa kembali status aktif dan versi token pada database untuk setiap request.
+
+Password disimpan sebagai hash `scrypt` dengan salt acak; password asli tidak dikembalikan oleh API. Role yang didukung adalah `ADMIN`, `SPG`, dan `KASIR`. Role endpoint saat ini:
+
+| Modul | Baca | Perubahan |
+|---|---|---|
+| Produk | ADMIN, SPG, KASIR | ADMIN |
+| Pelanggan | ADMIN, SPG | ADMIN, SPG untuk tambah/ubah; ADMIN untuk hapus |
+| Penjualan | ADMIN, KASIR | ADMIN, KASIR |
+| Pengguna | ADMIN | ADMIN |
+
+Endpoint auth dan pengguna:
+
+| Method | Endpoint | Akses | Perilaku |
+|---|---|---|---|
+| GET | `/api/auth/bootstrap-status` | Publik | Menunjukkan apakah setup Admin pertama masih diperlukan dan dikonfigurasi |
+| POST | `/api/auth/bootstrap` | Setup token, sekali saja | Membuat akun pertama dengan role `ADMIN`; wajib `username`, `email`, `password`, `setup_token`; nama pengguna dipakai sebagai nama tampilan |
+| POST | `/api/auth/login` | Publik | Memverifikasi nama pengguna atau email bersama password, memasang cookie sesi, dan mengembalikan data user serta `access_token` |
+| POST | `/api/auth/password/forgot` | Publik | Mengirim tautan reset ke email akun; respons tidak mengungkap apakah email terdaftar |
+| POST | `/api/auth/password/reset` | Token email | Memperbarui kata sandi dengan token sekali pakai yang berlaku 15 menit dan mencabut sesi lama |
+| GET | `/api/auth/me` | Sesi aktif | Mengembalikan user dari sesi saat ini |
+| POST | `/api/auth/logout` | Sesi aktif | Mencabut versi token akun saat ini dan menghapus cookie sesi |
+| GET | `/api/pengguna` | ADMIN | Mengembalikan daftar akun tanpa hash password |
+| POST | `/api/pengguna` | ADMIN | Mendaftarkan akun `ADMIN`, `SPG`, atau `KASIR`; nama pengguna juga menjadi nama tampilan |
+| PATCH | `/api/pengguna/:id/email` | ADMIN | Mengatur atau memperbarui email akun |
+| POST | `/api/pengguna/:id/password-reset-email` | ADMIN | Mengirim tautan reset 15 menit ke email pengguna aktif; memerlukan konfigurasi Gmail |
+| PATCH | `/api/pengguna/:id/status` | ADMIN | Mengaktifkan atau menonaktifkan akun; perubahan status mencabut sesi dan akun nonaktif tidak dapat login |
+
+Akun yang sudah tidak digunakan sebaiknya dinonaktifkan, bukan dihapus permanen, agar relasi transaksi dan audit tetap tersimpan. Admin tidak dapat menonaktifkan akunnya sendiri atau Admin aktif terakhir.
+
+Nama pengguna dipakai sebagai login sekaligus nama tampilan, unik, maksimal 100 karakter, dan menerima spasi maupun simbol yang dapat dicetak. Email harus unik dan juga bisa dipakai untuk login. Form Web mengirim satu nama pengguna; backend memakai nilai yang sama sebagai `nama_lengkap`.
+
+Response `POST /api/auth/login` dan bootstrap:
+
+~~~json
+{
+  "success": true,
+  "data": {
+    "user": {
+      "id_pengguna": "UUID",
+      "username": "admin",
+      "nama_lengkap": "Admin BeYou",
+      "role": "ADMIN",
+      "is_aktif": true
+    },
+    "access_token": "JWT",
+    "token_type": "Bearer",
+    "expires_in": 28800
+  }
+}
+~~~
+
+Setup awal membutuhkan `JWT_SECRET` dan `ADMIN_BOOTSTRAP_TOKEN` pada `server/.env`, keduanya minimal 32 byte dan tidak boleh disimpan di repository. Token bootstrap hanya membuka pendaftaran Admin pertama; akun berikutnya dibuat oleh Admin melalui `POST /api/pengguna`. Tanpa cookie/token, endpoint protected merespons `401`; role yang tidak berwenang mendapat `403`.
+
+Error tambahan: credential salah atau sesi invalid `401`; role tidak sesuai `403`; username duplikat `409 USERNAME_TAKEN`; bootstrap setelah akun pertama tersedia `409 SETUP_ALREADY_COMPLETED`.
+
 ---
-Dokumen ini mencerminkan source code backend dan Web pada branch serta commit dasar yang disebutkan di bagian status. Perbarui snapshot dan lakukan pengujian ulang setiap kali perilaku endpoint berubah.
+Kontrak Modul Produk/Pelanggan/Penjualan tetap merujuk snapshot yang disebutkan di bagian status. Bagian 11 mencatat penambahan Auth dan Pengguna pada branch `feat/web-auth`. Jalankan serta catat pengujian setiap kali perilaku endpoint berubah.
+
+## 12. Draft pesanan dan checkout Model A
+
+SPG membuat dan mengubah draft miliknya pada status `DRAFT`. Pengiriman mengubahnya menjadi `MENUNGGU_KASIR`; Kasir mengklaim draft sehingga menjadi `DIPROSES_KASIR`. Draft yang sedang diproses dapat divalidasi ulang terhadap harga dan stok terkini. Hanya Kasir yang mengklaim draft itu yang dapat checkout. Checkout membuat satu penjualan berstatus `Selesai`, memotong stok, menulis riwayat stok, dan menandai draft `DIKONVERSI` dalam satu transaksi SQLite. Keunikan `penjualan.id_pesanan_sementara` mencegah satu draft dibuat menjadi dua transaksi.
+
+| Metode | Endpoint | Akses | Fungsi |
+|---|---|---|---|
+| GET | `/api/pesanan-sementara` | ADMIN, SPG (milik sendiri), KASIR (antrean/yang diproses) | Daftar draft |
+| POST | `/api/pesanan-sementara` | SPG, ADMIN | Membuat draft kosong atau draft berisi `items` |
+| GET | `/api/pesanan-sementara/:id` | ADMIN, pemilik SPG, KASIR sesuai klaim | Detail draft dan item |
+| PUT | `/api/pesanan-sementara/:id` | SPG pemilik, ADMIN | Mengubah pelanggan/catatan saat DRAFT |
+| POST | `/api/pesanan-sementara/:id/items` | SPG pemilik, ADMIN | Menambah atau menaikkan jumlah produk |
+| PUT/DELETE | `/api/pesanan-sementara/:id/items/:detailId` | SPG pemilik, ADMIN | Mengubah jumlah atau menghapus item saat DRAFT |
+| PUT | `/api/pesanan-sementara/:id/kirim` | SPG pemilik, ADMIN | Kirim draft ke antrean kasir |
+| DELETE | `/api/pesanan-sementara/:id` | SPG pemilik, ADMIN | Hapus draft DRAFT atau DIBATALKAN; draft antrean atau yang sudah menjadi transaksi tidak dapat dihapus |
+| PUT | `/api/pesanan-sementara/:id/klaim` | KASIR | Klaim atomik dari antrean |
+| GET | `/api/pesanan-sementara/:id/validasi` | ADMIN, KASIR | Bandingkan harga draft dengan harga terkini dan periksa stok |
+| PUT | `/api/pesanan-sementara/:id/batal` | SPG (DRAFT milik sendiri), KASIR (klaim sendiri), ADMIN | Batalkan draft yang memenuhi status akses |
+| POST | `/api/pesanan-sementara/:id/checkout` | KASIR pemilik klaim | Validasi ulang, pembayaran Tunai/QRIS/Debit, transaksi resmi |
+
+Checkout meminta `{ "metode_bayar": "Tunai", "jumlah_bayar": 200000, "total_disetujui": 170000 }`. Harga yang berubah hanya dapat diteruskan setelah total terbaru disetujui pelanggan; nilai yang disetujui harus sama dengan hasil validasi terakhir. Jika stok berubah atau tidak cukup, checkout gagal tanpa membuat penjualan atau memotong sebagian stok. Tunai dapat memiliki kembalian; QRIS dan Debit harus dibayar pas.
+
+## 13. Persediaan dan riwayat stok
+
+| Metode | Endpoint | Akses | Fungsi |
+|---|---|---|---|
+| GET | `/api/persediaan/riwayat` | ADMIN | Melihat riwayat perubahan stok terbaru |
+| GET | `/api/persediaan/:id/riwayat` | ADMIN | Melihat seluruh perubahan stok untuk satu produk, termasuk waktu, pelaku, jumlah sebelum/sesudah, dan keterangan |
+| PUT | `/api/persediaan/:id` | ADMIN | Menetapkan jumlah stok hasil hitung fisik dan mencatat selisih serta alasan wajib dalam satu transaksi |
+
+Perubahan stok dilakukan dari detail produk di menu **Pengelolaan Produk**. `PUT /api/produk/:id` tidak menerima field `stok`, supaya perubahan tidak melewati pencatatan riwayat.
