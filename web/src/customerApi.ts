@@ -1,3 +1,5 @@
+import { request } from './api/client';
+
 export type Customer = {
   id: string;
   name: string;
@@ -20,52 +22,12 @@ type CustomerListResponse = {
 
 type CustomerResponse = { success: true; data: ApiCustomer };
 
-type ApiErrorResponse = {
-  error?: {
-    message?: string;
-    details?: Array<{ field?: string; message?: string }>;
-  };
-};
-
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000/api")
-  .replace(/\/+$/, "");
-
 const toCustomer = (customer: ApiCustomer): Customer => ({
   id: customer.id_pelanggan,
   name: customer.nama_pelanggan,
   phone: customer.no_telepon ?? "",
   address: customer.alamat ?? "",
 });
-
-const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  let response: Response;
-  try {
-    response = await fetch(`${apiBaseUrl}${path}`, {
-      ...init,
-      headers: {
-        ...(init?.body ? { "Content-Type": "application/json" } : {}),
-        ...init?.headers,
-      },
-    });
-  } catch {
-    throw new Error("Tidak dapat terhubung ke API. Pastikan server berjalan.");
-  }
-
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch {
-    throw new Error("API mengirim respons yang tidak dapat dibaca.");
-  }
-
-  if (!response.ok) {
-    const error = body as ApiErrorResponse;
-    const detail = error.error?.details?.find((item) => item.message)?.message;
-    throw new Error(detail ?? error.error?.message ?? `Permintaan API gagal (${response.status}).`);
-  }
-
-  return body as T;
-};
 
 export const getCustomers = async (): Promise<Customer[]> => {
   const firstPage = await request<CustomerListResponse>("/pelanggan?page=1&limit=100");
@@ -80,11 +42,11 @@ export const getCustomers = async (): Promise<Customer[]> => {
 export const createCustomer = async (customer: Omit<Customer, "id">): Promise<Customer> => {
   const result = await request<CustomerResponse>("/pelanggan", {
     method: "POST",
-    body: JSON.stringify({
+    data: {
       nama_pelanggan: customer.name,
       no_telepon: customer.phone || null,
       alamat: customer.address || null,
-    }),
+    },
   });
   return toCustomer(result.data);
 };
@@ -95,11 +57,11 @@ export const updateCustomer = async (
 ): Promise<Customer> => {
   const result = await request<CustomerResponse>(`/pelanggan/${encodeURIComponent(id)}`, {
     method: "PUT",
-    body: JSON.stringify({
+    data: {
       nama_pelanggan: customer.name,
       no_telepon: customer.phone || null,
       alamat: customer.address || null,
-    }),
+    },
   });
   return toCustomer(result.data);
 };
