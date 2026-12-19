@@ -11,7 +11,7 @@ Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada d
 - Harga satuan disalin ke Penjualan Detail ketika transaksi dibuat.
 - Semua client menggunakan REST API, bukan akses langsung ke SQLite.
 - Koneksi server mengaktifkan `PRAGMA foreign_keys = ON`.
-- Inisialisasi memakai `CREATE TABLE/INDEX IF NOT EXISTS`; tidak menghapus atau memigrasikan tabel/data yang sudah ada dan tidak menambahkan seed.
+- Inisialisasi memakai `CREATE TABLE/INDEX IF NOT EXISTS`; migrasi schema penjualan lama mempertahankan data dan menambahkan relasi draft/kasir.
 
 ## Produk
 | Atribut | Tipe | Aturan awal |
@@ -40,7 +40,9 @@ Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada d
 |---|---|---|
 | `id_penjualan` | TEXT | PK, ID unik dibuat API |
 | `no_penjualan` | TEXT | Wajib dan unik, contoh PJ-00001 |
-| `id_pelanggan` | TEXT | Wajib, FK ke Pelanggan |
+| `id_pelanggan` | TEXT | Opsional, FK ke Pelanggan; dapat kosong untuk transaksi tanpa pelanggan |
+| `id_kasir` | TEXT | Opsional, FK ke Pengguna; kasir yang melakukan checkout |
+| `id_pesanan_sementara` | TEXT | Opsional dan unik, FK ke Draft; satu draft maksimal menjadi satu transaksi |
 | `tanggal_penjualan` | TEXT | Wajib, ISO 8601 |
 | `metode_bayar` | TEXT | Wajib: Tunai, Debit, Kredit atau QRIS |
 | `status` | TEXT | Wajib: Tertunda, Selesai atau Dibatalkan |
@@ -57,20 +59,67 @@ Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada d
 | `harga_satuan` | INTEGER | Wajib, >= 0; harga unit saat transaksi |
 | `subtotal` | INTEGER | Wajib, harus sama dengan `qty × harga_satuan` |
 
+## Pengguna
+
+| Atribut | Tipe | Aturan |
+|---|---|---|
+| `id_pengguna` | TEXT | PK, UUID dibuat API |
+| `username` | TEXT | Wajib, unik tanpa membedakan huruf besar/kecil |
+| `password_hash` | TEXT | Hash `scrypt` dengan salt acak; password asli tidak disimpan |
+| `nama_lengkap` | TEXT | Wajib |
+| `email` | TEXT | Opsional untuk akun lama; unik tanpa membedakan huruf besar/kecil bila diisi |
+| `role` | TEXT | Wajib: `ADMIN`, `SPG`, atau `KASIR` |
+| `is_aktif` | INTEGER | 1 aktif atau 0 nonaktif; default 1 |
+| `token_version` | INTEGER | Versi sesi JWT untuk pencabutan token saat logout; default 0 |
+| `dibuat_pada` | TEXT | Waktu pembuatan otomatis dari SQLite |
+
+Tabel `auth_password_resets` menyimpan hash token pemulihan dan waktu kedaluwarsa. Token email hanya dapat dipakai sekali; kata sandi baru mencabut versi sesi lama.
+
+## Riwayat Stok
+
+| Atribut | Tipe | Aturan |
+|---|---|---|
+| `id_riwayat` | TEXT | PK, ID unik dibuat API |
+| `id_produk` | TEXT | FK ke Produk |
+| `id_pengguna` | TEXT | Pengguna yang mencatat perubahan, opsional |
+| `jenis` | TEXT | Penyebab perubahan, seperti `PENYESUAIAN`, `PENJUALAN`, atau `PEMBATALAN` |
+| `qty_perubahan` | INTEGER | Selisih stok, bisa positif atau negatif |
+| `stok_sebelum` | INTEGER | Jumlah sebelum transaksi |
+| `stok_sesudah` | INTEGER | Jumlah sesudah transaksi |
+| `keterangan` | TEXT | Catatan opsional |
+| `waktu` | TEXT | Waktu perubahan |
+
 ## Relasi
-- Pelanggan 1 — 0..N Penjualan.
+- Pelanggan 1 — 0..N Draft dan Penjualan (pelanggan opsional).
 - Penjualan 1 — 1..N Penjualan Detail.
+- Draft 1 — 0..N Draft Detail dan maksimal 1 Penjualan.
 - Produk 1 — 0..N Penjualan Detail.
-- Penghapusan pelanggan/produk/penjualan yang direferensikan ditolak (`ON DELETE RESTRICT`); pembaruan ID parent diteruskan (`ON UPDATE CASCADE`).
+- Penghapusan pengguna/produk/penjualan yang direferensikan ditolak (`ON DELETE RESTRICT`); penghapusan pelanggan pada draft/penjualan mengosongkan referensi (`ON DELETE SET NULL`).
 
 ## Indeks
+- `idx_pengguna_role` pada `pengguna(role)`.
+- `idx_pengguna_email_unique` pada email nonkosong, tanpa membedakan huruf besar/kecil.
+- `idx_riwayat_produk_waktu` pada produk dan waktu riwayat stok.
 - `idx_penjualan_pelanggan` pada `penjualan(id_pelanggan)`.
 - `idx_penjualan_tanggal` pada `penjualan(tanggal_penjualan)`.
+- `idx_penjualan_kasir` pada `penjualan(id_kasir)`.
 - `idx_detail_penjualan` pada `penjualan_detail(id_penjualan)`.
 - `idx_detail_produk` pada `penjualan_detail(id_produk)`.
+- `idx_pesanan_status_dibuat` pada status/waktu draft.
+- `idx_pesanan_spg_status` pada SPG/status draft.
 
 ## Aturan integritas yang perlu diuji
 1. Database menolak SKU/nomor penjualan duplikat, nilai harga/stok/nominal negatif, qty tidak positif, dan subtotal yang tidak sesuai.
 2. Database menolak relasi yang menunjuk ke parent yang tidak ada serta penghapusan parent yang masih direferensikan.
 3. API tetap bertanggung jawab membuat operasi penjualan, detail, total, dan perubahan stok secara atomik.
 4. API bertanggung jawab atas aturan bisnis seperti pemulihan stok satu kali saat pembatalan, menonaktifkan produk yang memiliki riwayat, serta validasi payload.
+
+## Model A — draft SPG ke kasir
+
+`pesanan_sementara` menyimpan pelanggan opsional, SPG pemilik, kasir yang mengklaim, catatan, status, alasan pembatalan, dan waktu pembuatan/perubahan. Status yang diperbolehkan: `DRAFT`, `MENUNGGU_KASIR`, `DIPROSES_KASIR`, `DIKONVERSI`, dan `DIBATALKAN`.
+
+`pesanan_sementara_detail` menyimpan produk, jumlah, dan harga saat draft dibuat/produk ditambahkan. Draft tidak menahan atau mengurangi stok. Kasir menggunakan harga produk terkini saat checkout dan memvalidasi ketersediaan ulang.
+
+`penjualan.id_pelanggan` nullable untuk transaksi tanpa pelanggan; `id_kasir` menyimpan kasir checkout; `id_pesanan_sementara` unik dan nullable menghubungkan penjualan dengan draft asal. Keunikan relasi ini mencegah draft dikonversi lebih dari satu kali.
+
+`riwayat_stok` mencatat stok sebelum/sesudah, perubahan, jenis, produk, transaksi, pengguna, dan waktu. Pembuatan penjualan, detail, pengurangan stok, riwayat stok, dan perubahan status draft harus berhasil atau dibatalkan bersama-sama di dalam satu transaksi database.
