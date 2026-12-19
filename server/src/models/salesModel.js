@@ -159,7 +159,7 @@ const createSale = async ({
  * payment in the same SQLite transaction. The immediate transaction prevents
  * two concurrent completion requests from adding the same payment twice.
  */
-const updateSaleStatus = async (idPenjualan, nextStatus, additionalPayment = 0) => {
+const updateSaleStatus = async (idPenjualan, nextStatus, additionalPayment = 0, actorId = null) => {
   await dbRun('BEGIN IMMEDIATE');
   try {
     const sale = await dbGet(
@@ -227,6 +227,13 @@ const updateSaleStatus = async (idPenjualan, nextStatus, additionalPayment = 0) 
       if (nextStatus === 'Dibatalkan') {
         const details = await getSaleDetails(idPenjualan);
         for (const detail of details) {
+          const product = await dbGet('SELECT stok FROM produk WHERE id_produk = ?', [detail.id_produk]);
+          if (!product) {
+            throw Object.assign(new Error('PRODUCT_NOT_FOUND_FOR_RESTORE'), {
+              code: 'PRODUCT_NOT_FOUND_FOR_RESTORE',
+              id_produk: detail.id_produk,
+            });
+          }
           const result = await dbRun(
             `UPDATE produk
              SET stok = stok + ?
@@ -240,6 +247,14 @@ const updateSaleStatus = async (idPenjualan, nextStatus, additionalPayment = 0) 
               id_produk: detail.id_produk,
             });
           }
+          await dbRun(
+            `INSERT INTO riwayat_stok
+             (id_riwayat, id_produk, id_penjualan, id_pengguna, jenis, qty_perubahan,
+              stok_sebelum, stok_sesudah, keterangan)
+             VALUES (?, ?, ?, ?, 'PEMBATALAN', ?, ?, ?, ?)`,
+            [randomUUID(), detail.id_produk, idPenjualan, actorId, detail.qty,
+              product.stok, product.stok + detail.qty, `Pembatalan transaksi ${sale.no_penjualan}`],
+          );
         }
       }
 
