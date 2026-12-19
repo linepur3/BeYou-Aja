@@ -92,20 +92,20 @@ export default function DashboardScreen({ onOpenProducts, onOpenSales, products,
 
     <section className="dashboard-kpis" aria-label="Ringkasan bisnis">
       <article className="dashboard-kpi">
-        <div className="dashboard-kpi-top"><span>Total penjualan</span><span className="dashboard-kpi-icon blue"><Icon name="chart" /></span></div>
+        <div className="dashboard-kpi-top"><span>Total penjualan</span><span className="dashboard-kpi-icon"><Icon name="chart" /></span></div>
         <strong>{rupiah(revenue)}</strong><div className="dashboard-kpi-foot"><span>Transaksi selesai · {period.toLowerCase()}</span></div>
       </article>
       <article className="dashboard-kpi">
-        <div className="dashboard-kpi-top"><span>Jumlah transaksi</span><span className="dashboard-kpi-icon violet"><Icon name="receipt" /></span></div>
+        <div className="dashboard-kpi-top"><span>Jumlah transaksi</span><span className="dashboard-kpi-icon"><Icon name="receipt" /></span></div>
         <strong>{periodSales.length.toLocaleString("id-ID")}</strong><div className="dashboard-kpi-foot"><span>Transaksi berstatus selesai</span></div>
       </article>
       <article className="dashboard-kpi">
-        <div className="dashboard-kpi-top"><span>Produk terjual</span><span className="dashboard-kpi-icon cyan"><Icon name="box" /></span></div>
+        <div className="dashboard-kpi-top"><span>Produk terjual</span><span className="dashboard-kpi-icon"><Icon name="box" /></span></div>
         <strong>{unitsSold.toLocaleString("id-ID")} pcs</strong>
         <div className="dashboard-kpi-foot"><span>Unit terjual · {period.toLowerCase()}</span></div>
       </article>
       <article className="dashboard-kpi">
-        <div className="dashboard-kpi-top"><span>Rata-rata transaksi</span><span className="dashboard-kpi-icon amber"><Icon name="arrow" /></span></div>
+        <div className="dashboard-kpi-top"><span>Rata-rata transaksi</span><span className="dashboard-kpi-icon"><Icon name="arrow" /></span></div>
         <strong>{rupiah(periodSales.length ? Math.round(revenue / periodSales.length) : 0)}</strong>
         <div className="dashboard-kpi-foot"><span>Penjualan per transaksi</span></div>
       </article>
