@@ -1,17 +1,37 @@
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
 const { db, initializeDatabase } = require('./src/config/database');
 const { dbGet } = require('./src/middlewares_helpers/sqlite3_helpers');
+const authRoutes = require('./src/routes/authRoutes');
+const userRoutes = require('./src/routes/userRoutes');
 const productRoutes = require('./src/routes/productRoutes');
 const customerRoutes = require('./src/routes/customerRoutes');
 const salesRoutes = require('./src/routes/salesRoutes');
+const orderRoutes = require('./src/routes/orderRoutes');
+const inventoryRoutes = require('./src/routes/inventoryRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 /* Middleware */
-app.use(cors());
+const allowedOrigins = new Set((process.env.CORS_ORIGINS || [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
+].join(','))
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean));
+
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+    return callback(new Error('Origin tidak diizinkan oleh konfigurasi CORS.'));
+  },
+  credentials: true,
+}));
 app.use(express.json({ limit: '3mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -27,12 +47,24 @@ app.get('/', (req, res) => {
     message: '🚀 Product API is running',
     endpoints: {
       'GET    /api/health': 'Periksa server dan database',
+      'POST   /api/auth/login': 'Login pengguna',
+      'POST   /api/auth/password/forgot': 'Kirim tautan pemulihan melalui email',
+      'POST   /api/auth/password/reset': 'Atur kata sandi melalui token email',
+      'GET    /api/auth/me': 'Informasi sesi aktif',
+      'POST   /api/auth/logout': 'Akhiri sesi aktif',
+      'POST   /api/auth/bootstrap': 'Daftarkan Admin pertama dengan token setup',
+      'GET    /api/pengguna': 'Daftar pengguna (Admin)',
+      'POST   /api/pengguna': 'Daftarkan pengguna (Admin)',
+      'PATCH  /api/pengguna/:id/email': 'Atur email pemulihan pengguna (Admin)',
       'GET    /api/produk': 'Ambil daftar produk',
       'GET    /api/produk/:id': 'Ambil detail produk',
       'POST   /api/produk': 'Buat produk',
       'PUT    /api/produk/:id': 'Perbarui produk',
       'PATCH  /api/produk/:id/status': 'Ubah status produk',
       'DELETE /api/produk/:id': 'Hapus produk',
+      'GET    /api/persediaan/riwayat': 'Riwayat perubahan stok (Admin)',
+      'GET    /api/persediaan/:id/riwayat': 'Riwayat perubahan stok per produk (Admin)',
+      'PUT    /api/persediaan/:id': 'Catat penyesuaian stok (Admin)',
       'GET    /api/pelanggan': 'Ambil daftar pelanggan',
       'GET    /api/pelanggan/:id': 'Ambil detail pelanggan',
       'POST   /api/pelanggan': 'Buat pelanggan',
@@ -40,16 +72,26 @@ app.get('/', (req, res) => {
       'DELETE /api/pelanggan/:id': 'Hapus pelanggan tanpa riwayat penjualan',
       'GET    /api/penjualan': 'Ambil daftar transaksi',
       'GET    /api/penjualan/:id': 'Ambil detail transaksi',
-      'POST   /api/penjualan': 'Buat transaksi beserta detail',
-      'PATCH  /api/penjualan/:id/status': 'Ubah status transaksi',
+      'PATCH  /api/penjualan/:id/status': 'Batalkan transaksi (Admin)',
+      'GET    /api/pesanan-sementara': 'Daftar draft milik SPG atau antrean kasir',
+      'POST   /api/pesanan-sementara': 'Buat draft pesanan',
+      'GET    /api/pesanan-sementara/:id': 'Lihat draft dan detailnya',
+      'PUT    /api/pesanan-sementara/:id/kirim': 'Kirim draft ke antrean kasir',
+      'PUT    /api/pesanan-sementara/:id/klaim': 'Klaim draft untuk kasir',
+      'GET    /api/pesanan-sementara/:id/validasi': 'Validasi harga dan stok terkini',
+      'POST   /api/pesanan-sementara/:id/checkout': 'Selesaikan pembayaran dan buat penjualan',
     },
   });
 });
 
 /* Routes */
+app.use('/api/auth', authRoutes);
+app.use('/api/pengguna', userRoutes);
 app.use('/api/produk', productRoutes);
+app.use('/api/persediaan', inventoryRoutes);
 app.use('/api/pelanggan', customerRoutes);
 app.use('/api/penjualan', salesRoutes);
+app.use('/api/pesanan-sementara', orderRoutes);
 
 /* 404 */
 app.use((req, res) => {
@@ -93,7 +135,9 @@ const closeDatabaseAfterStartupError = (error) => {
 };
 
 /* Start */
-initializeDatabase()
+if (!process.env.JWT_SECRET || Buffer.byteLength(process.env.JWT_SECRET) < 32) {
+  closeDatabaseAfterStartupError(new Error('JWT_SECRET wajib diisi dengan secret acak minimal 32 byte di server/.env.'));
+} else initializeDatabase()
   .then(() => {
     const server = app.listen(PORT, () => {
       console.log(`🚀 Server: http://localhost:${PORT}`);
