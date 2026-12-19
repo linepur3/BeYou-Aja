@@ -186,6 +186,9 @@ const createSale = async (req, res) => {
 
 const updateSaleStatus = async (req, res) => {
   const nextStatus = req.body?.status;
+  if (nextStatus !== 'Dibatalkan') {
+    return sendError(res, 409, 'DESKTOP_CHECKOUT_REQUIRED', 'Transaksi resmi hanya dapat dibuat dan diselesaikan melalui checkout Desktop Kasir.');
+  }
   if (!ALLOWED_STATUSES.includes(nextStatus)) {
     return sendError(res, 400, 'VALIDATION_ERROR', 'Status transaksi tidak valid.', [
       { field: 'status', message: `Status harus salah satu dari: ${ALLOWED_STATUSES.join(', ')}.` },
@@ -213,7 +216,8 @@ const updateSaleStatus = async (req, res) => {
     const result = await salesModel.updateSaleStatus(
       req.params.id,
       nextStatus,
-      additionalPayment
+      additionalPayment,
+      req.authUser.id_pengguna
     );
 
     if (result.type === 'not_found') {
