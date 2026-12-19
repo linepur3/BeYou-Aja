@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "BeYou SPG",
+    "slug": "beyou-spg",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "id.beyou.spglocal"
+    },
+    "plugins": ["expo-secure-store"]
+  }
+}
