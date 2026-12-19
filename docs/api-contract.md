@@ -1,11 +1,11 @@
 # Kontrak API — BeYou Prestige Apparel
 
-> **Status: IMPLEMENTATION SNAPSHOT.** Bagian awal mencatat baseline Web dari `main`; bagian 11–12 mendokumentasikan Auth dan Model A yang ditambahkan pada working tree lokal. Pemeriksaan source code tidak otomatis berarti seluruh endpoint telah lulus pengujian runtime.
+> Kontrak ini merangkum endpoint yang dipakai client dan implementasi server saat ini. Perbarui dokumen ini bersama controller, route, dan client ketika payload atau perilaku endpoint berubah.
 
 ## 1. Tujuan dan arsitektur
 
 - Backend: Node.js + Express; database: SQLite; transport: HTTP/JSON; base path: `/api`.
-- Web Admin menggunakan REST API melalui `web/src/productApi.ts`, `web/src/customerApi.ts`, dan `web/src/salesApi.ts` untuk modul Produk, Pelanggan, dan Penjualan.
+- Web Admin menggunakan REST API melalui `web/src/api/` untuk modul autentikasi, pengguna, produk, pelanggan, dan penjualan.
 - Modul Riwayat Penjualan Web memuat daftar melalui `GET /api/penjualan` dan meminta detail per transaksi melalui `GET /api/penjualan/:id`. Transaksi resmi dibuat melalui checkout draft pada Desktop Kasir.
 - Riwayat penjualan Web dibaca dari API; Web tidak lagi membuat atau menyelesaikan transaksi.
 - Mobile SPG dan Desktop Kasir mengikuti alur Model A pada bagian 12.
@@ -173,7 +173,7 @@ Pagination harus berupa integer valid. Status atau filter stok di luar nilai yan
 
 ### 3.5 PUT dan PATCH Produk
 
-PUT menerima satu atau lebih field: `sku`, `nama_produk`, `kategori`, `warna`, `ukuran`, `gambar_url`, `harga_jual`, dan `stok`. Field yang dikirim divalidasi. Field teks yang diubah harus nonkosong; `gambar_url` dapat berupa string atau `null`; harga dan stok integer >= 0.
+PUT menerima satu atau lebih field: `sku`, `nama_produk`, `kategori`, `warna`, `ukuran`, `gambar_url`, dan `harga_jual`. Field yang dikirim divalidasi. Field teks yang diubah harus nonkosong; `gambar_url` dapat berupa string atau `null`; harga berupa integer >= 0. Perubahan `stok` hanya melalui API Persediaan agar masuk ke riwayat stok.
 
 PATCH `/api/produk/:id/status` menerima:
 
@@ -464,9 +464,9 @@ Berdasarkan `server/src/sql_scripts/init.sql` dan konfigurasi database:
 
 | Bagian Web | Kondisi |
 |---|---|
-| Produk | Menggunakan `web/src/productApi.ts` untuk operasi API Produk |
-| Pelanggan | Menggunakan `web/src/customerApi.ts` untuk GET, POST, PUT, DELETE |
-| Penjualan | Menggunakan `web/src/salesApi.ts` untuk GET daftar/detail, POST, dan PATCH status |
+| Produk | Menggunakan `web/src/api/productApi.ts` untuk operasi API Produk |
+| Pelanggan | Menggunakan `web/src/api/customerApi.ts` untuk GET, POST, PUT, DELETE |
+| Penjualan | Menggunakan `web/src/api/salesApi.ts` untuk GET daftar/detail dan PATCH status |
 | Dashboard dan Reports | Menggunakan state penjualan yang dimuat dari API oleh `App.tsx` |
 | Data demo penjualan | Tidak ditemukan mekanisme `localStorage`/`demoStorage` untuk penjualan pada source Web yang diperiksa |
 | Mobile/Desktop | Tidak dinilai dalam snapshot ini |
