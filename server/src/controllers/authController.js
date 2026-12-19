@@ -8,8 +8,6 @@ const {
   setSessionCookie,
   clearSessionCookie,
   toPublicUser,
-  isBootstrapConfigured,
-  isValidBootstrapToken,
 } = require('../auth/authUtils');
 const { sendAuthError } = require('../middlewares/authMiddleware');
 const { sendPasswordResetEmail, isEmailConfigured } = require('../auth/emailService');
@@ -84,69 +82,6 @@ const login = async (req, res, next) => {
       data: { user: publicUser, access_token: token, token_type: 'Bearer', expires_in: 28800 },
     });
   } catch (error) {
-    next(error);
-  }
-};
-
-const getBootstrapStatus = async (_req, res, next) => {
-  try {
-    const row = await dbGet('SELECT COUNT(*) AS count FROM pengguna');
-    const hasUsers = Number(row?.count ?? 0) > 0;
-    res.json({
-      success: true,
-      data: {
-        has_users: hasUsers,
-        setup_required: !hasUsers,
-        can_bootstrap: !hasUsers && isBootstrapConfigured(),
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const bootstrapAdmin = async (req, res, next) => {
-  const { username, password, nama_lengkap, email, setup_token } = req.body ?? {};
-  if (!isValidBootstrapToken(setup_token)) {
-    return sendAuthError(res, 403, 'INVALID_SETUP_TOKEN', 'Token setup tidak valid.');
-  }
-  if (!isValidCredentials(username, password) || !isValidEmail(email) ||
-      (nama_lengkap != null && (typeof nama_lengkap !== 'string' || nama_lengkap.trim().length < 2 || nama_lengkap.trim().length > 100))) {
-    return sendAuthError(res, 400, 'VALIDATION_ERROR', 'Username atau kata sandi tidak memenuhi ketentuan.');
-  }
-
-  try {
-    const normalizedUsername = username.trim().toLowerCase();
-    const displayName = typeof nama_lengkap === 'string' && nama_lengkap.trim()
-      ? nama_lengkap.trim()
-      : username.trim();
-    const passwordHash = await hashPassword(password);
-    const id = crypto.randomUUID();
-    const inserted = await dbRun(
-      `INSERT INTO pengguna (id_pengguna, username, password_hash, nama_lengkap, email, role)
-       SELECT ?, ?, ?, ?, ?, 'ADMIN'
-       WHERE NOT EXISTS (SELECT 1 FROM pengguna)`,
-      [id, normalizedUsername, passwordHash, displayName, email.trim().toLowerCase()],
-    );
-    if (inserted.changes === 0) {
-      return sendAuthError(res, 409, 'SETUP_ALREADY_COMPLETED', 'Admin pertama sudah dibuat. Login untuk melanjutkan.');
-    }
-
-    const user = await dbGet(
-      'SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, token_version, dibuat_pada FROM pengguna WHERE id_pengguna = ?',
-      [id],
-    );
-    const token = signSessionToken({ ...user, token_version: 0 });
-    setSessionCookie(res, token);
-    return res.status(201).json({
-      success: true,
-      data: { user: toPublicUser(user), access_token: token, token_type: 'Bearer', expires_in: 28800 },
-    });
-  } catch (error) {
-    if (isEmailConflict(error)) return sendAuthError(res, 409, 'EMAIL_TAKEN', 'Email sudah digunakan akun lain.');
-    if (isUsernameConflict(error)) {
-      return sendAuthError(res, 409, 'USERNAME_TAKEN', 'Username sudah digunakan.');
-    }
     next(error);
   }
 };
@@ -348,4 +283,4 @@ const registerUser = async (req, res, next) => {
   }
 };
 
-module.exports = { login, forgotPassword, resetPasswordWithToken, getBootstrapStatus, bootstrapAdmin, me, logout, listUsers, registerUser, updateUserEmail, sendUserPasswordReset, updateUserStatus };
+module.exports = { login, forgotPassword, resetPasswordWithToken, me, logout, listUsers, registerUser, updateUserEmail, sendUserPasswordReset, updateUserStatus };

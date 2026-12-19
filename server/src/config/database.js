@@ -1,6 +1,8 @@
 const sqlite3 = require('sqlite3').verbose();
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const { hashPassword } = require('../auth/authUtils');
 
 const dbPath = path.resolve(process.env.DATABASE_PATH || path.resolve(__dirname, '../../database.sqlite'));
 const initSQL = fs.readFileSync(
@@ -104,6 +106,20 @@ const migrateUserEmailSchema = async () => {
     ON pengguna(email COLLATE NOCASE) WHERE email IS NOT NULL AND length(trim(email)) > 0`);
 };
 
+const seedLocalAdmin = async () => {
+  if (process.env.NODE_ENV === 'production') return;
+  const existing = await get('SELECT id_pengguna FROM pengguna LIMIT 1');
+  if (existing) return;
+
+  const passwordHash = await hashPassword('Admin12345');
+  await run(
+    `INSERT INTO pengguna (id_pengguna, username, password_hash, nama_lengkap, email, role)
+     VALUES (?, ?, ?, ?, ?, 'ADMIN')`,
+    [crypto.randomUUID(), 'admin', passwordHash, 'Admin', 'admin@beyou.local'],
+  );
+  console.log('Akun Admin development dibuat: admin / Admin12345. Ganti sebelum penggunaan nyata.');
+};
+
 const initializeDatabase = async () => {
   await run('PRAGMA foreign_keys = ON');
   const beforeInit = await get('PRAGMA foreign_keys');
@@ -124,6 +140,7 @@ const initializeDatabase = async () => {
   if (violations.length > 0) {
     throw new Error(`Migrasi menghasilkan ${violations.length} pelanggaran foreign key`);
   }
+  await seedLocalAdmin();
 };
 
 

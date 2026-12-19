@@ -516,8 +516,6 @@ Endpoint auth dan pengguna:
 
 | Method | Endpoint | Akses | Perilaku |
 |---|---|---|---|
-| GET | `/api/auth/bootstrap-status` | Publik | Menunjukkan apakah setup Admin pertama masih diperlukan dan dikonfigurasi |
-| POST | `/api/auth/bootstrap` | Setup token, sekali saja | Membuat akun pertama dengan role `ADMIN`; wajib `username`, `email`, `password`, `setup_token`; nama pengguna dipakai sebagai nama tampilan |
 | POST | `/api/auth/login` | Publik | Memverifikasi nama pengguna atau email bersama password, memasang cookie sesi, dan mengembalikan data user serta `access_token` |
 | POST | `/api/auth/password/forgot` | Publik | Mengirim tautan reset ke email akun; respons tidak mengungkap apakah email terdaftar |
 | POST | `/api/auth/password/reset` | Token email | Memperbarui kata sandi dengan token sekali pakai yang berlaku 15 menit dan mencabut sesi lama |
@@ -533,7 +531,7 @@ Akun yang sudah tidak digunakan sebaiknya dinonaktifkan, bukan dihapus permanen,
 
 Nama pengguna dipakai sebagai login sekaligus nama tampilan, unik, maksimal 100 karakter, dan menerima spasi maupun simbol yang dapat dicetak. Email harus unik dan juga bisa dipakai untuk login. Form Web mengirim satu nama pengguna; backend memakai nilai yang sama sebagai `nama_lengkap`.
 
-Response `POST /api/auth/login` dan bootstrap:
+Response `POST /api/auth/login`:
 
 ~~~json
 {
@@ -553,12 +551,12 @@ Response `POST /api/auth/login` dan bootstrap:
 }
 ~~~
 
-Setup awal membutuhkan `JWT_SECRET` dan `ADMIN_BOOTSTRAP_TOKEN` pada `server/.env`, keduanya minimal 32 byte dan tidak boleh disimpan di repository. Token bootstrap hanya membuka pendaftaran Admin pertama; akun berikutnya dibuat oleh Admin melalui `POST /api/pengguna`. Tanpa cookie/token, endpoint protected merespons `401`; role yang tidak berwenang mendapat `403`.
+Pada development lokal, server membuat secret JWT acak yang bertahan di file lokal `.local-auth-secret` dan membuat akun Admin development jika tabel pengguna masih kosong. Kredensial awal adalah `admin / Admin12345`; ganti sebelum penggunaan nyata. Admin membuat akun berikutnya melalui `POST /api/pengguna`. Secret lokal dan database tidak boleh dimasukkan ke repository. Tanpa cookie/token, endpoint protected merespons `401`; role yang tidak berwenang mendapat `403`.
 
-Error tambahan: credential salah atau sesi invalid `401`; role tidak sesuai `403`; username duplikat `409 USERNAME_TAKEN`; bootstrap setelah akun pertama tersedia `409 SETUP_ALREADY_COMPLETED`.
+Error tambahan: credential salah atau sesi invalid `401`; role tidak sesuai `403`; username duplikat `409 USERNAME_TAKEN`.
 
 ---
-Kontrak Modul Produk/Pelanggan/Penjualan tetap merujuk snapshot yang disebutkan di bagian status. Bagian 11 mencatat penambahan Auth dan Pengguna pada branch `feat/web-auth`. Jalankan serta catat pengujian setiap kali perilaku endpoint berubah.
+Kontrak Modul Produk/Pelanggan/Penjualan tetap merujuk snapshot yang disebutkan di bagian status. Jalankan serta catat pemeriksaan setiap kali perilaku endpoint berubah.
 
 ## 12. Draft pesanan dan checkout Model A
 

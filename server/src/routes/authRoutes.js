@@ -9,8 +9,6 @@ router.use((_req, res, next) => {
   next();
 });
 
-router.get('/bootstrap-status', authController.getBootstrapStatus);
-router.post('/bootstrap', authController.bootstrapAdmin);
 router.post('/login', authController.login);
 router.post('/password/forgot', authController.forgotPassword);
 router.post('/password/reset', authController.resetPasswordWithToken);

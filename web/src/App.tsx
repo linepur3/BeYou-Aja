@@ -1,34 +1,17 @@
 import { useEffect, useState } from "react";
 import AdminDashboard from "./screens/AdminDashboard";
 import AuthScreen from "./screens/AuthScreen";
-import { getBootstrapStatus, getCurrentUser, logout, type AuthUser } from "./api/authApi";
-
-type BootstrapStatus = {
-  has_users: boolean;
-  setup_required: boolean;
-  can_bootstrap: boolean;
-};
-
-const emptyBootstrapStatus: BootstrapStatus = {
-  has_users: false,
-  setup_required: false,
-  can_bootstrap: false,
-};
+import { getCurrentUser, logout, type AuthUser } from "./api/authApi";
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [bootstrapStatus, setBootstrapStatus] = useState(emptyBootstrapStatus);
   const [checkingSession, setCheckingSession] = useState(true);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      getCurrentUser().catch(() => null),
-      getBootstrapStatus().catch(() => null),
-    ]).then(([currentUser, status]) => {
+    getCurrentUser().catch(() => null).then((currentUser) => {
       if (!active) return;
       setUser(currentUser);
-      if (status) setBootstrapStatus(status);
     }).finally(() => {
       if (active) setCheckingSession(false);
     });
@@ -41,10 +24,7 @@ export default function App() {
     return () => window.removeEventListener('beyou-auth-expired', expireSession);
   }, []);
 
-  const handleLogin = (authenticatedUser: AuthUser) => {
-    setUser(authenticatedUser);
-    setBootstrapStatus({ has_users: true, setup_required: false, can_bootstrap: false });
-  };
+  const handleLogin = (authenticatedUser: AuthUser) => setUser(authenticatedUser);
 
   const handleLogout = async () => {
     try {
@@ -61,11 +41,7 @@ export default function App() {
 
   if (!user) {
     return (
-      <AuthScreen
-        canBootstrap={bootstrapStatus.can_bootstrap}
-        setupRequired={bootstrapStatus.setup_required}
-        onAuthenticated={handleLogin}
-      />
+      <AuthScreen onAuthenticated={handleLogin} />
     );
   }
 

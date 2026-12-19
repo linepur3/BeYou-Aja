@@ -11,12 +11,6 @@ export type AuthUser = {
   is_aktif: boolean;
 };
 
-export type BootstrapStatus = {
-  has_users: boolean;
-  setup_required: boolean;
-  can_bootstrap: boolean;
-};
-
 type ApiResponse<T> = { success: true; data: T };
 
 export const getCurrentUser = async (): Promise<AuthUser | null> => {
@@ -27,11 +21,6 @@ export const getCurrentUser = async (): Promise<AuthUser | null> => {
     if (error instanceof ApiRequestError && error.status === 401) return null;
     throw error;
   }
-};
-
-export const getBootstrapStatus = async (): Promise<BootstrapStatus> => {
-  const response = await request<ApiResponse<BootstrapStatus>>('/auth/bootstrap-status');
-  return response.data;
 };
 
 export const login = async (identifier: string, password: string): Promise<AuthUser> => {
@@ -48,19 +37,6 @@ export const requestPasswordReset = async (email: string): Promise<void> => {
 
 export const resetPassword = async (token: string, password: string): Promise<void> => {
   await request('/auth/password/reset', { method: 'POST', data: { token, password } });
-};
-
-export const bootstrapAdmin = async (input: {
-  username: string;
-  email: string;
-  password: string;
-  setup_token: string;
-}): Promise<AuthUser> => {
-  const response = await request<ApiResponse<{ user: AuthUser }>>('/auth/bootstrap', {
-    method: 'POST',
-    data: input,
-  });
-  return response.data.user;
 };
 
 export const logout = async (): Promise<void> => {

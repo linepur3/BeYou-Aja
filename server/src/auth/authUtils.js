@@ -19,7 +19,7 @@ const DUMMY_PASSWORD_HASH = [
 const getJwtSecret = () => {
   const secret = process.env.JWT_SECRET;
   if (!secret || Buffer.byteLength(secret) < 32) {
-    throw new Error('JWT_SECRET wajib diisi dengan secret acak minimal 32 byte.');
+    throw new Error('Secret autentikasi server belum siap.');
   }
   return secret;
 };
@@ -153,17 +153,6 @@ const toPublicUser = (user) => ({
   ...(user.dibuat_pada ? { dibuat_pada: user.dibuat_pada } : {}),
 });
 
-const isBootstrapConfigured = () =>
-  typeof process.env.ADMIN_BOOTSTRAP_TOKEN === 'string' &&
-  Buffer.byteLength(process.env.ADMIN_BOOTSTRAP_TOKEN) >= 32;
-
-const isValidBootstrapToken = (token) => {
-  if (!isBootstrapConfigured() || typeof token !== 'string') return false;
-  const expected = Buffer.from(process.env.ADMIN_BOOTSTRAP_TOKEN);
-  const actual = Buffer.from(token);
-  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
-};
-
 module.exports = {
   SESSION_COOKIE,
   DUMMY_PASSWORD_HASH,
@@ -175,6 +164,4 @@ module.exports = {
   setSessionCookie,
   clearSessionCookie,
   toPublicUser,
-  isBootstrapConfigured,
-  isValidBootstrapToken,
 };
