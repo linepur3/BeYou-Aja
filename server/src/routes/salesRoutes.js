@@ -1,10 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const salesController = require('../controllers/salesController');
+const { requireAuth, allowRoles } = require('../middlewares/authMiddleware');
 
-router.get('/', salesController.getAllSales);
-router.get('/:id', salesController.getSaleById);
-router.post('/', salesController.createSale);
-router.patch('/:id/status', salesController.updateSaleStatus);
+router.use(requireAuth);
+router.get('/', allowRoles('ADMIN', 'KASIR'), salesController.getAllSales);
+router.get('/:id', allowRoles('ADMIN', 'KASIR'), salesController.getSaleById);
+router.patch('/:id/status', allowRoles('ADMIN'), salesController.updateSaleStatus);
 
 module.exports = router;
