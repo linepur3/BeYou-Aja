@@ -2,7 +2,7 @@ require('dotenv').config({ path: require('path').resolve(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
 const { db, initializeDatabase } = require('./src/config/database');
-const { dbGet } = require('./src/middlewares_helpers/sqlite3_helpers');
+const { dbGet } = require('./src/helpers/sqlite3_helpers');
 const authRoutes = require('./src/routes/authRoutes');
 const userRoutes = require('./src/routes/userRoutes');
 const productRoutes = require('./src/routes/productRoutes');
