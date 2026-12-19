@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { getUsers, registerUser, sendUserPasswordReset, updateUserEmail, updateUserStatus, type ManagedUser } from './usersApi';
-import ModalDialog from './ModalDialog';
+import { getUsers, registerUser, sendUserPasswordReset, updateUserEmail, updateUserStatus, type ManagedUser } from '../api/usersApi';
+import ModalDialog from '../components/ModalDialog';
 
 const roleLabels: Record<ManagedUser['role'], string> = {
   ADMIN: 'Admin',

@@ -1,6 +1,6 @@
-import { request, ApiRequestError } from './api/client';
+import { request, ApiRequestError } from './client';
 
-export { ApiRequestError } from './api/client';
+export { ApiRequestError } from './client';
 
 export type AuthUser = {
   id_pengguna: string;

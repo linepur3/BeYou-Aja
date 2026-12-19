@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatSaleDate, saleDateKey, saleTotal, shiftDateKey, todayDateKey, rupiah, type Sale } from "./salesData";
+import { formatSaleDate, saleDateKey, saleTotal, shiftDateKey, todayDateKey, rupiah, type Sale } from "../utils/salesData";
 
 type ProductSummary = {
   id: string;

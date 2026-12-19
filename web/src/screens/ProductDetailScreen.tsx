@@ -2,13 +2,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import Icon from "../components/Icon";
 import ProductGlyph from "../components/ProductGlyph";
 import { formatRupiah } from "../utils/format";
-import { formatSaleDate, type Sale } from "../salesData";
+import { formatSaleDate, type Sale } from "../utils/salesData";
 import {
   adjustProductStock,
   getProductStockHistory,
   type Product,
   type StockHistoryEntry,
-} from "../productApi";
+} from "../api/productApi";
 
 const formatStockDate = (value: string) => {
   const normalized = value.includes("T") ? value : `${value.replace(" ", "T")}Z`;

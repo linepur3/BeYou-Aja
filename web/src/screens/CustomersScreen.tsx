@@ -1,8 +1,8 @@
 
 import { useMemo, useState, type FormEvent } from "react";
-import type { Sale, SaleCustomer } from "./salesData";
-import { downloadCsv } from "./csv";
-import ModalDialog from "./ModalDialog";
+import type { Sale, SaleCustomer } from "../utils/salesData";
+import { downloadCsv } from "../utils/csv";
+import ModalDialog from "../components/ModalDialog";
 
 type CustomerInput = Omit<SaleCustomer, "id">;
 

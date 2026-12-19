@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { bootstrapAdmin, login, requestPasswordReset, resetPassword, type AuthUser } from './authApi';
+import { bootstrapAdmin, login, requestPasswordReset, resetPassword, type AuthUser } from '../api/authApi';
 
 export default function AuthScreen({
   canBootstrap,

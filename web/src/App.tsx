@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import AdminDashboard from "./screens/AdminDashboard";
-import AuthScreen from "./AuthScreen";
-import { getBootstrapStatus, getCurrentUser, logout, type AuthUser } from "./authApi";
+import AuthScreen from "./screens/AuthScreen";
+import { getBootstrapStatus, getCurrentUser, logout, type AuthUser } from "./api/authApi";
 
 type BootstrapStatus = {
   has_users: boolean;

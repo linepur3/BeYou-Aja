@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { formatSaleDate, rupiah, saleTotal, type Sale } from "./salesData";
+import { formatSaleDate, rupiah, saleTotal, type Sale } from "../utils/salesData";
 
 type Props = {
   sales: Sale[];

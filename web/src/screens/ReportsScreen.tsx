@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Icon } from "./ReportIcon";
-import { rupiah, saleDateKey, saleTotal, shiftDateKey, todayDateKey, type Sale } from "./salesData";
-import { downloadCsv } from "./csv";
+import { Icon } from "../components/ReportIcon";
+import { rupiah, saleDateKey, saleTotal, shiftDateKey, todayDateKey, type Sale } from "../utils/salesData";
+import { downloadCsv } from "../utils/csv";
 
 type Props = {
   sales: Sale[];
