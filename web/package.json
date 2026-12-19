@@ -9,12 +9,13 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "latest",
-    "@vitejs/plugin-react": "latest",
     "@tailwindcss/vite": "latest",
-    "tailwindcss": "latest",
-    "vite": "latest",
+    "@vitejs/plugin-react": "latest",
+    "axios": "^1.22.0",
     "react": "latest",
-    "react-dom": "latest"
+    "react-dom": "latest",
+    "tailwindcss": "latest",
+    "vite": "latest"
   },
   "devDependencies": {
     "@types/react": "latest",
