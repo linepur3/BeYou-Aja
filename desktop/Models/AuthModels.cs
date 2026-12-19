@@ -1,0 +1,17 @@
+using System.Text.Json.Serialization;
+
+namespace BeYou.Kasir;
+
+internal sealed class LoginDto
+{
+    [JsonPropertyName("user")] public UserDto User { get; set; } = new();
+    [JsonPropertyName("access_token")] public string AccessToken { get; set; } = "";
+}
+
+internal sealed class UserDto
+{
+    [JsonPropertyName("id_pengguna")] public string Id { get; set; } = "";
+    [JsonPropertyName("username")] public string Username { get; set; } = "";
+    [JsonPropertyName("nama_lengkap")] public string Name { get; set; } = "";
+    [JsonPropertyName("role")] public string Role { get; set; } = "";
+}
