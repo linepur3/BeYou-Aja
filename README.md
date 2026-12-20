@@ -15,9 +15,6 @@ cd server
 npm install
 npm run dev
 ```
-
-Tidak perlu membuat atau menyalin file `.env`. Server membuat secret autentikasi lokal secara otomatis dan menyimpannya di `server/.local-auth-secret`. Database lokal dibuat di `server/database.sqlite`. Keduanya tidak masuk Git.
-
 Saat database masih kosong, server membuat akun Admin development:
 
 - Username: `admin`
