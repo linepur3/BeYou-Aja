@@ -551,7 +551,7 @@ Response `POST /api/auth/login`:
 }
 ~~~
 
-Pada development lokal, server membuat secret JWT acak yang bertahan di file lokal `.local-auth-secret` dan membuat akun Admin development jika tabel pengguna masih kosong. Kredensial awal adalah `admin / admin12345`; ganti segera melalui fitur Pengaturan Akun. Jika database lama masih menggunakan password default `Admin12345`, server memperbaruinya satu kali ke `admin12345`; password yang pernah dikustomisasi tidak ditimpa. Seed default tidak dijalankan saat `NODE_ENV=production`. Admin membuat akun berikutnya melalui `POST /api/pengguna`. Secret lokal dan database tidak boleh dimasukkan ke repository. Tanpa cookie/token, endpoint protected merespons `401`; role yang tidak berwenang mendapat `403`.
+Pada development lokal, server membuat secret JWT acak yang bertahan di file lokal `.local-auth-secret` dan membuat akun Admin development jika tabel pengguna masih kosong. Kredensial awal adalah `admin / admin12345`; ganti segera melalui menu Pengguna > Atur akun pada Web Admin. Jika database lama masih menggunakan password default `Admin12345`, server memperbaruinya satu kali ke `admin12345`; password yang pernah dikustomisasi tidak ditimpa. Seed default tidak dijalankan saat `NODE_ENV=production`. Admin membuat akun berikutnya melalui `POST /api/pengguna`. Secret lokal dan database tidak boleh dimasukkan ke repository. Tanpa cookie/token, endpoint protected merespons `401`; role yang tidak berwenang mendapat `403`.
 
 Error login: identifier belum terdaftar `401 USER_NOT_REGISTERED`; password salah `401 INVALID_PASSWORD`; akun nonaktif `403 USER_INACTIVE`. Sesi invalid `401`; role tidak sesuai `403`; username duplikat `409 USERNAME_TAKEN`.
 
