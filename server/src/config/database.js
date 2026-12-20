@@ -114,6 +114,11 @@ const seedLocalAdmin = async () => {
     ['admin'],
   );
   if (existing) {
+    // Remove the placeholder email from the previous local seed; it is not a real recovery address.
+    await run(
+      "UPDATE pengguna SET email = NULL WHERE id_pengguna = ? AND email = 'admin@beyou.local'",
+      [existing.id_pengguna],
+    );
     // Upgrade only the known old development default; never overwrite a customized password.
     if (await verifyPassword('Admin12345', existing.password_hash)) {
       const updatedHash = await hashPassword('admin12345');
