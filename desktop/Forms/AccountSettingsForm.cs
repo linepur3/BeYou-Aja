@@ -13,7 +13,7 @@ internal sealed class AccountSettingsForm : Form
     private readonly TextBox _currentPassword = new() { Width = 420, UseSystemPasswordChar = true };
     private readonly TextBox _newPassword = new() { Width = 420, UseSystemPasswordChar = true };
     private readonly TextBox _confirmPassword = new() { Width = 420, UseSystemPasswordChar = true };
-    private readonly Label _message = new() { AutoSize = false, Width = 450, Height = 42, ForeColor = Color.Firebrick };
+    private readonly Label _message = new() { AutoSize = false, Width = 275, Height = 42, ForeColor = Color.Firebrick };
     private readonly Button _saveEmail = new() { Text = "Simpan email", Width = 140, Height = 36 };
     private readonly Button _savePassword = new() { Text = "Ubah kata sandi", Width = 160, Height = 36 };
 
