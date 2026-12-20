@@ -30,3 +30,19 @@ export async function logout(): Promise<void> {
   }
 }
 
+
+export async function updateOwnEmail(email: string): Promise<User> {
+  return (await request<ApiEnvelope<User>>('/auth/email', {
+    method: 'PATCH',
+    data: { email },
+  })).data;
+}
+
+export async function changeOwnPassword(current_password: string, new_password: string): Promise<User> {
+  const result = await request<ApiEnvelope<{ user: User; access_token: string }>>('/auth/password/change', {
+    method: 'PATCH',
+    data: { current_password, new_password },
+  });
+  await saveToken(result.data.access_token);
+  return result.data.user;
+}
