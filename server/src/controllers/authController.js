@@ -172,7 +172,7 @@ const adminUpdateUserPassword = async (req, res, next) => {
   }
   const password = req.body?.password;
   if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
-    return sendAuthError(res, 400, 'INVALID_PASSWORD', 'Kata sandi sementara harus berisi 8–128 karakter.');
+    return sendAuthError(res, 400, 'INVALID_PASSWORD', 'Kata sandi baru harus berisi 8–128 karakter.');
   }
   try {
     const passwordHash = await hashPassword(password);
