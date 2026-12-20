@@ -10,7 +10,6 @@ const {
   toPublicUser,
 } = require('../auth/authUtils');
 const { sendAuthError } = require('../middlewares/authMiddleware');
-const { sendPasswordResetEmail, isEmailConfigured } = require('../auth/emailService');
 
 const isValidUsername = (username) => {
   if (typeof username !== 'string') return false;
@@ -24,21 +23,6 @@ const isUsernameConflict = (error) => error.message?.includes('pengguna.username
 const isValidCredentials = (username, password) =>
   isValidUsername(username) &&
   typeof password === 'string' && password.length >= 8 && password.length <= 128;
-
-const issuePasswordResetLink = async (user) => {
-  const token = crypto.randomBytes(32).toString('base64url');
-  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  const expiresAt = Date.now() + 15 * 60 * 1000;
-  await dbRun('INSERT OR REPLACE INTO auth_password_resets (id_pengguna, token_hash, expires_at) VALUES (?, ?, ?)', [user.id_pengguna, tokenHash, expiresAt]);
-  try {
-    await sendPasswordResetEmail(user.email, token);
-  } catch (deliveryError) {
-    try {
-      await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ? AND token_hash = ?', [user.id_pengguna, tokenHash]);
-    } catch { /* Keep failed delivery from leaving a usable reset token. */ }
-    throw Object.assign(new Error('Tautan reset gagal dikirim.'), { code: 'RESET_EMAIL_DELIVERY_FAILED', cause: deliveryError });
-  }
-};
 
 const createUser = async ({ username, password, nama_lengkap, email, role }) => {
   const normalizedUsername = username.trim().toLowerCase();
@@ -65,7 +49,7 @@ const login = async (req, res, next) => {
 
   try {
     const user = await dbGet(
-      `SELECT id_pengguna, username, password_hash, nama_lengkap, role, is_aktif, token_version
+      `SELECT id_pengguna, username, password_hash, nama_lengkap, email, role, is_aktif, token_version
        FROM pengguna WHERE (username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE)`,
       [identifier.trim().toLowerCase(), identifier.trim().toLowerCase()],
     );
@@ -87,54 +71,6 @@ const login = async (req, res, next) => {
 };
 
 const me = (req, res) => res.json({ success: true, data: { user: req.user } });
-
-const forgotPassword = async (req, res, next) => {
-  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  if (!isValidEmail(email)) return sendAuthError(res, 400, 'INVALID_EMAIL', 'Masukkan alamat email yang valid.');
-  if (!isEmailConfigured()) return sendAuthError(res, 503, 'EMAIL_NOT_CONFIGURED', 'Pemulihan email belum siap. Minta Admin mengatur email pemulihan akun.');
-  try {
-    const user = await dbGet('SELECT id_pengguna, email FROM pengguna WHERE email = ? COLLATE NOCASE AND is_aktif = 1', [email]);
-    if (user) {
-      try {
-        await issuePasswordResetLink(user);
-      } catch (error) {
-        if (error.code !== 'RESET_EMAIL_DELIVERY_FAILED') throw error;
-        console.error('[password reset email] delivery failed:', error.cause?.message ?? error.message);
-      }
-    }
-    return res.json({ success: true, message: 'Jika email akun terdaftar, tautan reset telah diminta. Periksa Inbox dan Spam.' });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-const resetPasswordWithToken = async (req, res, next) => {
-  const { token, password } = req.body ?? {};
-  if (typeof token !== 'string' || token.length < 32 || typeof password !== 'string' || password.length < 8 || password.length > 128) {
-    return sendAuthError(res, 400, 'VALIDATION_ERROR', 'Tautan reset tidak valid atau kata sandi baru belum memenuhi ketentuan.');
-  }
-  try {
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    const reset = await dbGet(
-      `SELECT r.id_pengguna FROM auth_password_resets r
-       JOIN pengguna u ON u.id_pengguna = r.id_pengguna
-       WHERE r.token_hash = ? AND r.expires_at > ? AND u.is_aktif = 1`,
-      [tokenHash, Date.now()],
-    );
-    if (!reset) return sendAuthError(res, 400, 'RESET_LINK_EXPIRED', 'Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru.');
-    const passwordHash = await hashPassword(password);
-    await dbRun('BEGIN IMMEDIATE');
-    try {
-      await dbRun('UPDATE pengguna SET password_hash = ?, token_version = token_version + 1 WHERE id_pengguna = ?', [passwordHash, reset.id_pengguna]);
-      await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [reset.id_pengguna]);
-      await dbRun('COMMIT');
-    } catch (error) {
-      await dbRun('ROLLBACK');
-      throw error;
-    }
-    return res.json({ success: true, message: 'Kata sandi diperbarui. Silakan masuk kembali.' });
-  } catch (error) { return next(error); }
-};
 
 const logout = async (req, res, next) => {
   try {
@@ -177,22 +113,72 @@ const updateUserEmail = async (req, res, next) => {
   }
 };
 
-const sendUserPasswordReset = async (req, res, next) => {
-  if (!isEmailConfigured()) return sendAuthError(res, 503, 'EMAIL_NOT_CONFIGURED', 'Email reset belum dikonfigurasi. Minta Admin memeriksa server/.env.');
-  try {
-    const user = await dbGet('SELECT id_pengguna, email, is_aktif FROM pengguna WHERE id_pengguna = ?', [req.params.id]);
-    if (!user) return sendAuthError(res, 404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
-    if (!user.is_aktif) return sendAuthError(res, 409, 'USER_INACTIVE', 'Aktifkan akun sebelum mengirim tautan reset.');
-    if (!user.email) return sendAuthError(res, 409, 'EMAIL_REQUIRED', 'Akun ini belum memiliki email. Atur email pemulihan terlebih dahulu.');
 
-    try {
-      await issuePasswordResetLink(user);
-    } catch (error) {
-      if (error.code !== 'RESET_EMAIL_DELIVERY_FAILED') throw error;
-      console.error('[admin password reset email] delivery failed:', error.cause?.message ?? error.message);
-      return sendAuthError(res, 502, 'EMAIL_DELIVERY_FAILED', 'Email reset gagal dikirim. Periksa konfigurasi Gmail dan coba lagi.');
+const updateOwnEmail = async (req, res, next) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!isValidEmail(email)) return sendAuthError(res, 400, 'INVALID_EMAIL', 'Masukkan alamat email yang valid.');
+  try {
+    await dbRun('UPDATE pengguna SET email = ? WHERE id_pengguna = ?', [email, req.authUser.id_pengguna]);
+    const user = await dbGet(
+      'SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada FROM pengguna WHERE id_pengguna = ?',
+      [req.authUser.id_pengguna],
+    );
+    return res.json({ success: true, data: toPublicUser(user) });
+  } catch (error) {
+    if (isEmailConflict(error)) return sendAuthError(res, 409, 'EMAIL_TAKEN', 'Email sudah digunakan akun lain.');
+    return next(error);
+  }
+};
+
+const changeOwnPassword = async (req, res, next) => {
+  const currentPassword = req.body?.current_password;
+  const newPassword = req.body?.new_password;
+  if (typeof currentPassword !== 'string' || currentPassword.length < 1 ||
+      typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+    return sendAuthError(res, 400, 'VALIDATION_ERROR', 'Kata sandi saat ini wajib diisi dan kata sandi baru harus 8–128 karakter.');
+  }
+  try {
+    const current = await dbGet(
+      'SELECT id_pengguna, password_hash FROM pengguna WHERE id_pengguna = ? AND is_aktif = 1',
+      [req.authUser.id_pengguna],
+    );
+    if (!current || !(await verifyPassword(currentPassword, current.password_hash))) {
+      return sendAuthError(res, 401, 'CURRENT_PASSWORD_INCORRECT', 'Kata sandi saat ini tidak sesuai.');
     }
-    return res.json({ success: true, message: `Tautan reset dikirim ke ${user.email}.` });
+    if (await verifyPassword(newPassword, current.password_hash)) {
+      return sendAuthError(res, 400, 'PASSWORD_UNCHANGED', 'Kata sandi baru harus berbeda dari kata sandi saat ini.');
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    await dbRun(
+      'UPDATE pengguna SET password_hash = ?, token_version = token_version + 1 WHERE id_pengguna = ?',
+      [passwordHash, current.id_pengguna],
+    );
+    const updatedUser = await dbGet(
+      'SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, token_version, dibuat_pada FROM pengguna WHERE id_pengguna = ?',
+      [current.id_pengguna],
+    );
+    const accessToken = signSessionToken(updatedUser);
+    setSessionCookie(res, accessToken);
+    return res.json({ success: true, data: { user: toPublicUser(updatedUser), access_token: accessToken } });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const adminUpdateUserPassword = async (req, res, next) => {
+  const password = req.body?.password;
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+    return sendAuthError(res, 400, 'INVALID_PASSWORD', 'Kata sandi sementara harus berisi 8–128 karakter.');
+  }
+  try {
+    const passwordHash = await hashPassword(password);
+    const result = await dbRun(
+      'UPDATE pengguna SET password_hash = ?, token_version = token_version + 1 WHERE id_pengguna = ?',
+      [passwordHash, req.params.id],
+    );
+    if (!result.changes) return sendAuthError(res, 404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
+    return res.json({ success: true, message: 'Kata sandi akun berhasil diatur ulang. Sesi lama telah dicabut.' });
   } catch (error) {
     return next(error);
   }
@@ -283,4 +269,4 @@ const registerUser = async (req, res, next) => {
   }
 };
 
-module.exports = { login, forgotPassword, resetPasswordWithToken, me, logout, listUsers, registerUser, updateUserEmail, sendUserPasswordReset, updateUserStatus };
+module.exports = { login, me, logout, listUsers, registerUser, updateUserEmail, updateOwnEmail, changeOwnPassword, adminUpdateUserPassword, updateUserStatus };
