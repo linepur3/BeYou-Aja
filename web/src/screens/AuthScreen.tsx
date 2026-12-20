@@ -23,7 +23,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? 'Memproses…' : 'Masuk ke workspace'}</button>
         </form>
-        <p className="auth-footer">Lupa kata sandi? Hubungi Admin lain untuk mengatur kata sandi sementara. Setelah login, segera ganti dari Pengaturan Akun.</p>
+        <p className="auth-footer">Lupa kata sandi? Hubungi Admin lain untuk mengatur kata sandi sementara. Email dan kata sandi dapat dikelola melalui menu Pengguna > Atur akun.</p>
       </section>
     </main>
   );
