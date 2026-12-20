@@ -35,8 +35,8 @@ export const updateUserEmail = async (id: string, email: string): Promise<Manage
   return response.data;
 };
 
-export const sendUserPasswordReset = async (id: string): Promise<void> => {
-  await request(`/pengguna/${encodeURIComponent(id)}/password-reset-email`, { method: 'POST' });
+export const updateUserPassword = async (id: string, password: string): Promise<void> => {
+  await request(`/pengguna/${encodeURIComponent(id)}/password`, { method: 'PATCH', data: { password } });
 };
 
 export const updateUserStatus = async (id: string, isActive: boolean): Promise<ManagedUser> => {
