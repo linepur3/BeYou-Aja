@@ -189,13 +189,13 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
     }
   };
 
-  const closeAccountEditorAfterSave = () => {
+  function closeAccountEditorAfterSave() {
     setAccountTarget(null);
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
     setAccountError('');
-  };
+  }
 
   const saveStatus = async () => {
     if (!statusTarget) return;
