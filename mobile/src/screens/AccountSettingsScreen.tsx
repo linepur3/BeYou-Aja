@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { User } from '../api';
 import { changeOwnPassword, updateOwnEmail } from '../api';
@@ -39,7 +39,7 @@ export default function AccountSettingsScreen({ user, onUserUpdated }: Props) {
   const field = (label: string, value: string, onChangeText: (value: string) => void, secureTextEntry = false, keyboardType: 'default' | 'email-address' = 'default') => (
     <View style={{ marginBottom: 14 }}>
       <Text style={{ color: '#3b483e', fontWeight: '700', fontSize: 13, marginBottom: 7 }}>{label}</Text>
-      <TextInput value={value} onChangeText={onChangeText} secureTextEntry={secureTextEntry} keyboardType={keyboardType} autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'} autoCorrect={false} maxLength={254} style={{ minHeight: 46, borderWidth: 1, borderColor: '#dfe3d8', borderRadius: 10, paddingHorizontal: 12, color: '#202820', backgroundColor: '#fff' }} />
+      <TextInput value={value} onChangeText={onChangeText} secureTextEntry={secureTextEntry} keyboardType={keyboardType} autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'} autoCorrect={false} maxLength={secureTextEntry ? 128 : 254} style={{ minHeight: 46, borderWidth: 1, borderColor: '#dfe3d8', borderRadius: 10, paddingHorizontal: 12, color: '#202820', backgroundColor: '#fff' }} />
     </View>
   );
 
