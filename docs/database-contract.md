@@ -73,7 +73,6 @@ Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada d
 | `token_version` | INTEGER | Versi sesi JWT untuk pencabutan token saat logout; default 0 |
 | `dibuat_pada` | TEXT | Waktu pembuatan otomatis dari SQLite |
 
-Tabel `auth_password_resets` menyimpan hash token pemulihan dan waktu kedaluwarsa. Token email hanya dapat dipakai sekali; kata sandi baru mencabut versi sesi lama.
 
 ## Riwayat Stok
 
@@ -114,7 +113,7 @@ Tabel `auth_password_resets` menyimpan hash token pemulihan dan waktu kedaluwars
 3. API tetap bertanggung jawab membuat operasi penjualan, detail, total, dan perubahan stok secara atomik.
 4. API bertanggung jawab atas aturan bisnis seperti pemulihan stok satu kali saat pembatalan, menonaktifkan produk yang memiliki riwayat, serta validasi payload.
 
-## Model A — draft SPG ke kasir
+## Alur draft pesanan dari SPG ke kasir
 
 `pesanan_sementara` menyimpan pelanggan opsional, SPG pemilik, kasir yang mengklaim, catatan, status, alasan pembatalan, dan waktu pembuatan/perubahan. Status yang diperbolehkan: `DRAFT`, `MENUNGGU_KASIR`, `DIPROSES_KASIR`, `DIKONVERSI`, dan `DIBATALKAN`.
 

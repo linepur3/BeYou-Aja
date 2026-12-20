@@ -8,7 +8,7 @@
 - Web Admin menggunakan REST API melalui `web/src/api/` untuk modul autentikasi, pengguna, produk, pelanggan, dan penjualan.
 - Modul Riwayat Penjualan Web memuat daftar melalui `GET /api/penjualan` dan meminta detail per transaksi melalui `GET /api/penjualan/:id`. Transaksi resmi dibuat melalui checkout draft pada Desktop Kasir.
 - Riwayat penjualan Web dibaca dari API; Web tidak lagi membuat atau menyelesaikan transaksi.
-- Mobile SPG dan Desktop Kasir mengikuti alur Model A pada bagian 12.
+- Mobile SPG dan Desktop Kasir mengikuti alur draft pesanan dan checkout pada bagian 12.
 - Client tidak mengakses file SQLite secara langsung.
 
 ## 2. Konvensi umum
@@ -289,7 +289,7 @@ ID berupa UUID. Nomor transaksi dibuat server dengan pola `PJ-` dan nomor urut l
 
 Belum ada endpoint DELETE Penjualan.
 
-Request dan validasi POST Penjualan yang terdokumentasi pada snapshot lama di bawah hanya menjadi catatan historis. Route langsung tersebut tidak lagi dipasang; gunakan alur Model A pada bagian 12 untuk membuat penjualan.
+Request dan validasi POST Penjualan yang terdokumentasi pada snapshot lama di bawah hanya menjadi catatan historis. Route langsung tersebut tidak lagi dipasang; gunakan alur draft pesanan dan checkout pada bagian 12 untuk membuat penjualan.
 
 ### 5.3 GET daftar
 
@@ -471,7 +471,7 @@ Berdasarkan `server/src/sql_scripts/init.sql` dan konfigurasi database:
 | Data demo penjualan | Tidak ditemukan mekanisme `localStorage`/`demoStorage` untuk penjualan pada source Web yang diperiksa |
 | Mobile/Desktop | Tidak dinilai dalam snapshot ini |
 
-Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data input UI, bukan data demo yang dipakai sebagai sumber daftar/riwayat transaksi. Status ini diverifikasi dari integrasi source Web; pengujian runtime tetap perlu dijalankan di environment lokal tim.
+Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data input UI, bukan data demo yang dipakai sebagai sumber daftar/riwayat transaksi. Status ini diverifikasi dari integrasi source Web; pengujian runtime tetap perlu dijalankan pada komputer tim.
 
 ## 9. Keterbatasan yang ditemukan
 
@@ -481,7 +481,7 @@ Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data
 4. POST Penjualan masih mewajibkan client mengirim `tanggal_penjualan` dan `status`.
 5. Stok dikurangi ketika transaksi dibuat, bukan ketika status menjadi `Selesai`.
 6. Transaksi `Selesai` masih dapat dibatalkan dan stok dikembalikan.
-7. Data Penjualan Web perlu diuji bersama API yang aktif di environment tim; inspeksi source menunjukkan pemanggilan REST API, bukan fallback data demo/localStorage.
+7. Data Penjualan Web perlu diuji bersama API yang aktif pada komputer tim; inspeksi source menunjukkan pemanggilan REST API, bukan fallback data demo/localStorage.
 
 Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integrasi, dan pembaruan dokumen. Snapshot ini bukan persetujuan bahwa perilaku tersebut merupakan rancangan bisnis final.
 
@@ -497,7 +497,7 @@ Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integras
 - [x] Penjualan: header, detail, dan pengurangan stok atomik.
 - [x] Penjualan: transisi status, pembatalan, serta pencegahan pengembalian stok dua kali.
 - [x] Semua endpoint: format JSON sukses/error dan HTTP status sesuai dokumentasi.
-- [ ] Web: regression test runtime integrasi Produk, Pelanggan, dan Penjualan pada environment tim. Source code menunjukkan client API tersedia, tetapi hasil runtime belum dibuktikan oleh pembaruan dokumen ini.
+- [ ] Web: regression test runtime integrasi Produk, Pelanggan, dan Penjualan pada komputer tim. Source code menunjukkan client API tersedia, tetapi hasil runtime belum dibuktikan oleh pembaruan dokumen ini.
 
 ## 11. Autentikasi dan pengguna (branch `feat/web-auth`)
 
@@ -516,15 +516,12 @@ Endpoint auth dan pengguna:
 
 | Method | Endpoint | Akses | Perilaku |
 |---|---|---|---|
-| POST | `/api/auth/login` | Publik | Memverifikasi nama pengguna atau email bersama password, memasang cookie sesi, dan mengembalikan data user serta `access_token` |
-| POST | `/api/auth/password/forgot` | Publik | Mengirim tautan reset ke email akun; respons tidak mengungkap apakah email terdaftar |
-| POST | `/api/auth/password/reset` | Token email | Memperbarui kata sandi dengan token sekali pakai yang berlaku 15 menit dan mencabut sesi lama |
+| POST | `/api/auth/login` | Publik | Memverifikasi nama pengguna atau email bersama password, memasang cookie sesi, dan mengembalikan data user serta `access_token`; identifier yang tidak dikenal memberi `401 USER_NOT_REGISTERED`, password salah `401 INVALID_PASSWORD` |
 | GET | `/api/auth/me` | Sesi aktif | Mengembalikan user dari sesi saat ini |
 | POST | `/api/auth/logout` | Sesi aktif | Mencabut versi token akun saat ini dan menghapus cookie sesi |
 | GET | `/api/pengguna` | ADMIN | Mengembalikan daftar akun tanpa hash password |
 | POST | `/api/pengguna` | ADMIN | Mendaftarkan akun `ADMIN`, `SPG`, atau `KASIR`; nama pengguna juga menjadi nama tampilan |
 | PATCH | `/api/pengguna/:id/email` | ADMIN | Mengatur atau memperbarui email akun |
-| POST | `/api/pengguna/:id/password-reset-email` | ADMIN | Mengirim tautan reset 15 menit ke email pengguna aktif; memerlukan konfigurasi Gmail |
 | PATCH | `/api/pengguna/:id/status` | ADMIN | Mengaktifkan atau menonaktifkan akun; perubahan status mencabut sesi dan akun nonaktif tidak dapat login |
 
 Akun yang sudah tidak digunakan sebaiknya dinonaktifkan, bukan dihapus permanen, agar relasi transaksi dan audit tetap tersimpan. Admin tidak dapat menonaktifkan akunnya sendiri atau Admin aktif terakhir.
@@ -553,12 +550,12 @@ Response `POST /api/auth/login`:
 
 Pada development lokal, server membuat secret JWT acak yang bertahan di file lokal `.local-auth-secret` dan membuat akun Admin development jika tabel pengguna masih kosong. Kredensial awal adalah `admin / Admin12345`; ganti sebelum penggunaan nyata. Admin membuat akun berikutnya melalui `POST /api/pengguna`. Secret lokal dan database tidak boleh dimasukkan ke repository. Tanpa cookie/token, endpoint protected merespons `401`; role yang tidak berwenang mendapat `403`.
 
-Error tambahan: credential salah atau sesi invalid `401`; role tidak sesuai `403`; username duplikat `409 USERNAME_TAKEN`.
+Error login: identifier belum terdaftar `401 USER_NOT_REGISTERED`; password salah `401 INVALID_PASSWORD`; akun nonaktif `403 USER_INACTIVE`. Sesi invalid `401`; role tidak sesuai `403`; username duplikat `409 USERNAME_TAKEN`.
 
 ---
 Kontrak Modul Produk/Pelanggan/Penjualan tetap merujuk snapshot yang disebutkan di bagian status. Jalankan serta catat pemeriksaan setiap kali perilaku endpoint berubah.
 
-## 12. Draft pesanan dan checkout Model A
+## 12. Draft pesanan dan checkout
 
 SPG membuat dan mengubah draft miliknya pada status `DRAFT`. Pengiriman mengubahnya menjadi `MENUNGGU_KASIR`; Kasir mengklaim draft sehingga menjadi `DIPROSES_KASIR`. Draft yang sedang diproses dapat divalidasi ulang terhadap harga dan stok terkini. Hanya Kasir yang mengklaim draft itu yang dapat checkout. Checkout membuat satu penjualan berstatus `Selesai`, memotong stok, menulis riwayat stok, dan menandai draft `DIKONVERSI` dalam satu transaksi SQLite. Keunikan `penjualan.id_pesanan_sementara` mencegah satu draft dibuat menjadi dua transaksi.
 

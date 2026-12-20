@@ -15,6 +15,9 @@ cd server
 npm install
 npm run dev
 ```
+
+Server membuat secret sesi lokal secara otomatis dan menyimpannya di `server/.local-auth-secret`. Database dibuat otomatis di `server/database.sqlite`. Keduanya tidak masuk Git.
+
 Saat database masih kosong, server membuat akun Admin development:
 
 - Username: `admin`
@@ -46,7 +49,11 @@ npm install
 npm start
 ```
 
-Konfigurasi bawaan Mobile ditujukan untuk Android Emulator; tidak perlu membuat file `.env`. Login memakai akun ber-role SPG.
+Mobile sudah diarahkan ke API lokal untuk Android Emulator (`10.0.2.2` mengarah ke komputer yang menjalankan emulator). Login memakai akun ber-role SPG.
+
+#### Jika Mobile dijalankan di HP fisik atau server di komputer lain
+
+Pastikan HP dan komputer server berada di jaringan Wi-Fi yang sama. Di komputer server, buka Command Prompt lalu jalankan `ipconfig` dan cari **IPv4 Address** pada adaptor Wi-Fi yang aktif. Ubah alamat di satu file, `mobile/src/api/client.ts`, pada konstanta `API_URL`: ganti `10.0.2.2` dengan IPv4 komputer server, misalnya `http://192.168.1.20:3000/api`. Web tetap memakai `localhost` bila dibuka di komputer server. Desktop tetap memakai `localhost` bila berjalan di komputer server yang sama; bila Desktop di komputer lain, ganti alamat dasar di `desktop/Services/ApiClient.cs`. Jadi Mobile di HP fisik hanya perlu perubahan Mobile; Desktop di PC berbeda hanya perlu perubahan Desktop. Pastikan firewall Windows mengizinkan koneksi masuk TCP port 3000. Server sudah menerima koneksi jaringan pada port tersebut. Jika alamat IP komputer berubah, perbarui nilai client yang berjalan di perangkat lain dan mulai ulang aplikasi.
 
 ### 4. Jalankan Desktop Kasir
 
@@ -57,7 +64,7 @@ cd desktop
 dotnet run --project BeYou.Kasir.csproj
 ```
 
-Desktop memakai API lokal secara otomatis. Login memakai akun ber-role KASIR.
+Desktop memakai API lokal secara otomatis (`localhost`) saat API berjalan pada komputer yang sama. Jika server berjalan di komputer lain, ubah `BaseUrl` bawaan di `desktop/Services/ApiClient.cs` ke IPv4 komputer server; tidak perlu mengubah file Mobile atau Web. Login memakai akun ber-role KASIR.
 
 ## Susunan folder
 
@@ -93,4 +100,3 @@ Role developer tersebut berbeda dari role pengguna aplikasi: ADMIN, SPG, dan KAS
 - [Kontrak API](docs/api-contract.md)
 - [Kontrak database](docs/database-contract.md)
 - [Panduan Server](server/readme.md)
-

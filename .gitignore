@@ -6,9 +6,8 @@ commit-packages/
 dist/
 build/
 coverage/
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
 desktop/appsettings.json
 npm-debug.log*
 yarn-debug.log*

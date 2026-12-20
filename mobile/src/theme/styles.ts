@@ -76,6 +76,24 @@ export const styles = StyleSheet.create({
     color: '#202820',
     fontSize: 15,
   },
+  passwordInputWrap: {
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  passwordInput: {
+    paddingRight: 100,
+  },
+  passwordVisibilityButton: {
+    position: 'absolute',
+    right: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+  },
+  passwordVisibilityText: {
+    color: '#245c50',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   forgotLink: {
     alignSelf: 'center',
     marginTop: 15,
