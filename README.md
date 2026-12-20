@@ -1,226 +1,102 @@
 # BeYou Aja — PBAD
 
-Sistem Informasi Penjualan Toko BeYou Prestige Apparel.
+Sistem informasi penjualan BeYou Prestige Apparel dengan Web Admin, Mobile SPG, Desktop Kasir, dan satu REST API.
 
-Repositori ini menggunakan arsitektur multi-client dengan satu REST API terpusat. Dokumentasi ini juga menjadi acuan kerja tim untuk pengembangan bertahap dan pembagian tugas.
+## Menjalankan aplikasi lokal
 
-## 1. Arsitektur
+Prasyarat: Node.js 22.13 atau lebih baru. Buka **Command Prompt** pada folder proyek yang berisi folder `server`, `web`, `mobile`, dan `desktop`.
 
-- Web Admin: React + TypeScript
-- Mobile Sales Assistant: React Native + TypeScript
-- Desktop Kasir: C# WinForms
-- Centralized REST API: Node.js + Express
-- Database bersama: SQLite
-- Komunikasi client-server: HTTP/JSON
+### 1. Jalankan Server API
 
-Ketiga client mengakses data melalui REST API; client tidak mengakses SQLite secara langsung.
+Di Command Prompt pertama:
 
-## 2. Entitas Utama
+```cmd
+cd server
+npm install
+npm run dev
+```
 
-- Produk
-- Pelanggan
-- Penjualan
-- Penjualan Detail
+Server membuat secret sesi lokal secara otomatis dan menyimpannya di `server/.local-auth-secret`. Database dibuat otomatis di `server/database.sqlite`. Keduanya tidak masuk Git.
 
-Lihat [kontrak database](docs/database-contract.md) dan [kontrak API](docs/api-contract.md).
+Saat database masih kosong, server membuat akun Admin development:
 
-## 3. Role Pengguna Aplikasi
+- Username: `admin`
+- Kata sandi: `Admin12345`
 
-| Role | Client utama | Tanggung jawab |
-|---|---|---|
-| ADMIN | Web | Administrasi, pengelolaan master data, riwayat penjualan, laporan, dan manajemen akun |
-| SPG | Mobile | Membantu proses penjualan dan pengelolaan data pelanggan sesuai hak akses |
-| KASIR | Desktop | Melakukan transaksi penjualan dan mengelola proses transaksi sesuai hak akses |
+Kata sandi disimpan sebagai hash. Akun ini untuk development lokal; jangan gunakan kata sandi default ini untuk aplikasi online.
 
-**Catatan:** Role A/B/C pada pembagian tugas tim adalah role developer, bukan role pengguna aplikasi.
+Biarkan jendela server tetap terbuka. API berjalan di `http://localhost:3000`.
 
-## 4. Pembagian Tugas Tim
+### 2. Jalankan Web Admin
 
-| Anggota | Role Tim | Tanggung Jawab |
-|---|---|---|
-| Kevin Federline | Role A — Project Manager + Web | Koordinasi proyek, kontrak integrasi, endpoint Produk, Web React TypeScript, integrasi Web, dan koordinasi Authentication & Authorization |
-| Jeffrey Kosasi | Role B — Mobile | Endpoint Pelanggan, Mobile React Native TypeScript, dan integrasi authentication/authorization pada Mobile |
-| Calvin Louis | Role C — Backend + Desktop | Endpoint Penjualan dan Penjualan Detail, schema/database, REST API authentication/authorization, serta Desktop C# WinForms |
+Buka Command Prompt kedua pada folder proyek:
 
-Pembagian dapat berubah berdasarkan kebutuhan sprint, tetapi perubahan harus disepakati tim dan dicatat di dokumentasi.
+```cmd
+cd web
+npm install
+npm run dev
+```
 
-## 5. Pengembangan Saat Ini
+Buka alamat yang ditampilkan, biasanya `http://localhost:5173`. Login memakai akun Admin development di atas. Admin mendaftarkan akun SPG dan KASIR melalui menu Pengguna.
 
-### Phase 1 — Existing System
+### 3. Jalankan Mobile SPG
 
-- [x] Scaffold dan struktur awal.
-- [x] Kontrak API dan database.
-- [x] Implementasi API Produk.
-- [x] Implementasi API Pelanggan.
-- [x] Implementasi API Penjualan dan Penjualan Detail.
-- [x] Integrasi Web Produk.
-- [x] Integrasi Web Pelanggan.
-- [x] Integrasi Web Penjualan.
-- [x] Pengujian CRUD dan integrasi API yang sudah tersedia.
+Buka Command Prompt ketiga pada folder proyek:
 
-### Phase 2 — Authentication & Authorization
+```cmd
+cd mobile
+npm install
+npm start
+```
 
-**Tujuan:** menambahkan autentikasi terpusat dan pembatasan akses berbasis role pada Web, Mobile, dan Desktop tanpa mengubah stack yang telah disepakati.
+Mobile sudah diarahkan ke API lokal untuk Android Emulator (`10.0.2.2` mengarah ke komputer yang menjalankan emulator). Login memakai akun ber-role SPG.
 
-#### 2.1 Backend — Calvin
+#### Jika Mobile dijalankan di HP fisik atau server di komputer lain
 
-- [ ] Menambahkan tabel `users`.
-- [ ] Menambahkan penyimpanan password secara aman menggunakan password hashing.
-- [ ] Membuat endpoint login.
-- [ ] Membuat endpoint informasi user/session (`/me`).
-- [ ] Membuat mekanisme JWT.
-- [ ] Membuat authentication middleware.
-- [ ] Membuat role-based authorization middleware.
-- [ ] Melindungi endpoint yang membutuhkan autentikasi.
-- [ ] Menentukan response error authentication/authorization yang konsisten.
-- [ ] Menambahkan manajemen akun oleh ADMIN.
-- [ ] Menambahkan forgot/reset password sesuai keputusan final tim.
-- [ ] Menguji endpoint auth melalui Postman.
+Pastikan HP dan komputer server berada di jaringan Wi-Fi yang sama. Di komputer server, buka Command Prompt lalu jalankan `ipconfig` dan cari **IPv4 Address** pada adaptor Wi-Fi yang aktif. Ubah alamat di satu file, `mobile/src/api/client.ts`, pada konstanta `API_URL`: ganti `10.0.2.2` dengan IPv4 komputer server, misalnya `http://192.168.1.20:3000/api`. Web tetap memakai `localhost` bila dibuka di komputer server. Desktop tetap memakai `localhost` bila berjalan di komputer server yang sama; bila Desktop di komputer lain, ganti alamat dasar di `desktop/Services/ApiClient.cs`. Jadi Mobile di HP fisik hanya perlu perubahan Mobile; Desktop di PC berbeda hanya perlu perubahan Desktop. Pastikan firewall Windows mengizinkan koneksi masuk TCP port 3000. Server sudah menerima koneksi jaringan pada port tersebut. Jika alamat IP komputer berubah, perbarui nilai client yang berjalan di perangkat lain dan mulai ulang aplikasi.
 
-#### 2.2 Web — Kevin
+### 4. Jalankan Desktop Kasir
 
-- [ ] Membuat halaman Login.
-- [ ] Menyimpan dan mengelola session/token secara aman untuk kebutuhan client.
-- [ ] Membuat protected navigation/route.
-- [ ] Membatasi Web hanya untuk role ADMIN.
-- [ ] Membuat Logout.
-- [ ] Membuat halaman/manajemen akun oleh ADMIN.
-- [ ] Menambahkan loading state.
-- [ ] Menambahkan success/error notification.
-- [ ] Menambahkan forgot/reset password jika masuk scope final.
-- [ ] Menguji alur login dan akses role ADMIN.
+Pada Windows dengan .NET 10 SDK, buka Command Prompt ke folder proyek:
 
-#### 2.3 Mobile — Jeffrey
+```cmd
+cd desktop
+dotnet run --project BeYou.Kasir.csproj
+```
 
-- [ ] Membuat halaman Login Mobile.
-- [ ] Integrasi endpoint login.
-- [ ] Penyimpanan session/token sesuai platform.
-- [ ] Protected navigation.
-- [ ] Membatasi fitur berdasarkan role SPG.
-- [ ] Logout.
-- [ ] Penanganan token/session expired.
-- [ ] Loading dan error notification.
-- [ ] Pengujian login dan authorization SPG.
+Desktop memakai API lokal secara otomatis (`localhost`) saat API berjalan pada komputer yang sama. Jika server berjalan di komputer lain, ubah `BaseUrl` bawaan di `desktop/Services/ApiClient.cs` ke IPv4 komputer server; tidak perlu mengubah file Mobile atau Web. Login memakai akun ber-role KASIR.
 
-#### 2.4 Desktop — Calvin
+## Susunan folder
 
-- [ ] Membuat halaman Login Desktop.
-- [ ] Integrasi endpoint login.
-- [ ] Penyimpanan session/token sesuai kebutuhan aplikasi.
-- [ ] Protected menu/screen.
-- [ ] Membatasi fitur berdasarkan role KASIR.
-- [ ] Logout.
-- [ ] Penanganan token/session expired.
-- [ ] Loading dan error notification.
-- [ ] Pengujian login dan authorization KASIR.
+```text
+server/src/{auth,config,controllers,helpers,middlewares,models,routes,sql_scripts}
+web/src/{api,components,screens,utils}
+mobile/src/{api,components,screens,theme,utils}
+desktop/{Forms,Models,Services}
+docs/
+```
 
-#### 2.5 Integration & Security Testing — Tim
+Semua client memakai REST API; hanya server yang membuka SQLite.
 
-- [ ] ADMIN dapat login melalui Web.
-- [ ] SPG dapat login melalui Mobile.
-- [ ] KASIR dapat login melalui Desktop.
-- [ ] Role yang salah ditolak pada client yang tidak sesuai.
-- [ ] Endpoint protected menolak request tanpa token.
-- [ ] Endpoint protected menolak role yang tidak memiliki hak akses.
-- [ ] Credential salah ditolak.
-- [ ] Token/session expired ditangani dengan benar.
-- [ ] Logout mengakhiri akses client.
-- [ ] Tidak ada password plaintext di database.
-- [ ] Tidak ada public registration yang dapat membuat ADMIN.
-- [ ] Loading, success, dan error notification tersedia pada aktivitas auth.
-- [ ] Regression test untuk Produk, Pelanggan, dan Penjualan.
+## Alur kerja
 
-## 6. Matriks Akses Awal
+1. Admin mengelola produk, pelanggan, akun, riwayat stok, penjualan, dan laporan lewat Web.
+2. SPG mengelola katalog/pelanggan dan mengirim draft pesanan dari Mobile.
+3. Kasir memvalidasi draft dan menyelesaikan checkout di Desktop.
+4. API mencatat transaksi dan perubahan stok.
 
-| Fitur/Client | ADMIN | SPG | KASIR |
-|---|:---:|:---:|:---:|
-| Web Admin | ✓ | — | — |
-| Mobile | — | ✓ | — |
-| Desktop Kasir | — | — | ✓ |
-| Login | ✓ | ✓ | ✓ |
-| Logout | ✓ | ✓ | ✓ |
-| Manajemen akun | ✓ | — | — |
-| Produk | sesuai hak akses | sesuai hak akses | sesuai hak akses |
-| Pelanggan | sesuai hak akses | sesuai hak akses | sesuai hak akses |
-| Penjualan | sesuai hak akses | sesuai hak akses | sesuai hak akses |
+## Pembagian tugas proyek
 
-Matriks endpoint final harus mengikuti kontrak API dan hasil pengujian authorization. Jangan menganggap akses frontend sebagai satu-satunya lapisan keamanan; keputusan akses wajib diterapkan di REST API.
+| Anggota | Fokus |
+|---|---|
+| Kevin Federline | Koordinasi, API Produk, Web, dan koordinasi Auth |
+| Jeffrey Kosasi | API Pelanggan, Mobile, dan integrasi Auth Mobile |
+| Calvin Louis | API Penjualan, database, Auth API, dan Desktop |
 
-## 7. Prinsip Authentication & Authorization
+Role developer tersebut berbeda dari role pengguna aplikasi: ADMIN, SPG, dan KASIR.
 
-- Authentication menentukan identitas pengguna.
-- Authorization menentukan hak akses pengguna setelah login.
-- Client tidak boleh mengakses SQLite secara langsung.
-- Endpoint yang bersifat internal harus dilindungi middleware.
-- Role pengguna tidak boleh ditentukan bebas oleh public registration.
-- Password tidak boleh disimpan sebagai plaintext.
-- Token/session tidak boleh dimasukkan ke source code.
-- Secret dan credential development harus menggunakan environment configuration.
-- Error authentication/authorization harus memberikan informasi yang cukup untuk client tetapi tidak membocorkan credential atau secret.
+## Dokumentasi
 
-## 8. Urutan Implementasi Phase 2
-
-1. Finalisasi kontrak authentication API dan role.
-2. Database users dan konfigurasi authentication.
-3. Backend login + JWT + middleware.
-4. Backend authorization dan protected endpoint.
-5. Pengujian backend melalui Postman.
-6. Integrasi Web.
-7. Integrasi Mobile.
-8. Integrasi Desktop.
-9. Cross-platform authorization testing.
-10. Regression testing fitur existing.
-11. Dokumentasi dan update status README.
-
-## 9. Definition of Done
-
-Fitur tidak boleh diberi status selesai hanya karena UI sudah dibuat.
-
-Sebuah fitur authentication/authorization dinyatakan selesai apabila:
-
-- implementasi source code selesai;
-- client terhubung ke REST API;
-- valid credential berhasil;
-- invalid credential ditolak;
-- role yang sesuai dapat mengakses fitur;
-- role yang tidak sesuai ditolak;
-- protected endpoint diuji langsung pada API;
-- loading/success/error state tersedia;
-- tidak menyimpan password plaintext;
-- tidak menambahkan credential/secret ke repository;
-- regression test fitur existing tidak rusak;
-- hasil pengujian dicatat;
-- dokumentasi diperbarui.
-
-## 10. Status Phase 2
-
-**Status: Planned**
-
-- [ ] Authentication API
-- [ ] Authorization middleware
-- [ ] User management
-- [ ] Web authentication
-- [ ] Mobile authentication
-- [ ] Desktop authentication
-- [ ] Protected endpoints
-- [ ] Forgot/reset password
-- [ ] Loading & notification
-- [ ] Cross-platform testing
-- [ ] Regression testing
-- [ ] Dokumentasi final
-
-## 11. Aturan Development
-
-- Perubahan fitur harus mengikuti kontrak API/database.
-- Setiap fitur harus diuji sebelum ditandai selesai.
-- Perubahan schema harus diselaraskan dengan API dan client.
-- Jangan mengubah behavior bisnis yang sudah berjalan tanpa mencatat dampaknya.
-- Jangan commit credential, password, JWT secret, atau file `.env`.
-- Perubahan besar sebaiknya dikerjakan pada branch fitur dan digabungkan setelah review/testing.
-- README diperbarui setelah status fitur benar-benar sesuai kondisi source code.
-
-## 12. Catatan
-
-README ini adalah roadmap kerja tim, bukan bukti bahwa seluruh checklist sudah diimplementasikan. Status checklist harus mengikuti kondisi source code dan hasil pengujian aktual.
-
-Fitur hanya boleh ditandai selesai setelah diimplementasikan dan diuji oleh tim.
+- [Kontrak API](docs/api-contract.md)
+- [Kontrak database](docs/database-contract.md)
+- [Panduan Server](server/readme.md)

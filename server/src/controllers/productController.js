@@ -166,6 +166,9 @@ const createProduct = async (req, res) => {
 };
 
 const updateProduct = async (req, res) => {
+  if (Object.hasOwn(req.body ?? {}, 'stok')) {
+    return sendError(res, 400, 'STOCK_ADJUSTMENT_REQUIRED', 'Perubahan stok harus dilakukan dari detail produk agar tercatat dalam riwayat stok.');
+  }
   const validationError = validateProductBody(req.body);
   if (validationError) {
     return sendError(res, 400, 'VALIDATION_ERROR', 'Data produk tidak valid.', [

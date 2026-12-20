@@ -16,10 +16,6 @@ export async function login(username: string, password: string): Promise<User> {
   return result.data.user;
 }
 
-export async function requestPasswordReset(email: string): Promise<void> {
-  await request('/auth/password/forgot', { method: 'POST', data: { email } });
-}
-
 export async function currentSession(): Promise<User> {
   return (await request<ApiEnvelope<{ user: User }>>('/auth/me')).data.user;
 }

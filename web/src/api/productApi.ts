@@ -1,4 +1,4 @@
-import { request, type ApiTransferOptions } from './api/client';
+import { request, type ApiTransferOptions } from './client';
 
 export type Product = {
   id: string;

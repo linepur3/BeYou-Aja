@@ -1,5 +1,5 @@
 const { randomUUID } = require('crypto');
-const { dbRun, dbGet, dbAll } = require('../middlewares_helpers/sqlite3_helpers');
+const { dbRun, dbGet, dbAll } = require('../helpers/sqlite3_helpers');
 
 const productColumns = `
   id_produk, sku, nama_produk, kategori, warna, ukuran, gambar_url,
@@ -88,7 +88,6 @@ const updateProduct = async (id, body) => {
     ['ukuran', 'ukuran', (value) => value.trim()],
     ['gambar_url', 'gambar_url', (value) => value],
     ['harga_jual', 'harga_jual', (value) => value],
-    ['stok', 'stok', (value) => value],
   ].filter(([key]) => Object.hasOwn(body, key));
 
   if (!fields.length) return null;
@@ -119,6 +118,42 @@ const deleteProduct = async (id) => {
   return result.changes > 0;
 };
 
+const adjustStock = async (id, stokBaru, userId, keterangan) => {
+  await dbRun('BEGIN IMMEDIATE');
+  try {
+    const product = await findProductById(id);
+    if (!product) { await dbRun('ROLLBACK'); return null; }
+    if (product.stok === stokBaru) { await dbRun('ROLLBACK'); return { unchanged: true, product }; }
+    const delta = stokBaru - product.stok;
+    await dbRun('UPDATE produk SET stok = ? WHERE id_produk = ?', [stokBaru, id]);
+    await dbRun(`INSERT INTO riwayat_stok
+      (id_riwayat, id_produk, id_pengguna, jenis, qty_perubahan, stok_sebelum, stok_sesudah, keterangan)
+      VALUES (?, ?, ?, 'PENYESUAIAN', ?, ?, ?, ?)`,
+    [randomUUID(), id, userId, delta, product.stok, stokBaru, keterangan || 'Penyesuaian stok Admin']);
+    await dbRun('COMMIT');
+    return { product: await findProductById(id) };
+  } catch (error) {
+    await dbRun('ROLLBACK');
+    throw error;
+  }
+};
+
+const getStockHistory = async () => dbAll(`SELECT r.id_riwayat, r.jenis, r.qty_perubahan,
+  r.stok_sebelum, r.stok_sesudah, r.keterangan, r.waktu,
+  r.id_penjualan, s.no_penjualan,
+  p.id_produk, p.sku, p.nama_produk, u.nama_lengkap AS nama_pengguna
+  FROM riwayat_stok r JOIN produk p ON p.id_produk = r.id_produk
+  LEFT JOIN penjualan s ON s.id_penjualan = r.id_penjualan
+  LEFT JOIN pengguna u ON u.id_pengguna = r.id_pengguna ORDER BY r.waktu DESC LIMIT 300`);
+
+const getProductStockHistory = async (productId) => dbAll(`SELECT r.id_riwayat, r.jenis, r.qty_perubahan,
+  r.stok_sebelum, r.stok_sesudah, r.keterangan, r.waktu,
+  r.id_penjualan, s.no_penjualan, u.nama_lengkap AS nama_pengguna
+  FROM riwayat_stok r
+  LEFT JOIN penjualan s ON s.id_penjualan = r.id_penjualan
+  LEFT JOIN pengguna u ON u.id_pengguna = r.id_pengguna
+  WHERE r.id_produk = ? ORDER BY r.waktu DESC, r.rowid DESC`, [productId]);
+
 module.exports = {
   findAllProducts,
   findProductById,
@@ -126,4 +161,7 @@ module.exports = {
   updateProduct,
   updateProductStatus,
   deleteProduct,
+  adjustStock,
+  getStockHistory,
+  getProductStockHistory,
 };

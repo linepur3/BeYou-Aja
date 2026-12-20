@@ -1,8 +1,41 @@
-require('dotenv').config({ path: require('path').resolve(__dirname, '.env') });
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
+
+const ensureLocalJwtSecret = () => {
+  if (process.env.NODE_ENV === 'production') {
+    if (!process.env.JWT_SECRET || Buffer.byteLength(process.env.JWT_SECRET) < 32) {
+      throw new Error('JWT_SECRET minimal 32 byte harus diatur pada konfigurasi environment production.');
+    }
+    return;
+  }
+
+  const secretPath = path.resolve(__dirname, '.local-auth-secret');
+  let secret;
+  try {
+    secret = fs.readFileSync(secretPath, 'utf8').trim();
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+
+  if (!secret || Buffer.byteLength(secret) < 32) {
+    secret = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretPath, `${secret}\n`, { flag: 'w', mode: 0o600 });
+  }
+  process.env.JWT_SECRET = secret;
+};
+
+try {
+  ensureLocalJwtSecret();
+} catch (error) {
+  console.error('Gagal menyiapkan secret autentikasi:', error.message);
+  process.exit(1);
+}
 const express = require('express');
 const cors = require('cors');
 const { db, initializeDatabase } = require('./src/config/database');
-const { dbGet } = require('./src/middlewares_helpers/sqlite3_helpers');
+const { dbGet } = require('./src/helpers/sqlite3_helpers');
 const authRoutes = require('./src/routes/authRoutes');
 const userRoutes = require('./src/routes/userRoutes');
 const productRoutes = require('./src/routes/productRoutes');
@@ -52,7 +85,6 @@ app.get('/', (req, res) => {
       'POST   /api/auth/password/reset': 'Atur kata sandi melalui token email',
       'GET    /api/auth/me': 'Informasi sesi aktif',
       'POST   /api/auth/logout': 'Akhiri sesi aktif',
-      'POST   /api/auth/bootstrap': 'Daftarkan Admin pertama dengan token setup',
       'GET    /api/pengguna': 'Daftar pengguna (Admin)',
       'POST   /api/pengguna': 'Daftarkan pengguna (Admin)',
       'PATCH  /api/pengguna/:id/email': 'Atur email pemulihan pengguna (Admin)',
@@ -135,9 +167,7 @@ const closeDatabaseAfterStartupError = (error) => {
 };
 
 /* Start */
-if (!process.env.JWT_SECRET || Buffer.byteLength(process.env.JWT_SECRET) < 32) {
-  closeDatabaseAfterStartupError(new Error('JWT_SECRET wajib diisi dengan secret acak minimal 32 byte di server/.env.'));
-} else initializeDatabase()
+initializeDatabase()
   .then(() => {
     const server = app.listen(PORT, () => {
       console.log(`🚀 Server: http://localhost:${PORT}`);

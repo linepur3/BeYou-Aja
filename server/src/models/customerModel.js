@@ -1,5 +1,5 @@
 const { randomUUID } = require('crypto');
-const { dbRun, dbGet, dbAll } = require('../middlewares_helpers/sqlite3_helpers');
+const { dbRun, dbGet, dbAll } = require('../helpers/sqlite3_helpers');
 
 const customerColumns = `
   id_pelanggan, nama_pelanggan, no_telepon, alamat

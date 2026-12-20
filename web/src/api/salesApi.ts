@@ -1,6 +1,6 @@
-import { request } from './api/client';
+import { request } from './client';
 import type { Product } from "./productApi";
-import type { PaymentMethod, Sale, SaleLine, SaleStatus } from "./salesData";
+import type { PaymentMethod, Sale, SaleLine, SaleStatus } from "../utils/salesData";
 
 type ApiSale = {
   id_penjualan: string;

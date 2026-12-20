@@ -15,11 +15,7 @@ internal sealed class ApiClient : IDisposable
 
     public ApiClient()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
-        var configured = File.Exists(path)
-            ? JsonDocument.Parse(File.ReadAllText(path)).RootElement.GetProperty("ApiBaseUrl").GetString()
-            : null;
-        BaseUrl = (configured ?? "http://localhost:3000/api/").TrimEnd('/') + "/";
+        BaseUrl = "http://localhost:3000/api/";
         _http.Timeout = TimeSpan.FromSeconds(15);
     }
 
@@ -31,11 +27,6 @@ internal sealed class ApiClient : IDisposable
         if (session.User.Role != "KASIR") throw new InvalidOperationException("Aplikasi Desktop hanya dapat digunakan oleh akun KASIR.");
         Token = session.AccessToken;
         return session.User;
-    }
-
-    public async Task RequestPasswordResetAsync(string email)
-    {
-        await SendAsync("auth/password/forgot", HttpMethod.Post, new { email }, includeToken: false, requireData: false);
     }
 
     public async Task<T> GetAsync<T>(string route)

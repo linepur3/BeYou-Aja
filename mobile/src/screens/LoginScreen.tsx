@@ -1,7 +1,6 @@
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
-import { requestPasswordReset } from '../api';
 import AppButton from '../components/AppButton';
 import { styles } from '../theme/styles';
 
@@ -24,18 +23,7 @@ export default function LoginScreen({
   onPasswordChange,
   onSubmit,
 }: LoginScreenProps) {
-  const [forgotMode, setForgotMode] = useState(false);
-  const [email, setEmail] = useState('');
-  const [notice, setNotice] = useState('');
-  const [requesting, setRequesting] = useState(false);
-  const submitForgot = async () => {
-    setNotice('');
-    setRequesting(true);
-    try { await requestPasswordReset(email.trim()); setNotice('Jika email akun terdaftar, cek Inbox dan Spam. Tautan berlaku 15 menit; buka dari Gmail untuk membuat kata sandi baru.'); }
-    catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Email pemulihan gagal dikirim.'); }
-    finally { setRequesting(false); }
-  };
-
+  const [showPassword, setShowPassword] = useState(false);
   return (
     <SafeAreaView style={styles.loginPage} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" />
@@ -43,16 +31,9 @@ export default function LoginScreen({
         <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
           <View style={styles.brandMark}><Text style={styles.brandLetter}>B</Text></View>
           <Text style={styles.kicker}>BEYOU SPG</Text>
-          <Text style={styles.loginTitle}>{forgotMode ? 'Lupa kata sandi' : 'Masuk'}</Text>
+          <Text style={styles.loginTitle}>Masuk</Text>
 
           <View style={styles.loginCard}>
-            {forgotMode ? <>
-            <Text style={styles.label}>Email akun</Text>
-            <TextInput accessibilityLabel="Email akun" autoComplete="email" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} placeholder="nama@email.com" style={styles.input} />
-            {!!notice && <Text style={styles.muted} accessibilityRole="alert">{notice}</Text>}
-            <AppButton title={requesting ? 'Mengirim…' : 'Kirim tautan reset'} onPress={() => void submitForgot()} disabled={requesting || !email.includes('@')} />
-            <Pressable accessibilityRole="button" onPress={() => { setForgotMode(false); setNotice(''); }} style={styles.forgotLink}><Text style={styles.forgotText}>Kembali ke login</Text></Pressable>
-            </> : <>
             <Text style={styles.label}>Username atau email</Text>
             <TextInput
               accessibilityLabel="Username atau email"
@@ -67,16 +48,21 @@ export default function LoginScreen({
             />
 
             <Text style={[styles.label, styles.passwordLabel]}>Kata sandi</Text>
-            <TextInput
-              accessibilityLabel="Kata sandi"
-              autoComplete="current-password"
-              secureTextEntry
-              value={password}
-              onChangeText={onPasswordChange}
-              placeholder="Kata sandi"
-              style={styles.input}
-              onSubmitEditing={onSubmit}
-            />
+            <View style={styles.passwordInputWrap}>
+              <TextInput
+                accessibilityLabel="Kata sandi"
+                autoComplete="current-password"
+                secureTextEntry={!showPassword}
+                value={password}
+                onChangeText={onPasswordChange}
+                placeholder="Kata sandi"
+                style={[styles.input, styles.passwordInput]}
+                onSubmitEditing={onSubmit}
+              />
+              <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? 'Sembunyikan password' : 'Lihat password'} onPress={() => setShowPassword((shown) => !shown)} style={styles.passwordVisibilityButton}>
+                <Text style={styles.passwordVisibilityText}>{showPassword ? 'Sembunyikan' : 'Lihat'}</Text>
+              </Pressable>
+            </View>
 
             {!!error && <Text style={styles.errorText} accessibilityRole="alert">{error}</Text>}
             <AppButton
@@ -84,10 +70,6 @@ export default function LoginScreen({
               onPress={onSubmit}
               disabled={pending || !username.trim() || !password}
             />
-            <Pressable accessibilityRole="button" onPress={() => { setForgotMode(true); setNotice(''); }} style={styles.forgotLink}>
-              <Text style={styles.forgotText}>Lupa kata sandi?</Text>
-            </Pressable>
-            </>}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

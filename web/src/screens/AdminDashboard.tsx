@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import DashboardScreen from "../DashboardScreen";
-import SalesScreen from "../SalesScreen";
-import ReportsScreen from "../ReportsScreen";
-import CustomersScreen from "../CustomersScreen";
-import UsersScreen from "../UsersScreen";
+import DashboardScreen from "./DashboardScreen";
+import SalesScreen from "./SalesScreen";
+import ReportsScreen from "./ReportsScreen";
+import CustomersScreen from "./CustomersScreen";
+import UsersScreen from "./UsersScreen";
 import Icon from "../components/Icon";
 import ProductGlyph from "../components/ProductGlyph";
 import ProductDetailScreen from "./ProductDetailScreen";
 import { formatRupiah } from "../utils/format";
-import { type Sale, type SaleCustomer } from "../salesData";
-import { getSales, updateSaleStatus } from "../salesApi";
-import { createCustomer, deleteCustomer, getCustomers, updateCustomer } from "../customerApi";
-import { createProduct as createApiProduct, deleteProduct, getProducts, updateProduct as updateApiProduct, updateProductStatus, type Product } from "../productApi";
-import { downloadCsv } from "../csv";
-import type { AuthUser } from "../authApi";
+import { type Sale, type SaleCustomer } from "../utils/salesData";
+import { getSales, updateSaleStatus } from "../api/salesApi";
+import { createCustomer, deleteCustomer, getCustomers, updateCustomer } from "../api/customerApi";
+import { createProduct as createApiProduct, deleteProduct, getProducts, updateProduct as updateApiProduct, updateProductStatus, type Product } from "../api/productApi";
+import { downloadCsv } from "../utils/csv";
+import type { AuthUser } from "../api/authApi";
 
 type ProductForm = Omit<Product, "id">;
 
