@@ -20,7 +20,7 @@ Saat database masih kosong, server membuat akun Admin development:
 - Username: `admin`
 - Kata sandi: `admin12345`
 
-Kata sandi disimpan sebagai hash. Setelah login pertama, buka Pengaturan Akun untuk mengganti kata sandi dan mengisi email pemulihan. Jangan gunakan kata sandi awal ini untuk penggunaan online.
+Kata sandi disimpan sebagai hash. Setelah login pertama, buka menu Pengguna > Atur akun untuk mengganti kata sandi dan mengisi email pemulihan. Jangan gunakan kata sandi awal ini untuk penggunaan online.
 
 Biarkan jendela server tetap terbuka. API berjalan di `http://localhost:3000`.
 
@@ -100,4 +100,4 @@ Role developer tersebut berbeda dari role pengguna aplikasi: ADMIN, SPG, dan KAS
 
 ## Pengaturan akun dan pemulihan
 
-Email pemulihan dan kata sandi diatur setelah pengguna login melalui menu Pengaturan Akun pada Web, Mobile, atau Desktop. Perubahan kata sandi memerlukan kata sandi saat ini. Admin dapat mengatur kata sandi sementara akun lain dari menu Pengguna di Web; pengguna harus menggantinya setelah login. Sistem ini tidak mengirim email otomatis atau tautan reset karena tidak menggunakan layanan SMTP. Email pemulihan disimpan sebagai informasi kontak akun, bukan sebagai mekanisme kirim reset otomatis.
+Pada Web Admin, email pemulihan dan kata sandi dikelola dari menu Pengguna melalui aksi Atur akun. Untuk akun sendiri, perubahan kata sandi memerlukan kata sandi saat ini. Admin dapat mengatur kata sandi baru akun lain dari menu yang sama; sesi lama akun tersebut akan dicabut. Pada Mobile dan Desktop, pengaturan akun tersedia dari area akun masing-masing. Sistem ini tidak mengirim email otomatis atau tautan reset karena tidak menggunakan layanan SMTP. Email pemulihan disimpan sebagai informasi kontak akun, bukan sebagai mekanisme kirim reset otomatis.
