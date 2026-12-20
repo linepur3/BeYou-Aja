@@ -145,7 +145,7 @@ export default function WorkspaceScreen(props: WorkspaceScreenProps) {
             accessibilityState={{ selected: tab === item }}
           >
             <Text style={[styles.tabIcon, tab === item && styles.tabActive]}>
-              {item === 'Katalog' ? '▦' : item === 'Pelanggan' ? '◉' : item === 'Draft' ? '▤' : '♙'}
+              {item === 'Katalog' ? '▦' : item === 'Pelanggan' ? '◉' : item === 'Draft' ? '▤' : '⚙'}
             </Text>
             <Text style={[styles.tabText, tab === item && styles.tabActive]}>
               {item}{item === 'Draft' && drafts.filter((draft) => draft.status === 'DRAFT').length > 0
