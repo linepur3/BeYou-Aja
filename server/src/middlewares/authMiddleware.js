@@ -22,7 +22,7 @@ const requireAuth = async (req, res, next) => {
 
   try {
     const user = await dbGet(
-      `SELECT id_pengguna, username, nama_lengkap, role, is_aktif, token_version
+      `SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, token_version
        FROM pengguna WHERE id_pengguna = ?`,
       [payload.sub],
     );
