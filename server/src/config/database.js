@@ -107,17 +107,16 @@ const migrateUserEmailSchema = async () => {
 };
 
 const seedLocalAdmin = async () => {
-  if (process.env.NODE_ENV === 'production') return;
-  const existing = await get('SELECT id_pengguna FROM pengguna LIMIT 1');
+    const existing = await get('SELECT id_pengguna FROM pengguna LIMIT 1');
   if (existing) return;
 
-  const passwordHash = await hashPassword('Admin12345');
+  const passwordHash = await hashPassword('admin12345');
   await run(
     `INSERT INTO pengguna (id_pengguna, username, password_hash, nama_lengkap, email, role)
-     VALUES (?, ?, ?, ?, ?, 'ADMIN')`,
-    [crypto.randomUUID(), 'admin', passwordHash, 'Admin', 'admin@beyou.local'],
+     VALUES (?, ?, ?, ?, NULL, 'ADMIN')`,
+    [crypto.randomUUID(), 'admin', passwordHash, 'Admin'],
   );
-  console.log('Akun Admin development dibuat: admin / Admin12345. Ganti sebelum penggunaan nyata.');
+  console.log('Akun Admin development dibuat: admin / admin12345. Ganti sebelum penggunaan nyata.');
 };
 
 const initializeDatabase = async () => {

@@ -2,13 +2,6 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 const ensureLocalJwtSecret = () => {
-  if (process.env.NODE_ENV === 'production') {
-    if (!process.env.JWT_SECRET || Buffer.byteLength(process.env.JWT_SECRET) < 32) {
-      throw new Error('JWT_SECRET minimal 32 byte harus diatur pada konfigurasi environment production.');
-    }
-    return;
-  }
-
   const secretPath = path.resolve(__dirname, '.local-auth-secret');
   let secret;
   try {

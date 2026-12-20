@@ -16,14 +16,14 @@ npm install
 npm run dev
 ```
 
-Server membuat secret sesi lokal secara otomatis dan menyimpannya di `server/.local-auth-secret`. Database dibuat otomatis di `server/database.sqlite`. Keduanya tidak masuk Git.
+Server membuat secret sesi lokal secara otomatis dan menyimpannya di `server/.local-auth-secret`. Database dibuat otomatis di `server/database.sqlite`. Keduanya tidak masuk Git. Tidak diperlukan file `.env` atau `.env.example`.
 
 Saat database masih kosong, server membuat akun Admin development:
 
 - Username: `admin`
-- Kata sandi: `Admin12345`
+- Kata sandi: `admin12345`
 
-Kata sandi disimpan sebagai hash. Akun ini untuk development lokal; jangan gunakan kata sandi default ini untuk aplikasi online.
+Kata sandi disimpan sebagai hash. Setelah login pertama, buka Pengaturan Akun untuk mengganti kata sandi dan mengisi email pemulihan. Jangan gunakan kata sandi awal ini untuk penggunaan online.
 
 Biarkan jendela server tetap terbuka. API berjalan di `http://localhost:3000`.
 
@@ -100,3 +100,7 @@ Role developer tersebut berbeda dari role pengguna aplikasi: ADMIN, SPG, dan KAS
 - [Kontrak API](docs/api-contract.md)
 - [Kontrak database](docs/database-contract.md)
 - [Panduan Server](server/readme.md)
+
+## Pengaturan akun dan pemulihan
+
+Email pemulihan dan kata sandi diatur setelah pengguna login melalui menu Pengaturan Akun pada Web, Mobile, atau Desktop. Perubahan kata sandi memerlukan kata sandi saat ini. Admin dapat mengatur kata sandi sementara akun lain dari menu Pengguna di Web; pengguna harus menggantinya setelah login. Sistem ini tidak mengirim email otomatis atau tautan reset karena tidak menggunakan layanan SMTP. Email pemulihan disimpan sebagai informasi kontak akun, bukan sebagai mekanisme kirim reset otomatis.
