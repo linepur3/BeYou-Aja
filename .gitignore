@@ -2,6 +2,7 @@ node_modules/
 **/node_modules/
 .expo/
 *.tsbuildinfo
+**/.local-auth-secret
 commit-packages/
 dist/
 build/
