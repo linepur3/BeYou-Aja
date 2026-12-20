@@ -2,7 +2,7 @@ const sqlite3 = require('sqlite3').verbose();
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { hashPassword } = require('../auth/authUtils');
+const { hashPassword, verifyPassword } = require('../auth/authUtils');
 
 const dbPath = path.resolve(process.env.DATABASE_PATH || path.resolve(__dirname, '../../database.sqlite'));
 const initSQL = fs.readFileSync(
@@ -108,16 +108,39 @@ const migrateUserEmailSchema = async () => {
 
 const seedLocalAdmin = async () => {
   if (process.env.NODE_ENV === 'production') return;
-  const existing = await get('SELECT id_pengguna FROM pengguna LIMIT 1');
-  if (existing) return;
 
-  const passwordHash = await hashPassword('Admin12345');
+  const existing = await get(
+    'SELECT id_pengguna, username, password_hash FROM pengguna WHERE username = ?',
+    ['admin'],
+  );
+  if (existing) {
+    // Remove the placeholder email from the previous local seed; it is not a real recovery address.
+    await run(
+      "UPDATE pengguna SET email = NULL WHERE id_pengguna = ? AND email = 'admin@beyou.local'",
+      [existing.id_pengguna],
+    );
+    // Upgrade only the known old development default; never overwrite a customized password.
+    if (await verifyPassword('Admin12345', existing.password_hash)) {
+      const updatedHash = await hashPassword('admin12345');
+      await run(
+        'UPDATE pengguna SET password_hash = ?, token_version = token_version + 1 WHERE id_pengguna = ?',
+        [updatedHash, existing.id_pengguna],
+      );
+      console.log('Kata sandi Admin development lama diperbarui ke admin12345.');
+    }
+    return;
+  }
+
+  const anyUser = await get('SELECT id_pengguna FROM pengguna LIMIT 1');
+  if (anyUser) return;
+
+  const passwordHash = await hashPassword('admin12345');
   await run(
     `INSERT INTO pengguna (id_pengguna, username, password_hash, nama_lengkap, email, role)
-     VALUES (?, ?, ?, ?, ?, 'ADMIN')`,
-    [crypto.randomUUID(), 'admin', passwordHash, 'Admin', 'admin@beyou.local'],
+     VALUES (?, ?, ?, ?, NULL, 'ADMIN')`,
+    [crypto.randomUUID(), 'admin', passwordHash, 'Admin'],
   );
-  console.log('Akun Admin development dibuat: admin / Admin12345. Ganti sebelum penggunaan nyata.');
+  console.log('Akun Admin development dibuat: admin / admin12345. Ganti sebelum penggunaan nyata.');
 };
 
 const initializeDatabase = async () => {

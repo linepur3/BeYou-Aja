@@ -1,6 +1,7 @@
 export type User = {
   id_pengguna: string;
   username: string;
+  email?: string | null;
   nama_lengkap: string;
   role: 'ADMIN' | 'SPG' | 'KASIR';
   is_aktif: boolean;

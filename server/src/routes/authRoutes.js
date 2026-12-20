@@ -10,9 +10,9 @@ router.use((_req, res, next) => {
 });
 
 router.post('/login', authController.login);
-router.post('/password/forgot', authController.forgotPassword);
-router.post('/password/reset', authController.resetPasswordWithToken);
 router.get('/me', requireAuth, authController.me);
+router.patch('/email', requireAuth, authController.updateOwnEmail);
+router.patch('/password/change', requireAuth, authController.changeOwnPassword);
 router.post('/logout', requireAuth, authController.logout);
 
 module.exports = router;

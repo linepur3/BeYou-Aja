@@ -519,14 +519,17 @@ Endpoint auth dan pengguna:
 | POST | `/api/auth/login` | Publik | Memverifikasi nama pengguna atau email bersama password, memasang cookie sesi, dan mengembalikan data user serta `access_token`; identifier yang tidak dikenal memberi `401 USER_NOT_REGISTERED`, password salah `401 INVALID_PASSWORD` |
 | GET | `/api/auth/me` | Sesi aktif | Mengembalikan user dari sesi saat ini |
 | POST | `/api/auth/logout` | Sesi aktif | Mencabut versi token akun saat ini dan menghapus cookie sesi |
+| PATCH | `/api/auth/email` | Sesi aktif | Mengatur atau memperbarui email pemulihan akun sendiri |
+| PATCH | `/api/auth/password/change` | Sesi aktif | Memverifikasi kata sandi saat ini, menyimpan hash kata sandi baru, mencabut token lama, dan mengembalikan token sesi baru |
 | GET | `/api/pengguna` | ADMIN | Mengembalikan daftar akun tanpa hash password |
 | POST | `/api/pengguna` | ADMIN | Mendaftarkan akun `ADMIN`, `SPG`, atau `KASIR`; nama pengguna juga menjadi nama tampilan |
-| PATCH | `/api/pengguna/:id/email` | ADMIN | Mengatur atau memperbarui email akun |
+| PATCH | `/api/pengguna/:id/email` | ADMIN | Mengatur atau memperbarui email akun lain |
+| PATCH | `/api/pengguna/:id/password` | ADMIN | Mengatur kata sandi sementara akun lain; sesi lama pengguna dicabut |
 | PATCH | `/api/pengguna/:id/status` | ADMIN | Mengaktifkan atau menonaktifkan akun; perubahan status mencabut sesi dan akun nonaktif tidak dapat login |
 
 Akun yang sudah tidak digunakan sebaiknya dinonaktifkan, bukan dihapus permanen, agar relasi transaksi dan audit tetap tersimpan. Admin tidak dapat menonaktifkan akunnya sendiri atau Admin aktif terakhir.
 
-Nama pengguna dipakai sebagai login sekaligus nama tampilan, unik, maksimal 100 karakter, dan menerima spasi maupun simbol yang dapat dicetak. Email harus unik dan juga bisa dipakai untuk login. Form Web mengirim satu nama pengguna; backend memakai nilai yang sama sebagai `nama_lengkap`.
+Nama pengguna dipakai sebagai login sekaligus nama tampilan, unik, maksimal 100 karakter, dan menerima spasi maupun simbol yang dapat dicetak. Email pemulihan harus unik dan juga bisa dipakai untuk login. Email yang tersimpan belum diverifikasi dan tidak digunakan untuk mengirim tautan reset otomatis. Bila pengguna lupa kata sandi, Admin lain dapat menetapkan kata sandi sementara melalui endpoint Admin; pengguna kemudian login dan menggantinya sendiri. Form Web mengirim satu nama pengguna; backend memakai nilai yang sama sebagai `nama_lengkap`.
 
 Response `POST /api/auth/login`:
 
@@ -548,7 +551,7 @@ Response `POST /api/auth/login`:
 }
 ~~~
 
-Pada development lokal, server membuat secret JWT acak yang bertahan di file lokal `.local-auth-secret` dan membuat akun Admin development jika tabel pengguna masih kosong. Kredensial awal adalah `admin / Admin12345`; ganti sebelum penggunaan nyata. Admin membuat akun berikutnya melalui `POST /api/pengguna`. Secret lokal dan database tidak boleh dimasukkan ke repository. Tanpa cookie/token, endpoint protected merespons `401`; role yang tidak berwenang mendapat `403`.
+Pada development lokal, server membuat secret JWT acak yang bertahan di file lokal `.local-auth-secret` dan membuat akun Admin development jika tabel pengguna masih kosong. Kredensial awal adalah `admin / admin12345`; ganti segera melalui fitur Pengaturan Akun. Jika database lama masih menggunakan password default `Admin12345`, server memperbaruinya satu kali ke `admin12345`; password yang pernah dikustomisasi tidak ditimpa. Seed default tidak dijalankan saat `NODE_ENV=production`. Admin membuat akun berikutnya melalui `POST /api/pengguna`. Secret lokal dan database tidak boleh dimasukkan ke repository. Tanpa cookie/token, endpoint protected merespons `401`; role yang tidak berwenang mendapat `403`.
 
 Error login: identifier belum terdaftar `401 USER_NOT_REGISTERED`; password salah `401 INVALID_PASSWORD`; akun nonaktif `403 USER_INACTIVE`. Sesi invalid `401`; role tidak sesuai `403`; username duplikat `409 USERNAME_TAKEN`.
 

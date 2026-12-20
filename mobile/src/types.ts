@@ -1,1 +1,1 @@
-export type WorkspaceTab = 'Katalog' | 'Pelanggan' | 'Draft';
+export type WorkspaceTab = 'Katalog' | 'Pelanggan' | 'Draft' | 'Akun';

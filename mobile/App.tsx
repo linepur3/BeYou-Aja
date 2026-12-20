@@ -387,6 +387,7 @@ function AppContent() {
       onTabChange={setActiveTab}
       onDismissError={() => setError('')}
       onLogout={() => void handleLogout()}
+      onUserUpdated={setUser}
       onReload={() => void loadWorkspace()}
       onSearchChange={setSearch}
       onOpenProduct={setProductDetail}

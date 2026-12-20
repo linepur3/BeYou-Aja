@@ -58,5 +58,5 @@ export default function App() {
     );
   }
 
-  return <AdminDashboard user={user} onLogout={() => void handleLogout()} />;
+  return <AdminDashboard user={user} onLogout={() => void handleLogout()} onUserUpdated={setUser} />;
 }

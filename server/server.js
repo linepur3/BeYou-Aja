@@ -1,16 +1,7 @@
 const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
-require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
 const ensureLocalJwtSecret = () => {
-  if (process.env.NODE_ENV === 'production') {
-    if (!process.env.JWT_SECRET || Buffer.byteLength(process.env.JWT_SECRET) < 32) {
-      throw new Error('JWT_SECRET minimal 32 byte harus diatur pada konfigurasi environment production.');
-    }
-    return;
-  }
-
   const secretPath = path.resolve(__dirname, '.local-auth-secret');
   let secret;
   try {
@@ -81,13 +72,14 @@ app.get('/', (req, res) => {
     endpoints: {
       'GET    /api/health': 'Periksa server dan database',
       'POST   /api/auth/login': 'Login pengguna',
-      'POST   /api/auth/password/forgot': 'Kirim tautan pemulihan melalui email',
-      'POST   /api/auth/password/reset': 'Atur kata sandi melalui token email',
+      'PATCH  /api/auth/email': 'Ubah email pemulihan akun yang sedang login',
+      'PATCH  /api/auth/password/change': 'Ubah kata sandi akun yang sedang login',
       'GET    /api/auth/me': 'Informasi sesi aktif',
       'POST   /api/auth/logout': 'Akhiri sesi aktif',
       'GET    /api/pengguna': 'Daftar pengguna (Admin)',
       'POST   /api/pengguna': 'Daftarkan pengguna (Admin)',
       'PATCH  /api/pengguna/:id/email': 'Atur email pemulihan pengguna (Admin)',
+      'PATCH  /api/pengguna/:id/password': 'Atur kata sandi sementara pengguna lain (Admin)',
       'GET    /api/produk': 'Ambil daftar produk',
       'GET    /api/produk/:id': 'Ambil detail produk',
       'POST   /api/produk': 'Buat produk',

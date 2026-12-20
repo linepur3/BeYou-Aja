@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { getUsers, registerUser, sendUserPasswordReset, updateUserEmail, updateUserStatus, type ManagedUser } from '../api/usersApi';
+import { getUsers, registerUser, updateUserPassword, updateUserEmail, updateUserStatus, type ManagedUser } from '../api/usersApi';
 import ModalDialog from '../components/ModalDialog';
 
 const roleLabels: Record<ManagedUser['role'], string> = {
@@ -24,7 +24,10 @@ export default function UsersScreen({ currentUserId }: { currentUserId: string }
   const [emailError, setEmailError] = useState('');
   const [savingEmail, setSavingEmail] = useState(false);
   const [rowActionError, setRowActionError] = useState('');
-  const [resettingUserId, setResettingUserId] = useState<string | null>(null);
+  const [passwordTarget, setPasswordTarget] = useState<ManagedUser | null>(null);
+  const [temporaryPassword, setTemporaryPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
   const [statusTarget, setStatusTarget] = useState<ManagedUser | null>(null);
   const [statusError, setStatusError] = useState('');
   const [savingStatus, setSavingStatus] = useState(false);
@@ -100,17 +103,15 @@ export default function UsersScreen({ currentUserId }: { currentUserId: string }
     finally { setSavingEmail(false); }
   };
 
-  const sendResetLink = async (user: ManagedUser) => {
-    setResettingUserId(user.id_pengguna);
-    setRowActionError('');
+  const saveTemporaryPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); if (!passwordTarget) return;
+    setSavingPassword(true); setPasswordError('');
     try {
-      await sendUserPasswordReset(user.id_pengguna);
-      setNotice(`Tautan reset dikirim ke ${user.email}.`);
-    } catch (error) {
-      setRowActionError(error instanceof Error ? error.message : 'Tautan reset gagal dikirim.');
-    } finally {
-      setResettingUserId(null);
-    }
+      await updateUserPassword(passwordTarget.id_pengguna, temporaryPassword);
+      setNotice(`Kata sandi sementara untuk ${passwordTarget.nama_lengkap} berhasil diatur. Minta pengguna menggantinya setelah login.`);
+      setPasswordTarget(null); setTemporaryPassword('');
+    } catch (error) { setPasswordError(error instanceof Error ? error.message : 'Kata sandi gagal diatur.'); }
+    finally { setSavingPassword(false); }
   };
 
   const saveStatus = async () => {
@@ -161,7 +162,7 @@ export default function UsersScreen({ currentUserId }: { currentUserId: string }
                 <td><span className={'user-active-pill' + (user.is_aktif ? ' is-active' : ' is-inactive')}>{user.is_aktif ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td><div className="users-row-actions">
                   <button className="outline-button" type="button" onClick={() => { setEmailTarget(user); setAccountEmail(user.email ?? ''); setEmailError(''); }}>Atur email</button>
-                  <button className="outline-button" type="button" onClick={() => void sendResetLink(user)} disabled={!user.is_aktif || !user.email || resettingUserId !== null} title={!user.email ? 'Atur email pemulihan terlebih dahulu' : !user.is_aktif ? 'Aktifkan akun untuk mengirim reset password' : undefined}>{resettingUserId === user.id_pengguna ? 'Mengirim…' : 'Kirim tautan reset'}</button>
+                  {user.id_pengguna !== currentUserId && <button className="outline-button" type="button" onClick={() => { setPasswordTarget(user); setTemporaryPassword(""); setPasswordError(""); }} disabled={!user.is_aktif}>Atur kata sandi</button>}
                   {user.id_pengguna === currentUserId
                     ? <span className="users-self-label">Akun Anda</span>
                     : <button className={user.is_aktif ? 'users-deactivate-button' : 'outline-button'} type="button" onClick={() => { setStatusTarget(user); setStatusError(''); }}>{user.is_aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>}
@@ -173,7 +174,8 @@ export default function UsersScreen({ currentUserId }: { currentUserId: string }
       </section>
       <footer className="page-footer"><span>BeYou Prestige Apparel</span><span>Manajemen akun</span></footer>
       {notice && <p className="users-success-toast" role="status" aria-live="polite">{notice}</p>}
-      {emailTarget && <ModalDialog labelledBy="account-email-title" onClose={() => !savingEmail && setEmailTarget(null)} closeDisabled={savingEmail}><section className="product-modal users-reset-modal"><div className="modal-header"><div><div className="eyebrow">PEMULIHAN AKUN</div><h2 id="account-email-title">Email akun</h2><p>{emailTarget.nama_lengkap} dapat memakai email ini untuk login dan reset kata sandi.</p></div><button className="icon-button modal-close" type="button" onClick={() => setEmailTarget(null)} disabled={savingEmail}>×</button></div><form onSubmit={saveEmail}><label className="form-field"><span>Email</span><input type="email" autoComplete="email" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required maxLength={254} /></label>{emailError && <p className="form-error" role="alert">{emailError}</p>}<div className="modal-footer"><button className="outline-button" type="button" onClick={() => setEmailTarget(null)} disabled={savingEmail}>Batal</button><button className="primary-button" disabled={savingEmail}>{savingEmail ? 'Menyimpan…' : 'Simpan email'}</button></div></form></section></ModalDialog>}
+      {emailTarget && <ModalDialog labelledBy="account-email-title" onClose={() => !savingEmail && setEmailTarget(null)} closeDisabled={savingEmail}><section className="product-modal users-reset-modal"><div className="modal-header"><div><div className="eyebrow">PEMULIHAN AKUN</div><h2 id="account-email-title">Email akun</h2><p>{emailTarget.nama_lengkap} menggunakan email ini sebagai kontak pemulihan akun.</p></div><button className="icon-button modal-close" type="button" onClick={() => setEmailTarget(null)} disabled={savingEmail}>×</button></div><form onSubmit={saveEmail}><label className="form-field"><span>Email</span><input type="email" autoComplete="email" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required maxLength={254} /></label>{emailError && <p className="form-error" role="alert">{emailError}</p>}<div className="modal-footer"><button className="outline-button" type="button" onClick={() => setEmailTarget(null)} disabled={savingEmail}>Batal</button><button className="primary-button" disabled={savingEmail}>{savingEmail ? 'Menyimpan…' : 'Simpan email'}</button></div></form></section></ModalDialog>}
+      {passwordTarget && <ModalDialog labelledBy="account-password-title" onClose={() => !savingPassword && setPasswordTarget(null)} closeDisabled={savingPassword}><section className="product-modal users-reset-modal"><div className="modal-header"><div><div className="eyebrow">PEMULIHAN AKUN</div><h2 id="account-password-title">Atur kata sandi sementara</h2><p>Masukkan kata sandi baru untuk {passwordTarget.nama_lengkap}. Sesi lama akun akan dicabut.</p></div><button className="icon-button modal-close" type="button" onClick={() => setPasswordTarget(null)} disabled={savingPassword}>×</button></div><form onSubmit={saveTemporaryPassword}><label className="form-field"><span>Kata sandi sementara</span><input type="password" autoComplete="new-password" value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} minLength={8} maxLength={128} required /></label>{passwordError && <p className="form-error" role="alert">{passwordError}</p>}<div className="modal-footer"><button className="outline-button" type="button" onClick={() => setPasswordTarget(null)} disabled={savingPassword}>Batal</button><button className="primary-button" disabled={savingPassword}>{savingPassword ? 'Menyimpan…' : 'Simpan kata sandi'}</button></div></form></section></ModalDialog>}
       {statusTarget && <ModalDialog labelledBy="account-status-title" onClose={() => !savingStatus && setStatusTarget(null)} closeDisabled={savingStatus} alert><section className="product-modal confirm-dialog users-status-dialog"><div className="modal-header"><div><div className="eyebrow">AKSES PENGGUNA</div><h2 id="account-status-title">{statusTarget.is_aktif ? 'Nonaktifkan akun?' : 'Aktifkan kembali akun?'}</h2><p>{statusTarget.is_aktif
         ? <>{statusTarget.nama_lengkap} tidak dapat login lagi dan sesi aktif akan dicabut. Akun serta riwayat transaksi tetap tersimpan.</>
         : <>Izinkan {statusTarget.nama_lengkap} login kembali ke aplikasi BeYou.</>}</p></div><button className="icon-button modal-close" type="button" onClick={() => setStatusTarget(null)} disabled={savingStatus}>×</button></div>{statusError && <p className="form-error" role="alert">{statusError}</p>}<div className="modal-footer"><button className="outline-button" type="button" onClick={() => setStatusTarget(null)} disabled={savingStatus}>Batal</button><button className={statusTarget.is_aktif ? 'danger-button' : 'primary-button'} type="button" onClick={() => void saveStatus()} disabled={savingStatus}>{savingStatus ? 'Menyimpan…' : statusTarget.is_aktif ? 'Nonaktifkan akun' : 'Aktifkan akun'}</button></div></section></ModalDialog>}
