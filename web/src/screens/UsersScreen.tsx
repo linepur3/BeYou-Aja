@@ -255,7 +255,7 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
       {notice && <p className="users-success-toast" role="status" aria-live="polite">{notice}</p>}
 
       {accountTarget && <ModalDialog labelledBy="account-settings-title" onClose={closeAccountEditor} closeDisabled={savingAccount}>
-        <section className="product-modal users-reset-modal">
+        <section className="product-modal users-account-modal">
           <div className="modal-header">
             <div>
               <div className="eyebrow">PENGELOLAAN AKUN</div>
