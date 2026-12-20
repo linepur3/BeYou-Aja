@@ -167,6 +167,9 @@ const changeOwnPassword = async (req, res, next) => {
 };
 
 const adminUpdateUserPassword = async (req, res, next) => {
+  if (req.params.id === req.authUser.id_pengguna) {
+    return sendAuthError(res, 409, 'USE_SELF_SERVICE_PASSWORD_CHANGE', 'Gunakan Pengaturan Akun untuk mengganti kata sandi sendiri.');
+  }
   const password = req.body?.password;
   if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
     return sendAuthError(res, 400, 'INVALID_PASSWORD', 'Kata sandi sementara harus berisi 8–128 karakter.');
