@@ -2,7 +2,7 @@ const sqlite3 = require('sqlite3').verbose();
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { hashPassword } = require('../auth/authUtils');
+const { hashPassword, verifyPassword } = require('../auth/authUtils');
 
 const dbPath = path.resolve(process.env.DATABASE_PATH || path.resolve(__dirname, '../../database.sqlite'));
 const initSQL = fs.readFileSync(
@@ -107,8 +107,27 @@ const migrateUserEmailSchema = async () => {
 };
 
 const seedLocalAdmin = async () => {
-    const existing = await get('SELECT id_pengguna FROM pengguna LIMIT 1');
-  if (existing) return;
+  if (process.env.NODE_ENV === 'production') return;
+
+  const existing = await get(
+    'SELECT id_pengguna, username, password_hash FROM pengguna WHERE username = ?',
+    ['admin'],
+  );
+  if (existing) {
+    // Upgrade only the known old development default; never overwrite a customized password.
+    if (await verifyPassword('Admin12345', existing.password_hash)) {
+      const updatedHash = await hashPassword('admin12345');
+      await run(
+        'UPDATE pengguna SET password_hash = ?, token_version = token_version + 1 WHERE id_pengguna = ?',
+        [updatedHash, existing.id_pengguna],
+      );
+      console.log('Kata sandi Admin development lama diperbarui ke admin12345.');
+    }
+    return;
+  }
+
+  const anyUser = await get('SELECT id_pengguna FROM pengguna LIMIT 1');
+  if (anyUser) return;
 
   const passwordHash = await hashPassword('admin12345');
   await run(
