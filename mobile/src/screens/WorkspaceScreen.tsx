@@ -7,6 +7,7 @@ import ProductDetailModal from '../components/ProductDetailModal';
 import CatalogScreen from './CatalogScreen';
 import CustomersScreen from './CustomersScreen';
 import DraftScreen from './DraftScreen';
+import AccountSettingsScreen from './AccountSettingsScreen';
 import { styles } from '../theme/styles';
 
 type WorkspaceScreenProps = {
@@ -31,6 +32,7 @@ type WorkspaceScreenProps = {
   onTabChange: (tab: WorkspaceTab) => void;
   onDismissError: () => void;
   onLogout: () => void;
+  onUserUpdated: (user: User) => void;
   onReload: () => void;
   onSearchChange: (value: string) => void;
   onOpenProduct: (product: Product | null) => void;
@@ -59,7 +61,7 @@ export default function WorkspaceScreen(props: WorkspaceScreenProps) {
     user, tab, products, filteredProducts, customers, drafts, selectedDraft,
     productDetail, search, draftNote, loading, actionId, error, customerModal,
     newCustomerName, newCustomerPhone, newCustomerAddress, creatingCustomer, onTabChange,
-    onDismissError, onLogout, onReload, onSearchChange, onOpenProduct,
+    onDismissError, onLogout, onUserUpdated, onReload, onSearchChange, onOpenProduct,
     onAddProduct, onChooseCustomer, onCreateDraft, onOpenCustomerModal, onChangeCustomerName,
     onChangeCustomerPhone, onChangeCustomerAddress, onSaveCustomer, onCustomerUpdated, onSelectDraft, onClearDraftSelection,
     onChangeNote, onSaveNote, onChangeQuantity, onRemoveLine, onSubmitDraft, onCancelDraft, onDeleteDraft,
@@ -105,6 +107,7 @@ export default function WorkspaceScreen(props: WorkspaceScreenProps) {
             onUpdated={onCustomerUpdated}
           />
         )}
+        {tab === 'Akun' && <AccountSettingsScreen user={user} onUserUpdated={onUserUpdated} />}
         {tab === 'Draft' && (
           <DraftScreen
             drafts={drafts}
@@ -133,7 +136,7 @@ export default function WorkspaceScreen(props: WorkspaceScreenProps) {
       </View>
 
       <View style={styles.tabBar}>
-        {(['Katalog', 'Pelanggan', 'Draft'] as WorkspaceTab[]).map((item) => (
+        {(['Katalog', 'Pelanggan', 'Draft', 'Akun'] as WorkspaceTab[]).map((item) => (
           <Pressable
             key={item}
             onPress={() => onTabChange(item)}
@@ -142,7 +145,7 @@ export default function WorkspaceScreen(props: WorkspaceScreenProps) {
             accessibilityState={{ selected: tab === item }}
           >
             <Text style={[styles.tabIcon, tab === item && styles.tabActive]}>
-              {item === 'Katalog' ? '▦' : item === 'Pelanggan' ? '◉' : '▤'}
+              {item === 'Katalog' ? '▦' : item === 'Pelanggan' ? '◉' : item === 'Draft' ? '▤' : '♙'}
             </Text>
             <Text style={[styles.tabText, tab === item && styles.tabActive]}>
               {item}{item === 'Draft' && drafts.filter((draft) => draft.status === 'DRAFT').length > 0
