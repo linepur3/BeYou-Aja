@@ -50,6 +50,28 @@ internal sealed class ApiClient : IDisposable
             ?? throw new InvalidOperationException("Respons server tidak dapat dibaca.");
     }
 
+    public async Task<UserDto> UpdateOwnEmailAsync(string email)
+    {
+        var data = await SendAsync("auth/email", HttpMethod.Patch, new { email });
+        return JsonSerializer.Deserialize<UserDto>(data.GetRawText(), _json)
+            ?? throw new InvalidOperationException("Profil akun tidak dapat dibaca.");
+    }
+
+    public async Task<UserDto> ChangeOwnPasswordAsync(string currentPassword, string newPassword)
+    {
+        var data = await SendAsync("auth/password/change", HttpMethod.Patch, new
+        {
+            current_password = currentPassword,
+            new_password = newPassword,
+        });
+        var result = JsonSerializer.Deserialize<PasswordChangeDto>(data.GetRawText(), _json)
+            ?? throw new InvalidOperationException("Respons perubahan kata sandi tidak dapat dibaca.");
+        if (string.IsNullOrWhiteSpace(result.AccessToken))
+            throw new InvalidOperationException("Token sesi baru tidak diterima dari server.");
+        Token = result.AccessToken;
+        return result.User;
+    }
+
     private async Task<JsonElement> SendAsync(string route, HttpMethod method, object? body, bool includeToken = true, bool requireData = true)
     {
         using var request = new HttpRequestMessage(method, new Uri(new Uri(BaseUrl), route));
