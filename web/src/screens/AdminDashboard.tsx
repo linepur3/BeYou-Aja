@@ -4,7 +4,6 @@ import SalesScreen from "./SalesScreen";
 import ReportsScreen from "./ReportsScreen";
 import CustomersScreen from "./CustomersScreen";
 import UsersScreen from "./UsersScreen";
-import AccountSettingsScreen from "./AccountSettingsScreen";
 import Icon from "../components/Icon";
 import ProductGlyph from "../components/ProductGlyph";
 import ProductDetailScreen from "./ProductDetailScreen";
@@ -45,7 +44,7 @@ const parseIntegerInput = (value: string) => {
 
 
 export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user: AuthUser; onLogout: () => void; onUserUpdated: (user: AuthUser) => void }) {
-  const [screen, setScreen] = useState<"dashboard" | "products" | "product-detail" | "customers" | "sales" | "reports" | "users" | "account">("dashboard");
+  const [screen, setScreen] = useState<"dashboard" | "products" | "product-detail" | "customers" | "sales" | "reports" | "users">("dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarTooltip, setSidebarTooltip] = useState<{ label: string; left: number; top: number } | null>(null);
@@ -577,7 +576,6 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
           <button className={"nav-item" + (screen === "sales" ? " active" : "")} aria-label="Penjualan" onMouseEnter={(event) => showSidebarTooltip("Penjualan", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Penjualan", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("sales")} aria-current={screen === "sales" ? "page" : undefined}><Icon name="receipt" /><span>Penjualan</span>{screen === "sales" && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "reports" ? " active" : "")} aria-label="Laporan Penjualan" onMouseEnter={(event) => showSidebarTooltip("Laporan Penjualan", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Laporan Penjualan", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("reports")} aria-current={screen === "reports" ? "page" : undefined}><Icon name="chart" /><span>Laporan Penjualan</span>{screen === "reports" && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "users" ? " active" : "")} aria-label="Pengguna" onMouseEnter={(event) => showSidebarTooltip("Pengguna", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Pengguna", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("users")} aria-current={screen === "users" ? "page" : undefined}><Icon name="settings" /><span>Pengguna</span>{screen === "users" && <span className="nav-indicator" />}</button>
-          <button className={"nav-item" + (screen === "account" ? " active" : "")} aria-label="Pengaturan Akun" type="button" onClick={() => setScreen("account")} aria-current={screen === "account" ? "page" : undefined}><Icon name="settings" /><span>Pengaturan Akun</span>{screen === "account" && <span className="nav-indicator" />}</button>
         </nav>
 
         <div className="sidebar-bottom">
@@ -593,7 +591,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
       <main className="main-area" id="produk">
         <header className="topbar">
           <button className="icon-button mobile-menu-button" type="button" aria-label={menuOpen ? "Tutup menu" : "Buka menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? "close" : "menu"} size={19} /></button>
-          <div className="breadcrumbs"><span>BeYou</span><Icon name="chevron" size={14} /><strong>{screen === "dashboard" ? "Dashboard" : screen === "customers" ? "Pelanggan" : screen === "sales" ? "Penjualan" : screen === "reports" ? "Laporan Penjualan" : screen === "users" ? "Pengguna" : screen === "account" ? "Pengaturan Akun" : screen === "product-detail" ? "Detail Produk" : "Pengelolaan Produk"}</strong></div>
+          <div className="breadcrumbs"><span>BeYou</span><Icon name="chevron" size={14} /><strong>{screen === "dashboard" ? "Dashboard" : screen === "customers" ? "Pelanggan" : screen === "sales" ? "Penjualan" : screen === "reports" ? "Laporan Penjualan" : screen === "users" ? "Pengguna" : screen === "product-detail" ? "Detail Produk" : "Pengelolaan Produk"}</strong></div>
           <div className="topbar-actions">
             <span className="today-label">{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</span>
             <button className="icon-button" type="button" aria-label={screen === "customers" ? "Fokus ke pencarian pelanggan" : "Fokus ke pencarian"} onClick={() => document.getElementById(screen === "customers" ? "customer-search" : screen === "sales" ? "sales-search" : screen === "reports" ? "reports-period" : "product-search")?.focus()}><Icon name="search" size={18} /></button>
@@ -615,7 +613,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
           <button type="button" onClick={() => void reloadSales()}>Coba lagi</button>
         </div>}
 
-        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={loadingProducts} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} loading={loadingCustomers} onSave={saveCustomer} onDelete={deleteCustomers} /> : screen === "sales" ? <SalesScreen customers={customers} sales={sales} loading={loadingSales} onCancel={cancelSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "users" ? <UsersScreen currentUserId={user.id_pengguna} /> : screen === "account" ? <AccountSettingsScreen user={user} onUserUpdated={onUserUpdated} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} image={selectedProduct.gambar_url ?? undefined} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} onStockUpdated={(updatedProduct) => { setProducts((current) => current.map((item) => item.id === updatedProduct.id ? updatedProduct : item)); setProductApiError(null); notify("Stok dan riwayat produk berhasil diperbarui."); }} /> : <div className="content">
+        {screen === "dashboard" ? <DashboardScreen onOpenProducts={() => setScreen("products")} onOpenSales={() => setScreen("sales")} products={products} loadingProducts={loadingProducts} sales={sales} /> : screen === "customers" ? <CustomersScreen customers={customers} sales={sales} loading={loadingCustomers} onSave={saveCustomer} onDelete={deleteCustomers} /> : screen === "sales" ? <SalesScreen customers={customers} sales={sales} loading={loadingSales} onCancel={cancelSale} initialSelectedNo={pendingSaleNo} onInitialSelectionHandled={() => setPendingSaleNo(undefined)} /> : screen === "reports" ? <ReportsScreen sales={sales} /> : screen === "users" ? <UsersScreen currentUserId={user.id_pengguna} onUserUpdated={onUserUpdated} /> : screen === "product-detail" && selectedProduct ? <ProductDetailScreen product={selectedProduct} image={selectedProduct.gambar_url ?? undefined} sales={sales} onBack={() => setScreen("products")} onEdit={() => openEdit(selectedProduct)} onOpenSale={openSaleFromProduct} onStockUpdated={(updatedProduct) => { setProducts((current) => current.map((item) => item.id === updatedProduct.id ? updatedProduct : item)); setProductApiError(null); notify("Stok dan riwayat produk berhasil diperbarui."); }} /> : <div className="content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">KATALOG</div>
