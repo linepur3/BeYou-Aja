@@ -143,7 +143,7 @@ const changeOwnPassword = async (req, res, next) => {
       [req.authUser.id_pengguna],
     );
     if (!current || !(await verifyPassword(currentPassword, current.password_hash))) {
-      return sendAuthError(res, 401, 'CURRENT_PASSWORD_INCORRECT', 'Kata sandi saat ini tidak sesuai.');
+      return sendAuthError(res, 400, 'CURRENT_PASSWORD_INCORRECT', 'Kata sandi saat ini tidak sesuai.');
     }
     if (await verifyPassword(newPassword, current.password_hash)) {
       return sendAuthError(res, 400, 'PASSWORD_UNCHANGED', 'Kata sandi baru harus berbeda dari kata sandi saat ini.');
