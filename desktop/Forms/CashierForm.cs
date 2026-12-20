@@ -70,6 +70,9 @@ internal sealed partial class CashierForm : Form
         var header = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Color.White, Padding = new Padding(22, 13, 22, 10) };
         header.Controls.Add(new Label { Text = "BEYOU  /  KASIR", AutoSize = true, Font = new Font("Segoe UI", 18, FontStyle.Bold), ForeColor = Color.FromArgb(35, 80, 67), Location = new Point(22, 10) });
         header.Controls.Add(new Label { Text = $"{_user.Name}  ·  Kasir", Width = 320, Height = 42, ForeColor = Color.FromArgb(71, 85, 75), TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true, Anchor = AnchorStyles.Top | AnchorStyles.Right, Location = new Point(Width - 370, 15) });
+        var accountSettings = new Button { Text = "Pengaturan akun", Width = 145, Height = 34, Anchor = AnchorStyles.Top | AnchorStyles.Right, Location = new Point(Width - 535, 19), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(236, 243, 237) };
+        accountSettings.Click += (_, _) => { using var settings = new AccountSettingsForm(_api, _user); settings.ShowDialog(this); };
+        header.Controls.Add(accountSettings);
 
         var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 430, Panel1MinSize = 300, Panel2MinSize = 480, BackColor = Color.FromArgb(246, 247, 242), Padding = new Padding(12) };
         var left = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12), BackColor = Color.White };
