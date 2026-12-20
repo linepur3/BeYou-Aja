@@ -6325,7 +6325,7 @@ td {
   align-items: center;
   flex-wrap: wrap;
   gap: 7px;
-  min-width: 280px;
+  min-width: 220px;
 }
 
 .users-row-actions .outline-button,
@@ -6901,4 +6901,23 @@ table th {
   .storage-notice {
     margin-inline: 12px;
   }
+}
+
+
+/* Account editor within the Users screen */
+.users-account-modal form {
+  display: grid;
+  gap: 13px;
+}
+
+.account-helper {
+  margin: -5px 0 2px;
+  color: #65758a;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.users-account-modal .modal-footer {
+  justify-content: flex-end;
+  margin-top: 4px;
 }
