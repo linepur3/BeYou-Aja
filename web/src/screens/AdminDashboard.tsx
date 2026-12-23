@@ -17,6 +17,14 @@ import { downloadCsv } from "../utils/csv";
 import type { AuthUser } from "../api/authApi";
 
 type ProductForm = Omit<Product, "id">;
+type DashboardScreen = "dashboard" | "products" | "product-detail" | "customers" | "sales" | "reports" | "users";
+
+const getScreenFromUrl = (): DashboardScreen => {
+  const screen = new URLSearchParams(window.location.search).get("screen");
+  return ["dashboard", "products", "product-detail", "customers", "sales", "reports", "users"].includes(screen ?? "")
+    ? screen as DashboardScreen
+    : "dashboard";
+};
 
 const emptyForm: ProductForm = {
   sku: "",
@@ -45,14 +53,14 @@ const parseIntegerInput = (value: string) => {
 
 
 export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user: AuthUser; onLogout: () => void; onUserUpdated: (user: AuthUser) => void }) {
-  const [screen, setScreen] = useState<"dashboard" | "products" | "product-detail" | "customers" | "sales" | "reports" | "users">("dashboard");
+  const [screen, setScreen] = useState<DashboardScreen>(getScreenFromUrl);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarTooltip, setSidebarTooltip] = useState<{ label: string; left: number; top: number } | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productApiError, setProductApiError] = useState<string | null>(null);
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("productId"));
   const [customers, setCustomers] = useState<SaleCustomer[]>([]);
   const [loadingCustomers, setLoadingCustomers] = useState(true);
   const [customerApiError, setCustomerApiError] = useState<string | null>(null);
@@ -69,6 +77,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
   const [size, setSize] = useState("Semua ukuran");
   const [productSort, setProductSort] = useState<{ key: keyof Product; direction: "asc" | "desc" } | null>(null);
   const [page, setPage] = useState(1);
+  const [productViewMode, setProductViewMode] = useState<"list" | "grid">("list");
   const [modalOpen, setModalOpen] = useState(false);
   const [productDeleteRequest, setProductDeleteRequest] = useState<{ ids: string[]; bulk: boolean } | null>(null);
   const [productEditConfirmationOpen, setProductEditConfirmationOpen] = useState(false);
@@ -118,6 +127,24 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
   const lowStockCount = products.filter((product) => product.stok > 0 && product.stok <= 5).length;
   const outOfStockCount = products.filter((product) => product.stok === 0).length;
   const totalStock = products.reduce((total, product) => total + product.stok, 0);
+
+  useEffect(() => {
+    const syncScreenFromUrl = () => {
+      setScreen(getScreenFromUrl());
+      setSelectedProductId(new URLSearchParams(window.location.search).get("productId"));
+    };
+    window.addEventListener("popstate", syncScreenFromUrl);
+    return () => window.removeEventListener("popstate", syncScreenFromUrl);
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (screen === "dashboard") url.searchParams.delete("screen");
+    else url.searchParams.set("screen", screen);
+    if (screen === "product-detail" && selectedProductId) url.searchParams.set("productId", selectedProductId);
+    else url.searchParams.delete("productId");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [screen, selectedProductId]);
 
   const sortBy = (key: keyof Product) => {
     setProductSort((current) => ({
@@ -699,6 +726,12 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
               {(query || category !== "Semua kategori" || status !== "Semua status" || stock !== "Semua stok" || color !== "Semua warna" || size !== "Semua ukuran") && <button className="clear-filter" type="button" onClick={resetFilters}>Reset</button>}
             </div>
 
+            <div className="product-layout-toggle" role="group" aria-label="Tampilan katalog">
+              <span>Tampilan</span>
+              <button type="button" aria-pressed={productViewMode === "list"} className={productViewMode === "list" ? "active" : ""} onClick={() => setProductViewMode("list")}><Icon name="list" size={15} />Daftar</button>
+              <button type="button" aria-pressed={productViewMode === "grid"} className={productViewMode === "grid" ? "active" : ""} onClick={() => setProductViewMode("grid")}><Icon name="grid" size={15} />Grid</button>
+            </div>
+
             <div className="product-selection-toolbar product-selection-toolbar-products">
               {selectedProductIds.length > 0 ? <>
                 <span><strong>{selectedProductIds.length}</strong> produk dipilih</span>
@@ -709,7 +742,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
               </> : <span>Menampilkan <strong>{filteredProducts.length}</strong> dari {products.length} produk</span>}
             </div>
 
-            <div className="table-wrap">
+            {productViewMode === "list" ? <div className="table-wrap">
               <table>
                 <thead><tr><th><input type="checkbox" aria-label="Pilih semua produk di halaman ini" checked={allVisibleProductsSelected} disabled={visibleProducts.length === 0} onChange={() => setSelectedProductIds((current) => allVisibleProductsSelected
                   ? current.filter((id) => !visibleProducts.some((product) => product.id === id))
@@ -733,7 +766,36 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
                   {visibleProducts.length === 0 && <tr><td colSpan={9}><div className="empty-state">{loadingProducts ? <strong>Memuat produk…</strong> : <><div className="empty-icon"><Icon name="search" size={22} /></div><strong>{products.length ? "Produk tidak ditemukan" : "Belum ada produk"}</strong><p>{products.length ? "Coba ubah kata kunci atau filter pencarian." : "Tambahkan produk untuk mulai mengelola katalog."}</p>{products.length > 0 && <button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button>}</>}</div></td></tr>}
                 </tbody>
               </table>
-            </div>
+            </div> : <div className="product-grid">
+              {visibleProducts.map((product) => (
+                <article key={product.id} className={"product-grid-card" + (selectedProductIds.includes(product.id) ? " selected" : "")}>
+                  <div className="product-grid-card-top">
+                    <input type="checkbox" aria-label={"Pilih " + product.nama_produk} checked={selectedProductIds.includes(product.id)} onChange={() => setSelectedProductIds((current) => current.includes(product.id)
+                      ? current.filter((id) => id !== product.id)
+                      : [...current, product.id])} />
+                    <button className="product-grid-image" type="button" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk}>
+                      <ProductGlyph category={product.kategori} image={product.gambar_url ?? undefined} />
+                    </button>
+                    <button type="button" role="switch" aria-checked={product.is_aktif} className={"product-status-switch" + (product.is_aktif ? " is-on" : "")} onClick={() => toggleStatus(product)} aria-label={`${product.is_aktif ? "Nonaktifkan" : "Aktifkan"} ${product.nama_produk}`}><span /></button>
+                  </div>
+                  <button className="product-grid-name" type="button" onClick={() => openProductDetail(product)}>{product.nama_produk}</button>
+                  <span className="product-grid-sku">{product.sku}</span>
+                  <div className="product-grid-details">
+                    <span>{product.kategori} · {product.warna} · {product.ukuran}</span>
+                    <span className={product.stok === 0 ? "stock-empty" : product.stok <= 5 ? "stock-low" : ""}>{product.stok} unit tersedia</span>
+                  </div>
+                  <div className="product-grid-card-footer">
+                    <strong>{formatRupiah(product.harga_jual)}</strong>
+                    <div className="row-actions">
+                      <button type="button" className="row-action" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk} title="Lihat detail"><Icon name="eye" size={16} /></button>
+                      <button type="button" className="row-action" onClick={() => openEdit(product)} aria-label={"Edit " + product.nama_produk} title="Edit produk"><Icon name="edit" size={16} /></button>
+                      <button type="button" className="row-action row-action-danger" onClick={() => setProductDeleteRequest({ ids: [product.id], bulk: false })} aria-label={"Hapus " + product.nama_produk} title="Hapus produk"><Icon name="trash" size={16} /></button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+              {visibleProducts.length === 0 && <div className="empty-state">{loadingProducts ? <strong>Memuat produk…</strong> : <><div className="empty-icon"><Icon name="search" size={22} /></div><strong>{products.length ? "Produk tidak ditemukan" : "Belum ada produk"}</strong><p>{products.length ? "Coba ubah kata kunci atau filter pencarian." : "Tambahkan produk untuk mulai mengelola katalog."}</p>{products.length > 0 && <button className="text-button" type="button" onClick={resetFilters}>Hapus semua filter</button>}</>}</div>}
+            </div>}
 
             <div className="table-footer">
               <span>Menampilkan <strong>{filteredProducts.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, filteredProducts.length)}</strong> dari <strong>{filteredProducts.length}</strong> produk</span>
