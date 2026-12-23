@@ -10,6 +10,17 @@ const {
   toPublicUser,
 } = require('../auth/authUtils');
 const { sendAuthError } = require('../middlewares/authMiddleware');
+const {
+  getEmailCredentials,
+  sendPasswordResetEmail,
+} = require('../services/emailService');
+
+const RESET_TOKEN_TTL_SECONDS = 30 * 60;
+const logEmailServiceFailure = (error) => console.error('[Password reset email] Delivery failed', {
+  code: error.code ?? 'UNKNOWN',
+  responseCode: error.responseCode ?? null,
+  command: error.command ?? null,
+});
 
 const isValidUsername = (username) => {
   if (typeof username !== 'string') return false;
@@ -49,7 +60,8 @@ const login = async (req, res, next) => {
 
   try {
     const user = await dbGet(
-      `SELECT id_pengguna, username, password_hash, nama_lengkap, email, role, is_aktif, token_version
+      `SELECT id_pengguna, username, password_hash, nama_lengkap, email, role, is_aktif,
+              initial_setup_required, token_version
        FROM pengguna WHERE (username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE)`,
       [identifier.trim().toLowerCase(), identifier.trim().toLowerCase()],
     );
@@ -59,6 +71,12 @@ const login = async (req, res, next) => {
     }
 
     const publicUser = toPublicUser(user);
+    if (user.initial_setup_required) {
+      return res.json({
+        success: true,
+        data: { user: publicUser, requires_initial_setup: true },
+      });
+    }
     const token = signSessionToken(user);
     setSessionCookie(res, token);
     return res.json({
@@ -67,6 +85,155 @@ const login = async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+};
+
+const completeInitialSetup = async (req, res, next) => {
+  const { original_password, username, email, password } = req.body ?? {};
+  if (typeof original_password !== 'string' || original_password.length > 128 ||
+      !isValidUsername(username) || !isValidEmail(email) ||
+      typeof password !== 'string' || password.length < 8 || password.length > 128) {
+    return sendAuthError(res, 400, 'VALIDATION_ERROR', 'Username, email, dan kata sandi baru harus diisi dengan format yang valid.');
+  }
+
+  let transactionOpen = false;
+  try {
+    await dbRun('BEGIN IMMEDIATE');
+    transactionOpen = true;
+    const admin = await dbGet(
+      `SELECT id_pengguna, username, password_hash, nama_lengkap, email, role, is_aktif,
+              initial_setup_required, token_version
+       FROM pengguna WHERE username = 'admin' COLLATE NOCASE AND role = 'ADMIN'
+         AND initial_setup_required = 1`,
+    );
+    if (!admin || !(await verifyPassword(original_password, admin.password_hash))) {
+      await dbRun('ROLLBACK');
+      transactionOpen = false;
+      return sendAuthError(res, 401, 'INITIAL_SETUP_EXPIRED', 'Akun awal sudah disiapkan atau kata sandi awal tidak sesuai.');
+    }
+    if (await verifyPassword(password, admin.password_hash)) {
+      await dbRun('ROLLBACK');
+      transactionOpen = false;
+      return sendAuthError(res, 400, 'PASSWORD_UNCHANGED', 'Kata sandi baru harus berbeda dari kata sandi awal.');
+    }
+
+    const passwordHash = await hashPassword(password);
+    await dbRun(
+      `UPDATE pengguna
+       SET username = ?, nama_lengkap = ?, email = ?, password_hash = ?,
+           initial_setup_required = 0, token_version = token_version + 1
+       WHERE id_pengguna = ? AND initial_setup_required = 1`,
+      [username.trim().toLowerCase(), username.trim(), email.trim().toLowerCase(), passwordHash, admin.id_pengguna],
+    );
+    const updatedUser = await dbGet(
+      `SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, token_version
+       FROM pengguna WHERE id_pengguna = ?`,
+      [admin.id_pengguna],
+    );
+    await dbRun('COMMIT');
+    transactionOpen = false;
+
+    const accessToken = signSessionToken(updatedUser);
+    setSessionCookie(res, accessToken);
+    return res.json({
+      success: true,
+      data: { user: toPublicUser(updatedUser), access_token: accessToken, token_type: 'Bearer', expires_in: 28800 },
+    });
+  } catch (error) {
+    if (transactionOpen) await dbRun('ROLLBACK').catch(() => {});
+    if (isEmailConflict(error)) return sendAuthError(res, 409, 'EMAIL_TAKEN', 'Email sudah digunakan akun lain.');
+    if (isUsernameConflict(error)) return sendAuthError(res, 409, 'USERNAME_TAKEN', 'Username sudah digunakan.');
+    return next(error);
+  }
+};
+
+const requestPasswordReset = async (req, res, next) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!isValidEmail(email)) return sendAuthError(res, 400, 'INVALID_EMAIL', 'Masukkan alamat email yang valid.');
+
+  try {
+    const credentials = await getEmailCredentials();
+    if (!credentials) {
+      return sendAuthError(
+        res,
+        503,
+        'EMAIL_NOT_CONFIGURED',
+        'Layanan email belum disiapkan di server. Hubungi administrator.',
+      );
+    }
+    const user = await dbGet(
+      'SELECT id_pengguna, email FROM pengguna WHERE email = ? COLLATE NOCASE AND is_aktif = 1',
+      [email],
+    );
+    if (user) {
+      const token = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      const expiresAt = Math.floor(Date.now() / 1000) + RESET_TOKEN_TTL_SECONDS;
+      await dbRun(
+        `INSERT INTO auth_password_resets (id_pengguna, token_hash, expires_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(id_pengguna) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at`,
+        [user.id_pengguna, tokenHash, expiresAt],
+      );
+      try {
+        await sendPasswordResetEmail(user.email, token, credentials);
+      } catch (error) {
+        await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [user.id_pengguna]);
+        logEmailServiceFailure(error);
+      }
+    }
+    return res.json({
+      success: true,
+      message: 'Jika email terdaftar, tautan verifikasi untuk mengatur ulang kata sandi akan segera dikirim.',
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const resetPassword = async (req, res, next) => {
+  const token = req.body?.token;
+  const password = req.body?.password;
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token) ||
+      typeof password !== 'string' || password.length < 8 || password.length > 128) {
+    return sendAuthError(res, 400, 'VALIDATION_ERROR', 'Tautan atau kata sandi baru tidak valid.');
+  }
+
+  let transactionOpen = false;
+  try {
+    await dbRun('BEGIN IMMEDIATE');
+    transactionOpen = true;
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const reset = await dbGet(
+      `SELECT r.id_pengguna, r.expires_at, u.password_hash
+       FROM auth_password_resets r
+       JOIN pengguna u ON u.id_pengguna = r.id_pengguna
+       WHERE r.token_hash = ? AND u.is_aktif = 1`,
+      [tokenHash],
+    );
+    if (!reset || reset.expires_at <= Math.floor(Date.now() / 1000)) {
+      await dbRun('ROLLBACK');
+      transactionOpen = false;
+      return sendAuthError(res, 400, 'RESET_LINK_INVALID', 'Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru.');
+    }
+    if (await verifyPassword(password, reset.password_hash)) {
+      await dbRun('ROLLBACK');
+      transactionOpen = false;
+      return sendAuthError(res, 400, 'PASSWORD_UNCHANGED', 'Kata sandi baru harus berbeda dari kata sandi saat ini.');
+    }
+
+    const passwordHash = await hashPassword(password);
+    await dbRun(
+      'UPDATE pengguna SET password_hash = ?, token_version = token_version + 1 WHERE id_pengguna = ?',
+      [passwordHash, reset.id_pengguna],
+    );
+    await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [reset.id_pengguna]);
+    await dbRun('COMMIT');
+    transactionOpen = false;
+    return res.json({ success: true, message: 'Kata sandi berhasil diatur ulang. Silakan login dengan kata sandi baru.' });
+  } catch (error) {
+    if (transactionOpen) await dbRun('ROLLBACK').catch(() => {});
+    return next(error);
   }
 };
 
@@ -272,4 +439,18 @@ const registerUser = async (req, res, next) => {
   }
 };
 
-module.exports = { login, me, logout, listUsers, registerUser, updateUserEmail, updateOwnEmail, changeOwnPassword, adminUpdateUserPassword, updateUserStatus };
+module.exports = {
+  login,
+  completeInitialSetup,
+  requestPasswordReset,
+  resetPassword,
+  me,
+  logout,
+  listUsers,
+  registerUser,
+  updateUserEmail,
+  updateOwnEmail,
+  changeOwnPassword,
+  adminUpdateUserPassword,
+  updateUserStatus,
+};

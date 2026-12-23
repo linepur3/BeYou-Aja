@@ -6,6 +6,7 @@ import CustomersScreen from "./CustomersScreen";
 import UsersScreen from "./UsersScreen";
 import Icon from "../components/Icon";
 import ProductGlyph from "../components/ProductGlyph";
+import StatusFilter from "../components/StatusFilter";
 import ProductDetailScreen from "./ProductDetailScreen";
 import { formatRupiah } from "../utils/format";
 import { type Sale, type SaleCustomer } from "../utils/salesData";
@@ -684,12 +685,11 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
                 </select>
                 <Icon name="down" size={14} />
               </div>
-              <div className="select-wrap">
-                <select aria-label="Filter status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
-                  <option>Semua status</option><option>Aktif</option><option>Nonaktif</option>
-                </select>
-                <Icon name="down" size={14} />
-              </div>
+              <StatusFilter value={status} options={[
+                { value: "Semua status", label: "Semua status" },
+                { value: "Aktif", label: "Aktif" },
+                { value: "Nonaktif", label: "Nonaktif" },
+              ]} onChange={(value) => { setStatus(value); setPage(1); }} />
               <div className="select-wrap">
                 <select aria-label="Filter stok" value={stock} onChange={(event) => { setStock(event.target.value); setPage(1); }}>
                   <option>Semua stok</option><option>Stok tersedia</option><option>Stok menipis</option><option>Stok habis</option>

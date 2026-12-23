@@ -10,6 +10,9 @@ router.use((_req, res, next) => {
 });
 
 router.post('/login', authController.login);
+router.post('/initial-setup', authController.completeInitialSetup);
+router.post('/password/reset/request', authController.requestPasswordReset);
+router.post('/password/reset', authController.resetPassword);
 router.get('/me', requireAuth, authController.me);
 router.patch('/email', requireAuth, authController.updateOwnEmail);
 router.patch('/password/change', requireAuth, authController.changeOwnPassword);

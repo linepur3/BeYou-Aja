@@ -235,7 +235,7 @@ export default function CustomersScreen({
           <div>
             <h2>Daftar pelanggan</h2>
             <p>
-              Nama wajib diisi; nomor telepon dan alamat bersifat opsional.
+              Nama wajib diisi, nomor telepon dan alamat bersifat opsional.
             </p>
           </div>
 

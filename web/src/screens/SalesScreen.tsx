@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatSaleDate, rupiah, saleTotal, type Sale } from "../utils/salesData";
+import StatusFilter from "../components/StatusFilter";
 
 type Props = {
   sales: Sale[];
@@ -67,7 +68,12 @@ export default function SalesScreen({ sales, loading, customers, onCancel, initi
         <article className="summary-card"><div className="summary-top"><span>Omzet tercatat</span></div><div className="summary-value">{rupiah(finished.reduce((sum, sale) => sum + saleTotal(sale), 0))}</div></article>
       </section>
       <section className="sales-table-card">
-        <div className="sales-toolbar"><label className="sales-search"><input aria-label="Cari transaksi" placeholder="Cari no. transaksi atau pelanggan" value={query} onChange={(event) => setQuery(event.target.value)} /></label><label className="sales-filter"><span>Status</span><select value={filter} onChange={(event) => setFilter(event.target.value)}><option>Semua status</option><option>Tertunda</option><option>Selesai</option><option>Dibatalkan</option></select></label></div>
+        <div className="sales-toolbar"><label className="sales-search"><input aria-label="Cari transaksi" placeholder="Cari no. transaksi atau pelanggan" value={query} onChange={(event) => setQuery(event.target.value)} /></label><StatusFilter value={filter} options={[
+          { value: "Semua status", label: "Semua status" },
+          { value: "Tertunda", label: "Tertunda" },
+          { value: "Selesai", label: "Selesai" },
+          { value: "Dibatalkan", label: "Dibatalkan" },
+        ]} onChange={setFilter} /></div>
         {loading ? <div className="empty-state">Memuat riwayat transaksi…</div> : visible.length === 0 ? <div className="empty-state"><strong>Belum ada transaksi</strong><p>Transaksi resmi dari kasir akan muncul di sini.</p></div> : <div className="table-wrap"><table className="sales-table"><thead><tr><th>NO. TRANSAKSI</th><th>TANGGAL</th><th>PELANGGAN</th><th>QTY</th><th>TOTAL</th><th>METODE</th><th>STATUS</th></tr></thead><tbody>{visible.map((sale) => <tr key={sale.no}><td><button className="text-button" type="button" onClick={() => open(sale.no)}>{sale.no}</button></td><td>{formatSaleDate(sale.date)}</td><td>{customers.find((customer) => customer.id === sale.customerId)?.name ?? "Tanpa pelanggan"}</td><td>{sale.lines.reduce((sum, line) => sum + line.qty, 0)}</td><td className="price-cell">{rupiah(saleTotal(sale))}</td><td>{sale.method}</td><td><span className={`sales-status ${sale.status === "Selesai" ? "done" : sale.status === "Dibatalkan" ? "void" : "pending"}`}><span />{sale.status}</span></td></tr>)}</tbody></table></div>}
       </section>
     </>}

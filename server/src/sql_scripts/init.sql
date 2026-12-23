@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS pengguna (
     email TEXT COLLATE NOCASE,
     role TEXT NOT NULL CHECK (role IN ('ADMIN', 'SPG', 'KASIR')),
     is_aktif INTEGER NOT NULL DEFAULT 1 CHECK (is_aktif IN (0, 1)),
+    initial_setup_required INTEGER NOT NULL DEFAULT 0 CHECK (initial_setup_required IN (0, 1)),
     token_version INTEGER NOT NULL DEFAULT 0,
     dibuat_pada TEXT NOT NULL DEFAULT (datetime('now'))
 );

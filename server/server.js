@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
 const ensureLocalJwtSecret = () => {
   const secretPath = path.resolve(__dirname, '.local-auth-secret');
@@ -73,6 +74,9 @@ app.get('/', (req, res) => {
     endpoints: {
       'GET    /api/health': 'Periksa server dan database',
       'POST   /api/auth/login': 'Login pengguna',
+      'POST   /api/auth/initial-setup': 'Selesaikan setup Admin awal satu kali',
+      'POST   /api/auth/password/reset/request': 'Kirim tautan reset kata sandi melalui email',
+      'POST   /api/auth/password/reset': 'Atur ulang kata sandi dengan token email',
       'PATCH  /api/auth/email': 'Ubah email pemulihan akun yang sedang login',
       'PATCH  /api/auth/password/change': 'Ubah kata sandi akun yang sedang login',
       'GET    /api/auth/me': 'Informasi sesi aktif',

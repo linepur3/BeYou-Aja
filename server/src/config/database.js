@@ -102,31 +102,50 @@ const migrateUserEmailSchema = async () => {
   if (columns.length && !columns.some((column) => column.name === 'email')) {
     await run('ALTER TABLE pengguna ADD COLUMN email TEXT COLLATE NOCASE');
   }
+  if (columns.length && !columns.some((column) => column.name === 'initial_setup_required')) {
+    await run('ALTER TABLE pengguna ADD COLUMN initial_setup_required INTEGER NOT NULL DEFAULT 0');
+  }
   await run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_pengguna_email_unique
     ON pengguna(email COLLATE NOCASE) WHERE email IS NOT NULL AND length(trim(email)) > 0`);
 };
 
 const seedLocalAdmin = async () => {
-  if (process.env.NODE_ENV === 'production') return;
-
   const existing = await get(
-    'SELECT id_pengguna, username, password_hash FROM pengguna WHERE username = ?',
+    'SELECT id_pengguna, username, password_hash, email FROM pengguna WHERE username = ?',
     ['admin'],
   );
+  if (process.env.NODE_ENV === 'production') {
+    if (existing && !existing.email && await verifyPassword('admin12345', existing.password_hash)) {
+      await run(
+        'UPDATE pengguna SET initial_setup_required = 1 WHERE id_pengguna = ?',
+        [existing.id_pengguna],
+      );
+    }
+    return;
+  }
+
   if (existing) {
+    const hadPlaceholderEmail = existing.email === 'admin@beyou.local';
     // Remove the placeholder email from the previous local seed; it is not a real recovery address.
     await run(
       "UPDATE pengguna SET email = NULL WHERE id_pengguna = ? AND email = 'admin@beyou.local'",
       [existing.id_pengguna],
     );
+    let passwordHash = existing.password_hash;
     // Upgrade only the known old development default; never overwrite a customized password.
     if (await verifyPassword('Admin12345', existing.password_hash)) {
-      const updatedHash = await hashPassword('admin12345');
+      passwordHash = await hashPassword('admin12345');
       await run(
         'UPDATE pengguna SET password_hash = ?, token_version = token_version + 1 WHERE id_pengguna = ?',
-        [updatedHash, existing.id_pengguna],
+        [passwordHash, existing.id_pengguna],
       );
       console.log('Kata sandi Admin development lama diperbarui ke admin12345.');
+    }
+    if ((!existing.email || hadPlaceholderEmail) && await verifyPassword('admin12345', passwordHash)) {
+      await run(
+        'UPDATE pengguna SET initial_setup_required = 1 WHERE id_pengguna = ?',
+        [existing.id_pengguna],
+      );
     }
     return;
   }
@@ -136,8 +155,9 @@ const seedLocalAdmin = async () => {
 
   const passwordHash = await hashPassword('admin12345');
   await run(
-    `INSERT INTO pengguna (id_pengguna, username, password_hash, nama_lengkap, email, role)
-     VALUES (?, ?, ?, ?, NULL, 'ADMIN')`,
+    `INSERT INTO pengguna (
+       id_pengguna, username, password_hash, nama_lengkap, email, role, initial_setup_required
+     ) VALUES (?, ?, ?, ?, NULL, 'ADMIN', 1)`,
     [crypto.randomUUID(), 'admin', passwordHash, 'Admin'],
   );
   console.log('Akun Admin development dibuat: admin / admin12345. Ganti sebelum penggunaan nyata.');

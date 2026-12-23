@@ -12,6 +12,10 @@ export type AuthUser = {
 };
 
 type ApiResponse<T> = { success: true; data: T };
+type LoginResponse = {
+  user: AuthUser;
+  requires_initial_setup?: boolean;
+};
 
 export const getCurrentUser = async (): Promise<AuthUser | null> => {
   try {
@@ -23,12 +27,33 @@ export const getCurrentUser = async (): Promise<AuthUser | null> => {
   }
 };
 
-export const login = async (identifier: string, password: string): Promise<AuthUser> => {
-  const response = await request<ApiResponse<{ user: AuthUser }>>('/auth/login', {
+export const login = async (identifier: string, password: string): Promise<LoginResponse> => {
+  const response = await request<ApiResponse<LoginResponse>>('/auth/login', {
     method: 'POST',
     data: { identifier, password },
   });
+  return response.data;
+};
+
+export const completeInitialSetup = async (
+  original_password: string,
+  username: string,
+  email: string,
+  password: string,
+): Promise<AuthUser> => {
+  const response = await request<ApiResponse<{ user: AuthUser }>>('/auth/initial-setup', {
+    method: 'POST',
+    data: { original_password, username, email, password },
+  });
   return response.data.user;
+};
+
+export const requestPasswordReset = async (email: string): Promise<void> => {
+  await request('/auth/password/reset/request', { method: 'POST', data: { email } });
+};
+
+export const resetPassword = async (token: string, password: string): Promise<void> => {
+  await request('/auth/password/reset', { method: 'POST', data: { token, password } });
 };
 
 export const updateOwnEmail = async (email: string): Promise<AuthUser> => {
