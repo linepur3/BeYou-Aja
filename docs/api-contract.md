@@ -516,7 +516,10 @@ Endpoint auth dan pengguna:
 
 | Method | Endpoint | Akses | Perilaku |
 |---|---|---|---|
-| POST | `/api/auth/login` | Publik | Memverifikasi nama pengguna atau email bersama password, memasang cookie sesi, dan mengembalikan data user serta `access_token`; identifier yang tidak dikenal memberi `401 USER_NOT_REGISTERED`, password salah `401 INVALID_PASSWORD` |
+| POST | `/api/auth/login` | Publik | Memverifikasi nama pengguna atau email bersama password; akun Admin awal mengembalikan `requires_initial_setup: true` tanpa sesi hingga setup selesai |
+| POST | `/api/auth/initial-setup` | Publik, sekali saja | Memverifikasi password Admin awal dan menetapkan username, email pemulihan, dan password baru; kemudian memasang sesi |
+| POST | `/api/auth/password/reset/request` | Publik | Mengirim tautan reset melalui Gmail untuk email terdaftar; respons tidak membocorkan keberadaan email |
+| POST | `/api/auth/password/reset` | Publik | Mengganti password menggunakan token reset yang valid dan belum kedaluwarsa |
 | GET | `/api/auth/me` | Sesi aktif | Mengembalikan user dari sesi saat ini |
 | POST | `/api/auth/logout` | Sesi aktif | Mencabut versi token akun saat ini dan menghapus cookie sesi |
 | PATCH | `/api/auth/email` | Sesi aktif | Mengatur atau memperbarui email pemulihan akun sendiri |
@@ -529,9 +532,9 @@ Endpoint auth dan pengguna:
 
 Akun yang sudah tidak digunakan sebaiknya dinonaktifkan, bukan dihapus permanen, agar relasi transaksi dan audit tetap tersimpan. Admin tidak dapat menonaktifkan akunnya sendiri atau Admin aktif terakhir.
 
-Nama pengguna dipakai sebagai login sekaligus nama tampilan, unik, maksimal 100 karakter, dan menerima spasi maupun simbol yang dapat dicetak. Email pemulihan harus unik dan juga bisa dipakai untuk login. Email yang tersimpan belum diverifikasi dan tidak digunakan untuk mengirim tautan reset otomatis. Bila pengguna lupa kata sandi, Admin lain dapat menetapkan kata sandi sementara melalui endpoint Admin; pengguna kemudian login dan menggantinya sendiri. Form Web mengirim satu nama pengguna; backend memakai nilai yang sama sebagai `nama_lengkap`.
+Nama pengguna dipakai sebagai login sekaligus nama tampilan, unik, maksimal 100 karakter, dan menerima spasi maupun simbol yang dapat dicetak. Email pemulihan harus unik dan juga bisa dipakai untuk login. Akun Admin seed lokal wajib menyelesaikan setup pertama kali dengan username, email, dan password baru sebelum dapat masuk ke workspace. Pengiriman email reset dikonfigurasi melalui `GMAIL_APP_PASSWORD` di `server/.env`; email Admin paling awal digunakan sebagai alamat pengirim. Tautan reset dikirim ke email pemulihan tiap pengguna, disimpan dalam bentuk hash, berlaku 30 menit, hanya dapat digunakan sekali, dan perubahan password mencabut sesi lama.
 
-Response `POST /api/auth/login`:
+Response login biasa `POST /api/auth/login`:
 
 ~~~json
 {
@@ -551,9 +554,13 @@ Response `POST /api/auth/login`:
 }
 ~~~
 
-Pada development lokal, server membuat secret JWT acak yang bertahan di file lokal `.local-auth-secret` dan membuat akun Admin development jika tabel pengguna masih kosong. Kredensial awal adalah `admin / admin12345`; ganti segera melalui menu Pengguna > Atur akun pada Web Admin. Jika database lama masih menggunakan password default `Admin12345`, server memperbaruinya satu kali ke `admin12345`; password yang pernah dikustomisasi tidak ditimpa. Seed default tidak dijalankan saat `NODE_ENV=production`. Admin membuat akun berikutnya melalui `POST /api/pengguna`. Secret lokal dan database tidak boleh dimasukkan ke repository. Tanpa cookie/token, endpoint protected merespons `401`; role yang tidak berwenang mendapat `403`.
+Permintaan setup awal mengirim `{ "original_password": "admin12345", "username": "admin-baru", "email": "admin@example.com", "password": "kata-sandi-baru" }`. Permintaan reset email menerima `{ "email": "admin@example.com" }`, sedangkan tautan email membuka web dengan `reset_token` dan formulir mengirim `{ "token": "...", "password": "kata-sandi-baru" }`.
 
-Error login: identifier belum terdaftar `401 USER_NOT_REGISTERED`; password salah `401 INVALID_PASSWORD`; akun nonaktif `403 USER_INACTIVE`. Sesi invalid `401`; role tidak sesuai `403`; username duplikat `409 USERNAME_TAKEN`.
+Untuk mengaktifkan reset email, isi `GMAIL_APP_PASSWORD` di `server/.env` dengan App Password 16 karakter milik email Admin paling awal. App Password bukan kata sandi login Gmail dan memerlukan Verifikasi 2 Langkah pada akun Google. Jangan commit file `.env` atau kredensialnya.
+
+Pada development lokal, server membuat secret JWT acak yang bertahan di file lokal `.local-auth-secret` dan membuat akun Admin development jika tabel pengguna masih kosong. Kredensial awal adalah `admin / admin12345`; login pertama mengharuskan setup akun satu kali. Jika database lama masih menggunakan password default `Admin12345`, server memperbaruinya satu kali ke `admin12345`; password yang pernah dikustomisasi tidak ditimpa. Seed default tidak dijalankan saat `NODE_ENV=production`. Admin membuat akun berikutnya melalui `POST /api/pengguna`. Secret lokal dan database tidak boleh dimasukkan ke repository. Tanpa cookie/token, endpoint protected merespons `401`; role yang tidak berwenang mendapat `403`.
+
+Error login: identifier atau password salah, termasuk akun nonaktif, menghasilkan `401 INVALID_CREDENTIALS`. Setup awal dapat menghasilkan `401 INITIAL_SETUP_EXPIRED`, username/email duplikat `409`, dan layanan reset yang belum dikonfigurasi menghasilkan `503 EMAIL_NOT_CONFIGURED`. Kegagalan pengiriman tautan reset dicatat di log server, tetapi respons tetap umum agar tidak mengungkap apakah email terdaftar. Token reset invalid atau kedaluwarsa menghasilkan `400 RESET_LINK_INVALID`; sesi invalid `401`; role tidak sesuai `403`.
 
 ---
 Kontrak Modul Produk/Pelanggan/Penjualan tetap merujuk snapshot yang disebutkan di bagian status. Jalankan serta catat pemeriksaan setiap kali perilaku endpoint berubah.
@@ -565,19 +572,22 @@ SPG membuat dan mengubah draft miliknya pada status `DRAFT`. Pengiriman mengubah
 | Metode | Endpoint | Akses | Fungsi |
 |---|---|---|---|
 | GET | `/api/pesanan-sementara` | ADMIN, SPG (milik sendiri), KASIR (antrean/yang diproses) | Daftar draft |
-| POST | `/api/pesanan-sementara` | SPG, ADMIN | Membuat draft kosong atau draft berisi `items` |
+| POST | `/api/pesanan-sementara` | SPG, ADMIN | Membuat draft kosong atau draft berisi `items`; wajib menyertakan `id_pelanggan` |
 | GET | `/api/pesanan-sementara/:id` | ADMIN, pemilik SPG, KASIR sesuai klaim | Detail draft dan item |
 | PUT | `/api/pesanan-sementara/:id` | SPG pemilik, ADMIN | Mengubah pelanggan/catatan saat DRAFT |
 | POST | `/api/pesanan-sementara/:id/items` | SPG pemilik, ADMIN | Menambah atau menaikkan jumlah produk |
 | PUT/DELETE | `/api/pesanan-sementara/:id/items/:detailId` | SPG pemilik, ADMIN | Mengubah jumlah atau menghapus item saat DRAFT |
 | PUT | `/api/pesanan-sementara/:id/kirim` | SPG pemilik, ADMIN | Kirim draft ke antrean kasir |
-| DELETE | `/api/pesanan-sementara/:id` | SPG pemilik, ADMIN | Hapus draft DRAFT atau DIBATALKAN; draft antrean atau yang sudah menjadi transaksi tidak dapat dihapus |
+| DELETE | `/api/pesanan-sementara/:id` | SPG pemilik, ADMIN | SPG dapat menghapus draft DRAFT, MENUNGGU_KASIR, DIPROSES_KASIR, atau DIBATALKAN; ADMIN dapat menghapus DRAFT atau DIBATALKAN. Draft DIKONVERSI yang sudah menjadi penjualan tidak dapat dihapus |
 | PUT | `/api/pesanan-sementara/:id/klaim` | KASIR | Klaim atomik dari antrean |
 | GET | `/api/pesanan-sementara/:id/validasi` | ADMIN, KASIR | Bandingkan harga draft dengan harga terkini dan periksa stok |
 | PUT | `/api/pesanan-sementara/:id/batal` | SPG (DRAFT milik sendiri), KASIR (klaim sendiri), ADMIN | Batalkan draft yang memenuhi status akses |
 | POST | `/api/pesanan-sementara/:id/checkout` | KASIR pemilik klaim | Validasi ulang, pembayaran Tunai/QRIS/Debit, transaksi resmi |
 
 Checkout meminta `{ "metode_bayar": "Tunai", "jumlah_bayar": 200000, "total_disetujui": 170000 }`. Harga yang berubah hanya dapat diteruskan setelah total terbaru disetujui pelanggan; nilai yang disetujui harus sama dengan hasil validasi terakhir. Jika stok berubah atau tidak cukup, checkout gagal tanpa membuat penjualan atau memotong sebagian stok. Tunai dapat memiliki kembalian; QRIS dan Debit harus dibayar pas.
+
+Pembuatan draft menolak pelanggan yang kosong dengan `400 CUSTOMER_REQUIRED`. Pelanggan tidak dapat dihapus dari draft; draft lama yang belum memiliki pelanggan harus diperbarui dengan pelanggan sebelum dapat dikirim ke Kasir.
+Item pada detail draft turut mengembalikan `gambar_url` produk bila tersedia agar aplikasi mobile dan Desktop Kasir dapat menampilkan thumbnail.
 
 ## 13. Persediaan dan riwayat stok
 

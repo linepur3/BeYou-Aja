@@ -70,9 +70,13 @@ Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada d
 | `email` | TEXT | Opsional untuk akun lama; unik tanpa membedakan huruf besar/kecil bila diisi |
 | `role` | TEXT | Wajib: `ADMIN`, `SPG`, atau `KASIR` |
 | `is_aktif` | INTEGER | 1 aktif atau 0 nonaktif; default 1 |
+| `initial_setup_required` | INTEGER | 1 jika akun Admin seed wajib menyelesaikan setup pertama; selain itu 0 |
 | `token_version` | INTEGER | Versi sesi JWT untuk pencabutan token saat logout; default 0 |
 | `dibuat_pada` | TEXT | Waktu pembuatan otomatis dari SQLite |
 
+## Konfigurasi Email
+
+Pengiriman email reset menggunakan `GMAIL_APP_PASSWORD` dari `server/.env`, dengan email Admin paling awal sebagai pengirim. Database lama mungkin masih memiliki tabel `email_service_config`; tabel tersebut tidak lagi digunakan atau dimigrasikan oleh aplikasi, dan tidak dihapus otomatis.
 
 ## Riwayat Stok
 
