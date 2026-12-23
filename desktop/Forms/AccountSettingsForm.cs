@@ -10,9 +10,12 @@ internal sealed class AccountSettingsForm : Form
     private readonly ApiClient _api;
     private readonly UserDto _user;
     private readonly TextBox _email = new() { Width = 420 };
-    private readonly TextBox _currentPassword = new() { Width = 420, UseSystemPasswordChar = true };
-    private readonly TextBox _newPassword = new() { Width = 420, UseSystemPasswordChar = true };
-    private readonly TextBox _confirmPassword = new() { Width = 420, UseSystemPasswordChar = true };
+    private readonly TextBox _currentPassword = new() { Width = 380, UseSystemPasswordChar = true };
+    private readonly TextBox _newPassword = new() { Width = 380, UseSystemPasswordChar = true };
+    private readonly TextBox _confirmPassword = new() { Width = 380, UseSystemPasswordChar = true };
+    private readonly Button _toggleCurrentPassword = new() { Text = "\uD83D\uDC41", Width = 38, Height = 26, AccessibleName = "Lihat password saat ini" };
+    private readonly Button _toggleNewPassword = new() { Text = "\uD83D\uDC41", Width = 38, Height = 26, AccessibleName = "Lihat password baru" };
+    private readonly Button _toggleConfirmPassword = new() { Text = "\uD83D\uDC41", Width = 38, Height = 26, AccessibleName = "Lihat konfirmasi password" };
     private readonly Label _message = new() { AutoSize = false, Width = 275, Height = 42, ForeColor = Color.Firebrick };
     private readonly Button _saveEmail = new() { Text = "Simpan email", Width = 140, Height = 36 };
     private readonly Button _savePassword = new() { Text = "Ubah kata sandi", Width = 160, Height = 36 };
@@ -40,7 +43,7 @@ internal sealed class AccountSettingsForm : Form
         _email.Text = user.Email ?? "";
         _email.PlaceholderText = "nama@email.com";
         Controls.Add(_email);
-        var emailHint = new Label { Text = "Email disimpan sebagai informasi kontak pemulihan. Aplikasi tidak mengirim email reset otomatis.", Location = new Point(30, 198), Size = new Size(450, 40), ForeColor = Color.DimGray };
+        var emailHint = new Label { Text = "Email ini digunakan untuk menerima tautan verifikasi reset kata sandi.", Location = new Point(30, 198), Size = new Size(450, 40), ForeColor = Color.DimGray };
         Controls.Add(emailHint);
         _saveEmail.Location = new Point(30, 242);
         _saveEmail.Click += async (_, _) => await SaveEmailAsync();
@@ -49,13 +52,22 @@ internal sealed class AccountSettingsForm : Form
         AddSection("UBAH KATA SANDI", 300);
         AddFieldLabel("Kata sandi saat ini", 342);
         _currentPassword.Location = new Point(30, 366);
+        _toggleCurrentPassword.Location = new Point(414, 365);
+        ConfigurePasswordVisibility(_currentPassword, _toggleCurrentPassword, "password saat ini");
         Controls.Add(_currentPassword);
+        Controls.Add(_toggleCurrentPassword);
         AddFieldLabel("Kata sandi baru (8–128 karakter)", 402);
         _newPassword.Location = new Point(30, 426);
+        _toggleNewPassword.Location = new Point(414, 425);
+        ConfigurePasswordVisibility(_newPassword, _toggleNewPassword, "password baru");
         Controls.Add(_newPassword);
+        Controls.Add(_toggleNewPassword);
         AddFieldLabel("Konfirmasi kata sandi baru", 462);
         _confirmPassword.Location = new Point(30, 486);
+        _toggleConfirmPassword.Location = new Point(414, 485);
+        ConfigurePasswordVisibility(_confirmPassword, _toggleConfirmPassword, "konfirmasi password");
         Controls.Add(_confirmPassword);
+        Controls.Add(_toggleConfirmPassword);
 
         _savePassword.Location = new Point(30, 526);
         _savePassword.Click += async (_, _) => await SavePasswordAsync();
@@ -72,6 +84,17 @@ internal sealed class AccountSettingsForm : Form
     private void AddFieldLabel(string text, int top)
     {
         Controls.Add(new Label { Text = text, AutoSize = true, ForeColor = Color.FromArgb(55, 65, 60), Location = new Point(30, top) });
+    }
+
+    private static void ConfigurePasswordVisibility(TextBox textBox, Button button, string fieldName)
+    {
+        button.Click += (_, _) =>
+        {
+            textBox.UseSystemPasswordChar = !textBox.UseSystemPasswordChar;
+            button.AccessibleName = textBox.UseSystemPasswordChar
+                ? $"Lihat {fieldName}"
+                : $"Sembunyikan {fieldName}";
+        };
     }
 
     private async Task SaveEmailAsync()

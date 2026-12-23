@@ -9,7 +9,7 @@ internal sealed class LoginForm : Form
     private readonly ApiClient _api = new();
     private readonly TextBox _username = new() { PlaceholderText = "Username atau email", Width = 300 };
     private readonly TextBox _password = new() { PlaceholderText = "Kata sandi", UseSystemPasswordChar = true, Width = 300 };
-    private readonly Button _togglePassword = new() { Text = "Lihat", Width = 66, Height = 30 };
+    private readonly Button _togglePassword = new() { Text = "\uD83D\uDC41", Width = 66, Height = 30, AccessibleName = "Lihat password" };
     private readonly Label _message = new() { ForeColor = Color.Firebrick, AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
     private readonly Button _login = new() { Text = "Masuk ke aplikasi kasir", Width = 300, Height = 42 };
 
@@ -26,7 +26,11 @@ internal sealed class LoginForm : Form
         _username.Dock = DockStyle.Fill; _username.Margin = new Padding(0, 2, 0, 4);
         _password.Dock = DockStyle.Fill; _password.Margin = new Padding(0, 2, 0, 4);
         _togglePassword.Dock = DockStyle.Fill; _togglePassword.Margin = new Padding(5, 2, 0, 4);
-        _togglePassword.Click += (_, _) => { _password.UseSystemPasswordChar = !_password.UseSystemPasswordChar; _togglePassword.Text = _password.UseSystemPasswordChar ? "Lihat" : "Sembunyikan"; };
+        _togglePassword.Click += (_, _) =>
+        {
+            _password.UseSystemPasswordChar = !_password.UseSystemPasswordChar;
+            _togglePassword.AccessibleName = _password.UseSystemPasswordChar ? "Lihat password" : "Sembunyikan password";
+        };
         _login.Dock = DockStyle.Fill; _login.Margin = new Padding(0, 4, 0, 6); _login.BackColor = Color.FromArgb(35, 80, 67); _login.ForeColor = Color.White; _login.FlatStyle = FlatStyle.Flat;
         layout.Controls.Add(title, 0, 0); layout.SetColumnSpan(title, 2); layout.Controls.Add(usernameLabel, 0, 1); layout.SetColumnSpan(usernameLabel, 2); layout.Controls.Add(_username, 0, 2); layout.SetColumnSpan(_username, 2); layout.Controls.Add(passwordLabel, 0, 3); layout.SetColumnSpan(passwordLabel, 2); layout.Controls.Add(_password, 0, 4); layout.Controls.Add(_togglePassword, 1, 4); layout.Controls.Add(_login, 0, 5); layout.SetColumnSpan(_login, 2); layout.Controls.Add(_message, 0, 6); layout.SetColumnSpan(_message, 2);
         _login.Click += async (_, _) => await DoLoginAsync(); _password.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await DoLoginAsync(); } };

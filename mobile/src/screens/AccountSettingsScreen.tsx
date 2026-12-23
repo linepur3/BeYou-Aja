@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import type { User } from '../api';
 import { changeOwnPassword, updateOwnEmail } from '../api';
+import PasswordVisibilityIcon from '../components/PasswordVisibilityIcon';
 
-type Props = { user: User; onUserUpdated: (user: User) => void };
+type Props = { user: User; loading: boolean; onReload: () => void; onUserUpdated: (user: User) => void };
 
-export default function AccountSettingsScreen({ user, onUserUpdated }: Props) {
+export default function AccountSettingsScreen({ user, loading, onReload, onUserUpdated }: Props) {
   const [email, setEmail] = useState(user.email ?? '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [visiblePasswords, setVisiblePasswords] = useState({ current: false, new: false, confirm: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -36,20 +38,53 @@ export default function AccountSettingsScreen({ user, onUserUpdated }: Props) {
     finally { setBusy(false); }
   };
 
-  const field = (label: string, value: string, onChangeText: (value: string) => void, secureTextEntry = false, keyboardType: 'default' | 'email-address' = 'default') => (
+  const field = (
+    label: string,
+    value: string,
+    onChangeText: (value: string) => void,
+    secureTextEntry = false,
+    keyboardType: 'default' | 'email-address' = 'default',
+    visible = false,
+    onToggle?: () => void,
+  ) => (
     <View style={{ marginBottom: 14 }}>
       <Text style={{ color: '#3b483e', fontWeight: '700', fontSize: 13, marginBottom: 7 }}>{label}</Text>
-      <TextInput value={value} onChangeText={onChangeText} secureTextEntry={secureTextEntry} keyboardType={keyboardType} autoCapitalize={secureTextEntry || keyboardType === 'email-address' ? 'none' : 'sentences'} autoCorrect={false} maxLength={secureTextEntry ? 128 : 254} style={{ minHeight: 46, borderWidth: 1, borderColor: '#dfe3d8', borderRadius: 10, paddingHorizontal: 12, color: '#202820', backgroundColor: '#fff' }} />
+      <View style={secureTextEntry ? { position: 'relative', justifyContent: 'center' } : undefined}>
+        <TextInput
+          accessibilityLabel={label}
+          value={value}
+          onChangeText={onChangeText}
+          secureTextEntry={secureTextEntry && !visible}
+          keyboardType={keyboardType}
+          autoCapitalize={secureTextEntry || keyboardType === 'email-address' ? 'none' : 'sentences'}
+          autoCorrect={false}
+          maxLength={secureTextEntry ? 128 : 254}
+          style={{ minHeight: 46, borderWidth: 1, borderColor: '#dfe3d8', borderRadius: 10, paddingHorizontal: 12, paddingRight: secureTextEntry ? 52 : 12, color: '#202820', backgroundColor: '#fff' }}
+        />
+        {secureTextEntry && onToggle && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={visible ? 'Sembunyikan password' : 'Lihat password'}
+            onPress={onToggle}
+            style={{ position: 'absolute', right: 4, width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <PasswordVisibilityIcon hidden={visible} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 28 }}>
+    <ScrollView
+      contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 28 }}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={onReload} tintColor="#245c50" />}
+    >
       <Text style={{ color: '#202820', fontSize: 23, fontWeight: '700', marginBottom: 4 }}>Pengaturan Akun</Text>
       <Text style={{ color: '#79827c', fontSize: 13, marginBottom: 18 }}>{user.nama_lengkap} · {user.username}</Text>
       <View style={{ padding: 16, borderRadius: 14, borderWidth: 1, borderColor: '#e6e8df', backgroundColor: '#fff', marginBottom: 15 }}>
         <Text style={{ fontSize: 17, color: '#202820', fontWeight: '700', marginBottom: 6 }}>Email pemulihan</Text>
-        <Text style={{ color: '#79827c', fontSize: 12, lineHeight: 18, marginBottom: 14 }}>Alamat ini disimpan sebagai kontak pemulihan akun. Aplikasi tidak mengirim tautan reset otomatis.</Text>
+        <Text style={{ color: '#79827c', fontSize: 12, lineHeight: 18, marginBottom: 14 }}>Email ini digunakan untuk menerima tautan verifikasi saat Anda meminta reset kata sandi.</Text>
         {field('Email', email, setEmail, false, 'email-address')}
         <Pressable disabled={busy} onPress={() => void saveEmail()} style={{ backgroundColor: '#245c50', borderRadius: 10, paddingVertical: 12, alignItems: 'center', opacity: busy ? 0.6 : 1 }}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Menyimpan…' : 'Simpan email'}</Text>
@@ -58,9 +93,9 @@ export default function AccountSettingsScreen({ user, onUserUpdated }: Props) {
       <View style={{ padding: 16, borderRadius: 14, borderWidth: 1, borderColor: '#e6e8df', backgroundColor: '#fff' }}>
         <Text style={{ fontSize: 17, color: '#202820', fontWeight: '700', marginBottom: 6 }}>Ubah kata sandi</Text>
         <Text style={{ color: '#79827c', fontSize: 12, lineHeight: 18, marginBottom: 14 }}>Kata sandi baru harus terdiri dari 8–128 karakter.</Text>
-        {field('Kata sandi saat ini', currentPassword, setCurrentPassword, true)}
-        {field('Kata sandi baru', newPassword, setNewPassword, true)}
-        {field('Konfirmasi kata sandi baru', confirmPassword, setConfirmPassword, true)}
+        {field('Kata sandi saat ini', currentPassword, setCurrentPassword, true, 'default', visiblePasswords.current, () => setVisiblePasswords((current) => ({ ...current, current: !current.current })))}
+        {field('Kata sandi baru', newPassword, setNewPassword, true, 'default', visiblePasswords.new, () => setVisiblePasswords((current) => ({ ...current, new: !current.new })))}
+        {field('Konfirmasi kata sandi baru', confirmPassword, setConfirmPassword, true, 'default', visiblePasswords.confirm, () => setVisiblePasswords((current) => ({ ...current, confirm: !current.confirm })))}
         <Pressable disabled={busy} onPress={() => void savePassword()} style={{ backgroundColor: '#245c50', borderRadius: 10, paddingVertical: 12, alignItems: 'center', opacity: busy ? 0.6 : 1 }}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Memperbarui…' : 'Ubah kata sandi'}</Text>
         </Pressable>

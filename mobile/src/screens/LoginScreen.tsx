@@ -2,6 +2,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, Text,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
 import AppButton from '../components/AppButton';
+import PasswordVisibilityIcon from '../components/PasswordVisibilityIcon';
 import { styles } from '../theme/styles';
 
 type LoginScreenProps = {
@@ -60,7 +61,7 @@ export default function LoginScreen({
                 onSubmitEditing={onSubmit}
               />
               <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? 'Sembunyikan password' : 'Lihat password'} onPress={() => setShowPassword((shown) => !shown)} style={styles.passwordVisibilityButton}>
-                <Text style={styles.passwordVisibilityText}>{showPassword ? 'Sembunyikan' : 'Lihat'}</Text>
+                <PasswordVisibilityIcon hidden={showPassword} />
               </Pressable>
             </View>
 
