@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import type { Customer } from '../api';
 import { updateCustomer } from '../api';
 import AppButton from '../components/AppButton';
@@ -7,11 +7,13 @@ import { styles } from '../theme/styles';
 
 type Props = {
   customers: Customer[];
+  loading: boolean;
+  onReload: () => void;
   onNewCustomer: () => void;
   onUpdated: (customer: Customer) => void;
 };
 
-export default function CustomersScreen({ customers, onNewCustomer, onUpdated }: Props) {
+export default function CustomersScreen({ customers, loading, onReload, onNewCustomer, onUpdated }: Props) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Customer | null>(null);
   const [editing, setEditing] = useState(false);
@@ -86,7 +88,10 @@ export default function CustomersScreen({ customers, onNewCustomer, onUpdated }:
         accessibilityLabel="Cari pelanggan"
       />
 
-      <ScrollView contentContainerStyle={styles.listPadding}>
+      <ScrollView
+        contentContainerStyle={styles.listPadding}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={onReload} tintColor="#245c50" />}
+      >
         {filteredCustomers.map((customer) => (
           <Pressable
             key={customer.id_pelanggan}

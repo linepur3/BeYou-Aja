@@ -4,7 +4,7 @@ const { dbRun, dbGet, dbAll } = require('../helpers/sqlite3_helpers');
 const detailQuery = `
   SELECT d.id_detail_sementara, d.id_pesanan_sementara, d.id_produk, d.qty,
          d.harga_satuan_draft, p.sku, p.nama_produk, p.kategori, p.warna,
-         p.ukuran, p.harga_jual, p.stok, p.is_aktif
+         p.ukuran, p.harga_jual, p.stok, p.is_aktif, p.gambar_url
   FROM pesanan_sementara_detail d
   JOIN produk p ON p.id_produk = d.id_produk
   WHERE d.id_pesanan_sementara = ?
@@ -106,9 +106,17 @@ const ensureDraftEditable = async (id, actor) => {
 };
 
 const deleteDraft = async (id, actor) => {
-  const result = actor.role === 'ADMIN'
-    ? await dbRun("DELETE FROM pesanan_sementara WHERE id_pesanan_sementara = ? AND status IN ('DRAFT', 'DIBATALKAN')", [id])
-    : await dbRun("DELETE FROM pesanan_sementara WHERE id_pesanan_sementara = ? AND id_pengguna_spg = ? AND status IN ('DRAFT', 'DIBATALKAN')", [id, actor.id]);
+  const allowedStatuses = actor.role === 'SPG'
+    ? "'DRAFT', 'MENUNGGU_KASIR', 'DIPROSES_KASIR', 'DIBATALKAN'"
+    : "'DRAFT', 'DIBATALKAN'";
+  const ownerClause = actor.role === 'ADMIN' ? '' : ' AND id_pengguna_spg = ?';
+  const values = actor.role === 'ADMIN' ? [id] : [id, actor.id];
+  const result = await dbRun(
+    `DELETE FROM pesanan_sementara
+     WHERE id_pesanan_sementara = ?${ownerClause}
+       AND status IN (${allowedStatuses})`,
+    values,
+  );
   return result.changes > 0;
 };
 
@@ -216,9 +224,10 @@ const deleteDraftItem = async (id, detailId, actor) => {
 const sendDraft = async (id) => {
   await dbRun('BEGIN IMMEDIATE');
   try {
-    const draft = await dbGet('SELECT status FROM pesanan_sementara WHERE id_pesanan_sementara = ?', [id]);
+    const draft = await dbGet('SELECT status, id_pelanggan FROM pesanan_sementara WHERE id_pesanan_sementara = ?', [id]);
     if (!draft) { await dbRun('ROLLBACK'); return { type: 'not_found' }; }
     if (draft.status !== 'DRAFT') { await dbRun('ROLLBACK'); return { type: 'invalid_status', status: draft.status }; }
+    if (!draft.id_pelanggan) { await dbRun('ROLLBACK'); return { type: 'missing_customer' }; }
     const count = await dbGet('SELECT COUNT(*) AS count FROM pesanan_sementara_detail WHERE id_pesanan_sementara = ?', [id]);
     if (count.count < 1) { await dbRun('ROLLBACK'); return { type: 'empty' }; }
     await dbRun("UPDATE pesanan_sementara SET status = 'MENUNGGU_KASIR', diubah_pada = datetime('now') WHERE id_pesanan_sementara = ?", [id]);

@@ -186,6 +186,138 @@ test('Admin awal wajib setup sekali sebelum login normal', { timeout: 30000 }, a
     });
     assert.equal(spgLogin.status, 200);
     const spgCookie = spgLogin.headers.get('set-cookie').split(';')[0];
+
+    const draftWithoutCustomer = await fetch(`${baseUrl}/api/pesanan-sementara`, {
+      method: 'POST',
+      headers: { Cookie: spgCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: [] }),
+    });
+    const draftWithoutCustomerResult = await draftWithoutCustomer.json();
+    assert.equal(draftWithoutCustomer.status, 400);
+    assert.equal(draftWithoutCustomerResult.error.code, 'CUSTOMER_REQUIRED');
+
+    const customerResponse = await fetch(`${baseUrl}/api/pelanggan`, {
+      method: 'POST',
+      headers: { Cookie: spgCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nama_pelanggan: 'Pelanggan Draft' }),
+    });
+    const customerResult = await customerResponse.json();
+    assert.equal(customerResponse.status, 201);
+
+    const draftWithCustomer = await fetch(`${baseUrl}/api/pesanan-sementara`, {
+      method: 'POST',
+      headers: { Cookie: spgCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_pelanggan: customerResult.data.id_pelanggan, items: [] }),
+    });
+    const draftWithCustomerResult = await draftWithCustomer.json();
+    assert.equal(draftWithCustomer.status, 201);
+    assert.equal(draftWithCustomerResult.data.id_pelanggan, customerResult.data.id_pelanggan);
+
+    const productImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/9uoAAAAASUVORK5CYII=';
+    const productResponse = await fetch(`${baseUrl}/api/produk`, {
+      method: 'POST',
+      headers: { Cookie: adminCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sku: 'IMAGE-TEST',
+        nama_produk: 'Produk gambar',
+        kategori: 'Atasan',
+        warna: 'Hitam',
+        ukuran: 'M',
+        harga_jual: 50000,
+        stok: 5,
+        gambar_url: productImage,
+      }),
+    });
+    const productResult = await productResponse.json();
+    assert.equal(productResponse.status, 201);
+
+    const addedProduct = await fetch(
+      `${baseUrl}/api/pesanan-sementara/${draftWithCustomerResult.data.id_pesanan_sementara}/items`,
+      {
+        method: 'POST',
+        headers: { Cookie: spgCookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_produk: productResult.data.id_produk, qty: 1 }),
+      },
+    );
+    assert.equal(addedProduct.status, 200);
+
+    const draftDetail = await fetch(
+      `${baseUrl}/api/pesanan-sementara/${draftWithCustomerResult.data.id_pesanan_sementara}`,
+      { headers: { Cookie: spgCookie } },
+    );
+    const draftDetailResult = await draftDetail.json();
+    assert.equal(draftDetail.status, 200);
+    assert.equal(draftDetailResult.data.detail[0].gambar_url, productImage);
+
+    const cashierUser = await fetch(`${baseUrl}/api/pengguna`, {
+      method: 'POST',
+      headers: { Cookie: adminCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'cashier-user',
+        email: 'cashier@example.com',
+        password: 'CashierPassword123!',
+        role: 'KASIR',
+      }),
+    });
+    assert.equal(cashierUser.status, 201);
+    const cashierLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'cashier-user', password: 'CashierPassword123!' }),
+    });
+    assert.equal(cashierLogin.status, 200);
+    const cashierCookie = cashierLogin.headers.get('set-cookie').split(';')[0];
+
+    const createProductDraft = async () => {
+      const response = await fetch(`${baseUrl}/api/pesanan-sementara`, {
+        method: 'POST',
+        headers: { Cookie: spgCookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id_pelanggan: customerResult.data.id_pelanggan,
+          items: [{ id_produk: productResult.data.id_produk, qty: 1 }],
+        }),
+      });
+      const result = await response.json();
+      assert.equal(response.status, 201);
+      return result.data;
+    };
+    const sendDraftToCashier = async (id) => fetch(
+      `${baseUrl}/api/pesanan-sementara/${id}/kirim`,
+      { method: 'PUT', headers: { Cookie: spgCookie, 'Content-Type': 'application/json' }, body: '{}' },
+    );
+    const claimDraft = async (id) => fetch(
+      `${baseUrl}/api/pesanan-sementara/${id}/klaim`,
+      { method: 'PUT', headers: { Cookie: cashierCookie, 'Content-Type': 'application/json' }, body: '{}' },
+    );
+    const deleteDraft = async (id) => fetch(
+      `${baseUrl}/api/pesanan-sementara/${id}`,
+      { method: 'DELETE', headers: { Cookie: spgCookie } },
+    );
+
+    const waitingDraft = await createProductDraft();
+    assert.equal((await sendDraftToCashier(waitingDraft.id_pesanan_sementara)).status, 200);
+    assert.equal((await deleteDraft(waitingDraft.id_pesanan_sementara)).status, 200);
+
+    const claimedDraft = await createProductDraft();
+    assert.equal((await sendDraftToCashier(claimedDraft.id_pesanan_sementara)).status, 200);
+    assert.equal((await claimDraft(claimedDraft.id_pesanan_sementara)).status, 200);
+    assert.equal((await deleteDraft(claimedDraft.id_pesanan_sementara)).status, 200);
+
+    assert.equal((await sendDraftToCashier(draftWithCustomerResult.data.id_pesanan_sementara)).status, 200);
+    assert.equal((await claimDraft(draftWithCustomerResult.data.id_pesanan_sementara)).status, 200);
+    const checkout = await fetch(
+      `${baseUrl}/api/pesanan-sementara/${draftWithCustomerResult.data.id_pesanan_sementara}/checkout`,
+      {
+        method: 'POST',
+        headers: { Cookie: cashierCookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ metode_bayar: 'Tunai', jumlah_bayar: 50000, total_disetujui: 50000 }),
+      },
+    );
+    assert.equal(checkout.status, 201);
+    const convertedDraftDelete = await deleteDraft(draftWithCustomerResult.data.id_pesanan_sementara);
+    assert.equal(convertedDraftDelete.status, 409);
+    assert.equal((await convertedDraftDelete.json()).error.code, 'INVALID_STATUS');
+
     const reset = await fetch(`${baseUrl}/api/auth/password/reset`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

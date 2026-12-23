@@ -3,7 +3,6 @@ import { ActivityIndicator, Alert, Text } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import {
   addDraftItem,
-  cancelDraft,
   deleteDraft,
   clearToken,
   createCustomer,
@@ -140,14 +139,19 @@ function AppContent() {
 
   const addProductToDraft = async (product: Product) => {
     if (product.stok < 1 || !product.is_aktif) return;
+    const draft = selectedDraft?.status === 'DRAFT' && selectedDraft.id_pelanggan
+      ? selectedDraft
+      : drafts.find((item) => item.status === 'DRAFT' && item.id_pelanggan) ?? null;
+    if (!draft) {
+      setActiveTab('Draft');
+      setProductDetail(null);
+      setError('Pilih pelanggan dan buat draft terlebih dahulu sebelum menambahkan produk.');
+      return;
+    }
+
     setActionId(product.id_produk);
     setError('');
     try {
-      let draft = selectedDraft?.status === 'DRAFT'
-        ? selectedDraft
-        : drafts.find((item) => item.status === 'DRAFT') ?? null;
-      if (!draft) draft = await createDraft();
-
       const updated = await addDraftItem(draft.id_pesanan_sementara, product.id_produk);
       setSelectedDraft(updated);
       setActiveTab('Draft');
@@ -159,13 +163,14 @@ function AppContent() {
     }
   };
 
-  const startNewDraft = async () => {
+  const startNewDraft = async (customer: Customer) => {
     setActionId('draft');
     setError('');
     try {
-      const draft = await createDraft();
-      setSelectedDraft(draft);
+      const draft = await createDraft(customer.id_pelanggan);
+      setSelectedDraft(null);
       setActiveTab('Draft');
+      setDrafts((current) => [draft, ...current.filter((item) => item.id_pesanan_sementara !== draft.id_pesanan_sementara)]);
       await loadWorkspace();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Draft baru gagal dibuat.');
@@ -202,12 +207,16 @@ function AppContent() {
 
   const chooseCustomer = async (customer: Customer | null) => {
     if (selectedDraft && selectedDraft.status !== 'DRAFT') return;
+    if (!customer) {
+      setError('Pelanggan wajib dipilih untuk draft pesanan.');
+      return;
+    }
     setActionId('customer');
     setError('');
     try {
-      const draft = selectedDraft ?? await createDraft();
-      setSelectedDraft(await updateDraft(draft.id_pesanan_sementara, {
-        id_pelanggan: customer?.id_pelanggan ?? null,
+      if (!selectedDraft) return;
+      setSelectedDraft(await updateDraft(selectedDraft.id_pesanan_sementara, {
+        id_pelanggan: customer.id_pelanggan,
       }));
       setCustomerModalOpen(false);
     } catch (cause) {
@@ -262,6 +271,10 @@ function AppContent() {
 
   const submitDraft = async () => {
     if (!selectedDraft) return;
+    if (!selectedDraft.id_pelanggan) {
+      setError('Pilih pelanggan sebelum mengirim draft ke Kasir.');
+      return;
+    }
     if (!selectedDraft.detail.length) {
       setError('Tambahkan produk sebelum mengirim draft.');
       return;
@@ -284,41 +297,30 @@ function AppContent() {
     }
   };
 
-  const cancelSelectedDraft = () => {
-    if (!selectedDraft) return;
-    Alert.alert('Batalkan draft?', 'Draft yang dibatalkan tidak dapat diedit lagi.', [
-      { text: 'Kembali', style: 'cancel' },
-      {
-        text: 'Batalkan draft',
-        style: 'destructive',
-        onPress: () => {
-          const draftId = selectedDraft.id_pesanan_sementara;
-          setActionId('cancel');
-          setError('');
-          void cancelDraft(draftId)
-            .then((cancelledDraft) => {
-              setSelectedDraft(cancelledDraft);
-              return loadWorkspace();
-            })
-            .catch((cause) => setError(cause instanceof Error ? cause.message : 'Draft gagal dibatalkan.'))
-            .finally(() => setActionId(null));
+  const deleteDraftFromList = (draft: Draft) => {
+    if (!['DRAFT', 'MENUNGGU_KASIR', 'DIPROSES_KASIR', 'DIBATALKAN'].includes(draft.status)) return;
+    Alert.alert(
+      'Hapus draft?',
+      'Draft ini akan dihapus permanen. Jika Kasir sedang memprosesnya, proses tersebut akan terhenti. Draft yang sudah menjadi penjualan tidak dapat dihapus.',
+      [
+        { text: 'Kembali', style: 'cancel' },
+        {
+          text: 'Hapus draft',
+          style: 'destructive',
+          onPress: () => {
+            const id = draft.id_pesanan_sementara;
+            setActionId(`delete:${id}`);
+            setError('');
+            void deleteDraft(id)
+              .then(() => {
+                setDrafts((current) => current.filter((item) => item.id_pesanan_sementara !== id));
+              })
+              .catch((cause) => setError(cause instanceof Error ? cause.message : 'Draft gagal dihapus.'))
+              .finally(() => setActionId(null));
+          },
         },
-      },
-    ]);
-  };
-
-  const deleteSelectedDraft = () => {
-    if (!selectedDraft || selectedDraft.status !== 'DRAFT') return;
-    Alert.alert('Hapus draft?', 'Draft ini akan dihapus permanen. Untuk menyimpan jejaknya, pilih Batalkan draft.', [
-      { text: 'Kembali', style: 'cancel' },
-      { text: 'Hapus draft', style: 'destructive', onPress: () => {
-        const id = selectedDraft.id_pesanan_sementara;
-        setActionId('delete'); setError('');
-        void deleteDraft(id).then(() => { setSelectedDraft(null); return loadWorkspace(); })
-          .catch((cause) => setError(cause instanceof Error ? cause.message : 'Draft gagal dihapus.'))
-          .finally(() => setActionId(null));
-      } },
-    ]);
+      ],
+    );
   };
 
   const selectDraft = async (draft: Draft) => {
@@ -393,7 +395,7 @@ function AppContent() {
       onOpenProduct={setProductDetail}
       onAddProduct={(product) => void addProductToDraft(product)}
       onChooseCustomer={(customer) => void chooseCustomer(customer)}
-      onCreateDraft={() => void startNewDraft()}
+      onCreateDraft={(customer) => void startNewDraft(customer)}
       onOpenCustomerModal={setCustomerModalOpen}
       onChangeCustomerName={setNewCustomerName}
       onChangeCustomerPhone={setNewCustomerPhone}
@@ -407,8 +409,7 @@ function AppContent() {
       onChangeQuantity={(lineId, quantity) => void changeQuantity(lineId, quantity)}
       onRemoveLine={(lineId) => void removeDraftLine(lineId)}
       onSubmitDraft={() => void submitDraft()}
-      onCancelDraft={cancelSelectedDraft}
-      onDeleteDraft={deleteSelectedDraft}
+      onDeleteDraft={deleteDraftFromList}
     />
   );
 }

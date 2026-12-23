@@ -31,7 +31,7 @@ internal sealed partial class CashierForm : Form
 
         private async Task OpenDraftAsync(DraftDto draft)
         {
-            _selected = draft; _validated = null; _detail = null; _lines.DataSource = null; _cancelDraft.Visible = false; _checkout.Enabled = false; _claim.Enabled = false; _message.Text = "Memeriksa draft…";
+            _selected = draft; _validated = null; _detail = null; _lines.DataSource = null; ClearProductThumbnailCache(); _cancelDraft.Visible = false; _checkout.Enabled = false; _claim.Enabled = false; _message.Text = "Memeriksa draft…";
             try
             {
                 if (draft.Status == "MENUNGGU_KASIR")
@@ -51,7 +51,7 @@ internal sealed partial class CashierForm : Form
             if (_detail is null || _validated is null) return;
             _draftHeading.Text = $"Review draft  #{_detail.Id[..Math.Min(8, _detail.Id.Length)].ToUpperInvariant()}";
             _draftInfo.Text = $"Pelanggan: {_detail.CustomerName ?? "Tanpa pelanggan"}     •     SPG: {_detail.SpgName}     •     Status: {_detail.Status.Replace('_', ' ')}{(string.IsNullOrWhiteSpace(_detail.Note) ? "" : $"\r\nCatatan: {_detail.Note}")}";
-            _lines.DataSource = _detail.Lines.Select(line => new LineRow(line)).ToList();
+            _lines.DataSource = _detail.Lines.Select(line => new LineRow(line, GetProductThumbnail(line))).ToList();
             _validation.Text = _validated.Issues.Count > 0
                 ? "STOK TIDAK CUKUP — " + string.Join("; ", _validated.Issues.Select(issue => $"{issue.ProductName}: stok {issue.Stock}, perlu {issue.Requested}"))
                 : _validated.PriceChanged
@@ -94,7 +94,7 @@ internal sealed partial class CashierForm : Form
                 _lastSale = await _api.PostAsync<SaleDto>($"pesanan-sementara/{Uri.EscapeDataString(selectedId)}/checkout", new { metode_bayar = method, jumlah_bayar = amount, total_disetujui = _validated.CurrentTotal });
                 _receiptCustomer = _detail.CustomerName ?? "Tanpa pelanggan";
                 ShowReceipt();
-                _selected = null; _detail = null; _validated = null; _lines.DataSource = null;
+                _selected = null; _detail = null; _validated = null; _lines.DataSource = null; ClearProductThumbnailCache();
                 _draftHeading.Text = "Pilih draft dari antrean"; _draftInfo.Text = ""; _validation.Text = ""; _checkout.Enabled = false; _claim.Text = "Klaim & validasi draft"; _cancelDraft.Visible = false;
                 await RefreshQueueAsync();
             }
@@ -117,7 +117,7 @@ internal sealed partial class CashierForm : Form
             try
             {
                 await _api.PutAsync<DraftDetailDto>($"pesanan-sementara/{Uri.EscapeDataString(_detail.Id)}/batal", new { alasan_batal = "Dibatalkan oleh kasir" });
-                _selected = null; _detail = null; _validated = null; _lines.DataSource = null;
+                _selected = null; _detail = null; _validated = null; _lines.DataSource = null; ClearProductThumbnailCache();
                 _draftHeading.Text = "Pilih draft dari antrean"; _draftInfo.Text = ""; _validation.Text = ""; _checkout.Enabled = false; _claim.Text = "Klaim & validasi draft"; _cancelDraft.Visible = false;
                 _message.Text = "Draft dibatalkan."; _message.ForeColor = Color.FromArgb(75, 97, 79);
                 await RefreshQueueAsync();

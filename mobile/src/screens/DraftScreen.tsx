@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import type { Customer, Draft, Product } from '../api';
 import AppButton from '../components/AppButton';
 import { draftStatusLabels, formatMoney } from '../utils/format';
@@ -17,7 +17,7 @@ type DraftScreenProps = {
   onSelectDraft: (draft: Draft) => void;
   onClearSelection: () => void;
   onChooseCustomer: (customer: Customer | null) => void;
-  onCreateDraft: () => void;
+  onCreateDraft: (customer: Customer) => void;
   onAddProduct: (product: Product) => void;
   onNewCustomer: () => void;
   onChangeNote: (value: string) => void;
@@ -25,8 +25,7 @@ type DraftScreenProps = {
   onChangeQuantity: (lineId: string, quantity: number) => void;
   onRemoveLine: (lineId: string) => void;
   onSubmit: () => void;
-  onCancel: () => void;
-  onDelete: () => void;
+  onDelete: (draft: Draft) => void;
 };
 
 export default function DraftScreen({
@@ -49,10 +48,10 @@ export default function DraftScreen({
   onChangeQuantity,
   onRemoveLine,
   onSubmit,
-  onCancel,
   onDelete,
 }: DraftScreenProps) {
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
+  const [creatingDraft, setCreatingDraft] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [productSearch, setProductSearch] = useState('');
@@ -82,8 +81,10 @@ export default function DraftScreen({
     0,
   ) ?? 0;
 
-  const chooseCustomer = (customer: Customer | null) => {
-    onChooseCustomer(customer);
+  const chooseCustomer = (customer: Customer) => {
+    if (creatingDraft) onCreateDraft(customer);
+    else onChooseCustomer(customer);
+    setCreatingDraft(false);
     setCustomerPickerOpen(false);
     setCustomerSearch('');
   };
@@ -101,20 +102,26 @@ export default function DraftScreen({
           <Text style={styles.screenTitle}>Pesanan</Text>
           <Text style={styles.muted}>Draft untuk diproses Kasir.</Text>
         </View>
-        <View style={{ flexDirection: 'row', gap: 7 }}>
-          <Pressable onPress={onReload} style={styles.refresh} accessibilityRole="button">
-            <Text style={styles.refreshText}>Muat ulang</Text>
+        {!selectedDraft && (
+          <Pressable
+            onPress={() => {
+              setCreatingDraft(true);
+              setCustomerPickerOpen(true);
+            }}
+            disabled={actionId === 'draft'}
+            style={styles.refresh}
+            accessibilityRole="button"
+          >
+            <Text style={styles.refreshText}>{actionId === 'draft' ? 'Membuat…' : '+ Draft'}</Text>
           </Pressable>
-          {!selectedDraft && (
-            <Pressable onPress={onCreateDraft} disabled={actionId === 'draft'} style={styles.refresh} accessibilityRole="button">
-              <Text style={styles.refreshText}>{actionId === 'draft' ? 'Membuat…' : '+ Draft'}</Text>
-            </Pressable>
-          )}
-        </View>
+        )}
       </View>
 
       {selectedDraft ? (
-        <ScrollView contentContainerStyle={styles.listPadding}>
+        <ScrollView
+          contentContainerStyle={styles.listPadding}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={onReload} tintColor="#245c50" />}
+        >
           <Pressable onPress={onClearSelection} style={styles.backLink} accessibilityRole="button">
             <Text style={styles.refreshText}>‹ Semua draft</Text>
           </Pressable>
@@ -182,12 +189,15 @@ export default function DraftScreen({
             <View style={styles.customerSelect}>
               <Text style={styles.label}>Pelanggan</Text>
               <Pressable
-                onPress={() => setCustomerPickerOpen(true)}
+                onPress={() => {
+                  setCreatingDraft(false);
+                  setCustomerPickerOpen(true);
+                }}
                 style={styles.selectButton}
                 accessibilityRole="button"
               >
                 <Text style={styles.selectText}>
-                  {selectedDraft.nama_pelanggan || 'Pilih pelanggan (opsional)'}
+                  {selectedDraft.nama_pelanggan || 'Pilih pelanggan (wajib)'}
                 </Text>
                 <Text style={styles.selectArrow}>›</Text>
               </Pressable>
@@ -221,26 +231,8 @@ export default function DraftScreen({
             <AppButton
               title={actionId === 'send' ? 'Mengirim…' : 'Kirim ke Kasir'}
               onPress={onSubmit}
-              disabled={loading || actionId === 'send' || !selectedDraft.detail.length}
+              disabled={loading || actionId === 'send' || !selectedDraft.id_pelanggan || !selectedDraft.detail.length}
             />
-          )}
-          {selectedDraft.status === 'DRAFT' && (
-            <AppButton
-              title={actionId === 'cancel' ? 'Membatalkan…' : 'Batalkan draft'}
-              onPress={onCancel}
-              disabled={actionId === 'cancel'}
-              secondary
-            />
-          )}
-          {['DRAFT', 'DIBATALKAN'].includes(selectedDraft.status) && (
-            <Pressable
-              onPress={onDelete}
-              disabled={!!actionId}
-              style={styles.forgotLink}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.forgotText, { color: '#a14031' }]}>Hapus draft</Text>
-            </Pressable>
           )}
           {selectedDraft.status === 'DIKONVERSI' && (
             <Text style={styles.successText}>Pesanan sudah menjadi transaksi resmi di Desktop Kasir.</Text>
@@ -262,12 +254,15 @@ export default function DraftScreen({
             ))}
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={styles.listPadding}>
+        <ScrollView
+          contentContainerStyle={styles.listPadding}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={onReload} tintColor="#245c50" />}
+        >
           {drafts.length === 0 && (
             <View style={styles.emptyPanel}>
               <Text style={styles.emptyIcon}>□</Text>
               <Text style={styles.subheading}>Belum ada draft</Text>
-              <Text style={styles.muted}>Mulai dari katalog atau buat draft baru.</Text>
+              <Text style={styles.muted}>Buat draft dengan memilih pelanggan terlebih dahulu.</Text>
             </View>
           )}
           {drafts.map((draft) => (
@@ -275,6 +270,9 @@ export default function DraftScreen({
               key={draft.id_pesanan_sementara}
               draft={draft}
               onPress={() => onSelectDraft(draft)}
+              onDelete={() => onDelete(draft)}
+              deleting={actionId === `delete:${draft.id_pesanan_sementara}`}
+              busy={!!actionId}
               showCount
             />
           ))}
@@ -285,7 +283,10 @@ export default function DraftScreen({
         visible={customerPickerOpen}
         transparent
         animationType="slide"
-        onRequestClose={() => setCustomerPickerOpen(false)}
+        onRequestClose={() => {
+          setCustomerPickerOpen(false);
+          setCreatingDraft(false);
+        }}
       >
         <View style={styles.modalShade}>
           <View style={[styles.modalCard, { maxHeight: '86%' }]}>
@@ -298,9 +299,6 @@ export default function DraftScreen({
               accessibilityLabel="Cari pelanggan"
             />
             <ScrollView style={{ maxHeight: 340 }} keyboardShouldPersistTaps="handled">
-              <Pressable style={styles.customerCard} onPress={() => chooseCustomer(null)} accessibilityRole="button">
-                <Text style={styles.productName}>Tanpa pelanggan</Text>
-              </Pressable>
               {matchingCustomers.map((customer) => (
                 <Pressable
                   key={customer.id_pelanggan}
@@ -389,22 +387,56 @@ function ModalHeading({ title, onClose }: { title: string; onClose: () => void }
 function DraftRow({
   draft,
   onPress,
+  onDelete,
+  deleting = false,
+  busy = false,
   showCount = false,
 }: {
   draft: Draft;
   onPress: () => void;
+  onDelete?: () => void;
+  deleting?: boolean;
+  busy?: boolean;
   showCount?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} style={styles.otherDraft} accessibilityRole="button">
-      <View style={styles.productInfo}>
-        <Text style={styles.productName}>{draft.nama_pelanggan || 'Tanpa pelanggan'}</Text>
-        <Text style={styles.productMeta}>
-          #{draft.id_pesanan_sementara.slice(0, 8).toUpperCase()}
-          {showCount ? ` · ${draft.detail?.length ?? 0} produk` : ''}
-        </Text>
+    <View style={styles.otherDraft}>
+      <Pressable onPress={onPress} style={styles.draftRowContent} accessibilityRole="button">
+        <View style={styles.productInfo}>
+          <Text style={styles.productName}>{draft.nama_pelanggan || 'Tanpa pelanggan'}</Text>
+          <Text style={styles.productMeta}>
+            #{draft.id_pesanan_sementara.slice(0, 8).toUpperCase()}
+            {showCount ? ` · ${draft.detail?.length ?? 0} produk` : ''}
+          </Text>
+        </View>
+        <Text style={styles.status}>{draftStatusLabels[draft.status] || draft.status}</Text>
+      </Pressable>
+      {onDelete && ['DRAFT', 'MENUNGGU_KASIR', 'DIPROSES_KASIR', 'DIBATALKAN'].includes(draft.status) && (
+        <Pressable
+          onPress={onDelete}
+          disabled={busy}
+          style={[styles.draftDeleteButton, busy && styles.draftDeleteButtonDisabled]}
+          accessibilityRole="button"
+          accessibilityLabel={deleting ? 'Menghapus draft' : 'Hapus draft'}
+          accessibilityHint="Menghapus draft ini secara permanen"
+        >
+          <TrashIcon />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <View style={styles.trashIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={styles.trashHandle} />
+      <View style={styles.trashLid} />
+      <View style={styles.trashBody}>
+        <View style={styles.trashRib} />
+        <View style={styles.trashRib} />
+        <View style={styles.trashRib} />
       </View>
-      <Text style={styles.status}>{draftStatusLabels[draft.status] || draft.status}</Text>
-    </Pressable>
+    </View>
   );
 }

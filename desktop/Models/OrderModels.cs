@@ -33,6 +33,8 @@ internal sealed class DraftLineDto
     [JsonPropertyName("id_produk")] public string ProductId { get; set; } = "";
     [JsonPropertyName("sku")] public string Sku { get; set; } = "";
     [JsonPropertyName("nama_produk")] public string ProductName { get; set; } = "";
+    [JsonPropertyName("kategori")] public string Category { get; set; } = "";
+    [JsonPropertyName("gambar_url")] public string? ProductImageData { get; set; }
     [JsonPropertyName("warna")] public string Color { get; set; } = "";
     [JsonPropertyName("ukuran")] public string Size { get; set; } = "";
     [JsonPropertyName("qty")] public int Quantity { get; set; }

@@ -31,6 +31,7 @@ internal sealed partial class CashierForm : Form
 
         private sealed class LineRow
         {
+            public Image ProductImage { get; }
             public string ProductName { get; }
             public string Sku { get; }
             public int Quantity { get; }
@@ -41,6 +42,6 @@ internal sealed partial class CashierForm : Form
             public string DraftPriceText => Money(DraftPrice);
             public string CurrentPriceText => Money(CurrentPrice);
             public string StockStatus => !IsActive ? "Nonaktif" : Stock >= Quantity ? Stock.ToString() : $"Kurang {Quantity - Stock}";
-            public LineRow(DraftLineDto line) { ProductName = $"{line.ProductName} · {line.Color}/{line.Size}"; Sku = line.Sku; Quantity = line.Quantity; DraftPrice = line.DraftPrice; CurrentPrice = line.CurrentPrice; Stock = line.Stock; IsActive = line.IsActive; }
+            public LineRow(DraftLineDto line, Image productImage) { ProductImage = productImage; ProductName = $"{line.ProductName} · {line.Color}/{line.Size}"; Sku = line.Sku; Quantity = line.Quantity; DraftPrice = line.DraftPrice; CurrentPrice = line.CurrentPrice; Stock = line.Stock; IsActive = line.IsActive; }
         }
 }

@@ -56,7 +56,7 @@ const getById = async (req, res) => {
 const create = async (req, res) => {
   const body = req.body ?? {};
   if (typeof body !== 'object' || Array.isArray(body)) return sendError(res, 400, 'VALIDATION_ERROR', 'Request body harus berupa object JSON.');
-  if (body.id_pelanggan != null && typeof body.id_pelanggan !== 'string') return sendError(res, 400, 'VALIDATION_ERROR', 'id_pelanggan harus berupa string atau null.');
+  if (typeof body.id_pelanggan !== 'string' || !body.id_pelanggan.trim()) return sendError(res, 400, 'CUSTOMER_REQUIRED', 'Pilih pelanggan sebelum membuat draft.');
   if (body.catatan != null && typeof body.catatan !== 'string') return sendError(res, 400, 'VALIDATION_ERROR', 'catatan harus berupa string.');
   const items = body.items ?? [];
   const invalid = validateItems(items);
@@ -78,7 +78,7 @@ const checkEditable = async (req, res) => {
 const update = async (req, res) => {
   const body = req.body ?? {};
   if (!Object.hasOwn(body, 'id_pelanggan') && !Object.hasOwn(body, 'catatan')) return sendError(res, 400, 'VALIDATION_ERROR', 'Kirim id_pelanggan dan/atau catatan.');
-  if (Object.hasOwn(body, 'id_pelanggan') && body.id_pelanggan !== null && typeof body.id_pelanggan !== 'string') return sendError(res, 400, 'VALIDATION_ERROR', 'id_pelanggan harus berupa string atau null.');
+  if (Object.hasOwn(body, 'id_pelanggan') && (typeof body.id_pelanggan !== 'string' || !body.id_pelanggan.trim())) return sendError(res, 400, 'CUSTOMER_REQUIRED', 'Draft harus memiliki pelanggan.');
   if (Object.hasOwn(body, 'catatan') && body.catatan !== null && typeof body.catatan !== 'string') return sendError(res, 400, 'VALIDATION_ERROR', 'catatan harus berupa string atau null.');
   if (!await checkEditable(req, res)) return;
   try {
@@ -123,6 +123,7 @@ const send = async (req, res) => {
   if (!await checkEditable(req, res)) return;
   try {
     const result = await orderModel.sendDraft(req.params.id);
+    if (result.type === 'missing_customer') return sendError(res, 400, 'CUSTOMER_REQUIRED', 'Pilih pelanggan sebelum mengirim draft ke kasir.');
     if (result.type === 'empty') return sendError(res, 400, 'EMPTY_DRAFT', 'Tambahkan minimal satu produk sebelum mengirim ke kasir.');
     if (result.type === 'invalid_status') return sendError(res, 409, 'INVALID_STATUS', `Draft berstatus ${result.status} tidak dapat dikirim.`);
     return res.json({ success: true, data: result.draft });
@@ -168,7 +169,10 @@ const remove = async (req, res) => {
     const draft = await orderModel.findDraftById(req.params.id);
     if (!draft) return sendError(res, 404, 'NOT_FOUND', 'Draft tidak ditemukan.');
     if (req.user.role === 'SPG' && draft.id_pengguna_spg !== req.authUser.id_pengguna) return sendError(res, 403, 'FORBIDDEN', 'Draft ini bukan milik akun Anda.');
-    if (!['DRAFT', 'DIBATALKAN'].includes(draft.status)) return sendError(res, 409, 'INVALID_STATUS', 'Hanya draft yang belum dikirim atau sudah dibatalkan yang dapat dihapus.');
+    const deletableStatuses = req.user.role === 'SPG'
+      ? ['DRAFT', 'MENUNGGU_KASIR', 'DIPROSES_KASIR', 'DIBATALKAN']
+      : ['DRAFT', 'DIBATALKAN'];
+    if (!deletableStatuses.includes(draft.status)) return sendError(res, 409, 'INVALID_STATUS', 'Draft yang sudah menjadi penjualan tidak dapat dihapus.');
     const deleted = await orderModel.deleteDraft(req.params.id, actor(req));
     if (!deleted) return sendError(res, 409, 'INVALID_STATUS', 'Status draft berubah. Muat ulang daftar sebelum menghapus.');
     return res.json({ success: true, data: { id_pesanan_sementara: req.params.id } });

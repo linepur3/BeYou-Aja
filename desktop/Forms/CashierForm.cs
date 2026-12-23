@@ -1,6 +1,11 @@
+using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Printing;
+using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -10,6 +15,7 @@ internal sealed partial class CashierForm : Form
 {
     private readonly ApiClient _api;
     private readonly UserDto _user;
+    private readonly Dictionary<string, Image> _productThumbnailCache = new();
     private readonly DataGridView _queue = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AutoGenerateColumns = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false, RowHeadersVisible = false, BackgroundColor = Color.White, BorderStyle = BorderStyle.None };
     private readonly DataGridView _lines = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AutoGenerateColumns = false, RowHeadersVisible = false, BackgroundColor = Color.White, BorderStyle = BorderStyle.None, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill };
     private readonly Label _draftHeading = new() { Text = "Pilih draft dari antrean", Dock = DockStyle.Top, Height = 32, Font = new Font("Segoe UI", 14, FontStyle.Bold) };
@@ -41,7 +47,7 @@ internal sealed partial class CashierForm : Form
         _paymentMethod.SelectedIndexChanged += (_, _) => UpdatePaymentHint();
         _checkout.Click += async (_, _) => await CheckoutAsync();
         _cancelDraft.Click += async (_, _) => await CancelCurrentDraftAsync();
-        FormClosing += async (_, _) => { _timer.Stop(); await _api.LogoutAsync(); _api.Dispose(); };
+        FormClosing += async (_, _) => { _timer.Stop(); _lines.DataSource = null; ClearProductThumbnailCache(); await _api.LogoutAsync(); _api.Dispose(); };
     }
 
     private void BuildQueueGrid()
@@ -57,12 +63,82 @@ internal sealed partial class CashierForm : Form
 
     private void BuildLinesGrid()
     {
+        _lines.RowTemplate.Height = 68;
+        _lines.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+        _lines.Columns.Add(new DataGridViewImageColumn { HeaderText = "", DataPropertyName = "ProductImage", FillWeight = 42, ImageLayout = DataGridViewImageCellLayout.Zoom });
         _lines.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "PRODUK", DataPropertyName = "ProductName", FillWeight = 170 });
         _lines.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "SKU", DataPropertyName = "Sku", FillWeight = 90 });
         _lines.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "QTY", DataPropertyName = "Quantity", FillWeight = 45 });
         _lines.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "HARGA DRAFT", DataPropertyName = "DraftPriceText", FillWeight = 95 });
         _lines.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "HARGA SEKARANG", DataPropertyName = "CurrentPriceText", FillWeight = 105 });
         _lines.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "STOK", DataPropertyName = "StockStatus", FillWeight = 65 });
+    }
+
+    private Image GetProductThumbnail(DraftLineDto line)
+    {
+        if (_productThumbnailCache.TryGetValue(line.ProductId, out var cached)) return cached;
+
+        Image thumbnail;
+        var imageData = line.ProductImageData;
+        if (imageData is not null && imageData.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+        {
+            var separator = imageData.IndexOf(',');
+            if (separator >= 0)
+            {
+                try
+                {
+                    var bytes = Convert.FromBase64String(imageData[(separator + 1)..]);
+                    using var stream = new MemoryStream(bytes);
+                    using var source = Image.FromStream(stream);
+                    thumbnail = CreateThumbnail(source);
+                    _productThumbnailCache.Add(line.ProductId, thumbnail);
+                    return thumbnail;
+                }
+                catch (FormatException) { }
+                catch (ArgumentException) { }
+                catch (ExternalException) { }
+            }
+        }
+
+        thumbnail = CreateCategoryThumbnail(line.Category);
+        _productThumbnailCache.Add(line.ProductId, thumbnail);
+        return thumbnail;
+    }
+
+    private static Image CreateThumbnail(Image source)
+    {
+        const int width = 56;
+        const int height = 64;
+        var thumbnail = new Bitmap(width, height);
+        using var graphics = Graphics.FromImage(thumbnail);
+        graphics.Clear(Color.FromArgb(237, 240, 233));
+        graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        var scale = Math.Min((width - 4f) / source.Width, (height - 4f) / source.Height);
+        var scaledWidth = Math.Max(1, (int)(source.Width * scale));
+        var scaledHeight = Math.Max(1, (int)(source.Height * scale));
+        graphics.DrawImage(source, (width - scaledWidth) / 2, (height - scaledHeight) / 2, scaledWidth, scaledHeight);
+        return thumbnail;
+    }
+
+    private static Image CreateCategoryThumbnail(string category)
+    {
+        var thumbnail = new Bitmap(56, 64);
+        using var graphics = Graphics.FromImage(thumbnail);
+        graphics.Clear(Color.FromArgb(237, 240, 233));
+        TextRenderer.DrawText(
+            graphics,
+            string.IsNullOrWhiteSpace(category) ? "?" : category[..1].ToUpperInvariant(),
+            SystemFonts.MessageBoxFont,
+            new Rectangle(0, 0, thumbnail.Width, thumbnail.Height),
+            Color.FromArgb(115, 128, 118),
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        return thumbnail;
+    }
+
+    private void ClearProductThumbnailCache()
+    {
+        foreach (var image in _productThumbnailCache.Values) image.Dispose();
+        _productThumbnailCache.Clear();
     }
 
     private void BuildLayout()

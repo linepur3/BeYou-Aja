@@ -38,7 +38,7 @@ type WorkspaceScreenProps = {
   onOpenProduct: (product: Product | null) => void;
   onAddProduct: (product: Product) => void;
   onChooseCustomer: (customer: Customer | null) => void;
-  onCreateDraft: () => void;
+  onCreateDraft: (customer: Customer) => void;
   onOpenCustomerModal: (open: boolean) => void;
   onChangeCustomerName: (value: string) => void;
   onChangeCustomerPhone: (value: string) => void;
@@ -52,8 +52,7 @@ type WorkspaceScreenProps = {
   onChangeQuantity: (lineId: string, qty: number) => void;
   onRemoveLine: (lineId: string) => void;
   onSubmitDraft: () => void;
-  onCancelDraft: () => void;
-  onDeleteDraft: () => void;
+  onDeleteDraft: (draft: Draft) => void;
 };
 
 export default function WorkspaceScreen(props: WorkspaceScreenProps) {
@@ -64,7 +63,7 @@ export default function WorkspaceScreen(props: WorkspaceScreenProps) {
     onDismissError, onLogout, onUserUpdated, onReload, onSearchChange, onOpenProduct,
     onAddProduct, onChooseCustomer, onCreateDraft, onOpenCustomerModal, onChangeCustomerName,
     onChangeCustomerPhone, onChangeCustomerAddress, onSaveCustomer, onCustomerUpdated, onSelectDraft, onClearDraftSelection,
-    onChangeNote, onSaveNote, onChangeQuantity, onRemoveLine, onSubmitDraft, onCancelDraft, onDeleteDraft,
+    onChangeNote, onSaveNote, onChangeQuantity, onRemoveLine, onSubmitDraft, onDeleteDraft,
   } = props;
   const editableDraft = selectedDraft?.status === 'DRAFT';
 
@@ -103,11 +102,13 @@ export default function WorkspaceScreen(props: WorkspaceScreenProps) {
         {tab === 'Pelanggan' && (
           <CustomersScreen
             customers={customers}
+            loading={loading}
+            onReload={onReload}
             onNewCustomer={() => onOpenCustomerModal(true)}
             onUpdated={onCustomerUpdated}
           />
         )}
-        {tab === 'Akun' && <AccountSettingsScreen user={user} onUserUpdated={onUserUpdated} />}
+        {tab === 'Akun' && <AccountSettingsScreen user={user} loading={loading} onReload={onReload} onUserUpdated={onUserUpdated} />}
         {tab === 'Draft' && (
           <DraftScreen
             drafts={drafts}
@@ -129,7 +130,6 @@ export default function WorkspaceScreen(props: WorkspaceScreenProps) {
             onChangeQuantity={onChangeQuantity}
             onRemoveLine={onRemoveLine}
             onSubmit={onSubmitDraft}
-            onCancel={onCancelDraft}
             onDelete={onDeleteDraft}
           />
         )}

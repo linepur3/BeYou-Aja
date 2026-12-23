@@ -3,10 +3,10 @@ import type { ApiEnvelope, Draft } from './types';
 
 export const getDrafts = async () => (await request<ApiEnvelope<Draft[]>>('/pesanan-sementara')).data;
 
-export const createDraft = async () => (
+export const createDraft = async (customerId: string) => (
   await request<ApiEnvelope<Draft>>('/pesanan-sementara', {
     method: 'POST',
-    data: { items: [] },
+    data: { id_pelanggan: customerId, items: [] },
   })
 ).data;
 
