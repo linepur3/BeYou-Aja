@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace BeYou.Kasir;
@@ -15,7 +16,15 @@ internal sealed class ApiClient : IDisposable
 
     public ApiClient()
     {
-        BaseUrl = "http://localhost:3000/api/";
+        var configuredBaseUrl = Environment.GetEnvironmentVariable("BEYOU_API_BASE_URL")?.Trim();
+        BaseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl)
+            ? "http://localhost:3000/api/"
+            : $"{configuredBaseUrl.TrimEnd('/')}/";
+        if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var baseUri)
+            || (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new InvalidOperationException("BEYOU_API_BASE_URL harus berupa alamat HTTP/HTTPS yang valid.");
+        }
         _http.Timeout = TimeSpan.FromSeconds(15);
     }
 
@@ -34,6 +43,25 @@ internal sealed class ApiClient : IDisposable
         var data = await SendAsync(route, HttpMethod.Get, null);
         return JsonSerializer.Deserialize<T>(data.GetRawText(), _json)
             ?? throw new InvalidOperationException("Respons server tidak dapat dibaca.");
+    }
+
+    public async Task<List<T>> GetAllPagesAsync<T>(string route, string? filters = null)
+    {
+        var result = new List<T>();
+        for (var page = 1; ; page++)
+        {
+            var query = $"?page={page}&limit=100";
+            if (!string.IsNullOrWhiteSpace(filters)) query += $"&{filters}";
+            var data = await SendAsync(route + query, HttpMethod.Get, null, returnEnvelope: true);
+            var response = JsonSerializer.Deserialize<ApiPageDto<T>>(data.GetRawText(), _json)
+                ?? throw new InvalidOperationException("Respons pagination server tidak dapat dibaca.");
+            if (response.Data is null || response.Meta?.TotalPages is not int totalPages || totalPages < 0)
+            {
+                throw new InvalidOperationException("Respons pagination server tidak memuat data atau metadata yang valid.");
+            }
+            result.AddRange(response.Data);
+            if (page >= totalPages) return result;
+        }
     }
 
     public async Task<T> PutAsync<T>(string route, object body)
@@ -72,7 +100,7 @@ internal sealed class ApiClient : IDisposable
         return result.User;
     }
 
-    private async Task<JsonElement> SendAsync(string route, HttpMethod method, object? body, bool includeToken = true, bool requireData = true)
+    private async Task<JsonElement> SendAsync(string route, HttpMethod method, object? body, bool includeToken = true, bool requireData = true, bool returnEnvelope = false)
     {
         using var request = new HttpRequestMessage(method, new Uri(new Uri(BaseUrl), route));
         if (includeToken && !string.IsNullOrWhiteSpace(Token)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
@@ -93,6 +121,7 @@ internal sealed class ApiClient : IDisposable
                 if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) Token = null;
                 throw new InvalidOperationException(message ?? "Permintaan API gagal.");
             }
+            if (returnEnvelope) return document.RootElement.Clone();
             if (document.RootElement.TryGetProperty("data", out var data)) return data.Clone();
             if (!requireData) return document.RootElement.Clone();
             throw new InvalidOperationException("Data API tidak ditemukan.");
