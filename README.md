@@ -27,7 +27,7 @@ Seluruh aplikasi client menggunakan REST API yang sama. Database SQLite hanya di
 
 Pastikan Git sudah terpasang di komputer. Buka terminal pada folder tempat project ingin disimpan, kemudian jalankan:
 
-```bash
+```cmd
 git clone https://github.com/linepur3/BeYou-Aja---PBAD.git
 ```
 
@@ -47,15 +47,15 @@ Setelah proses clone selesai, pastikan folder `server`, `web`, `mobile`, `deskto
 - .NET 10 SDK untuk menjalankan Desktop Kasir.
 - Android Studio/Android Emulator atau perangkat Android dengan Expo Go untuk menjalankan Mobile SPG.
 
-Jalankan setiap aplikasi dari terminal terpisah. Contoh perintah environment variable di bawah menggunakan **PowerShell**.
+Jalankan setiap aplikasi dari terminal terpisah. Semua perintah di bawah menggunakan **Command Prompt (CMD)**. Buka setiap CMD pada folder utama project, kecuali jika diarahkan ke folder tertentu.
 
 ## Menjalankan Semua Platform
 
 ### 1. Server API
 
-Buka PowerShell pertama dari folder utama project:
+Buka Command Prompt (CMD) pertama dari folder utama project:
 
-```powershell
+```cmd
 cd server
 npm install
 npm run dev
@@ -69,9 +69,9 @@ Jika database belum memiliki pengguna, server development membuat akun Admin awa
 
 ### 2. Web Admin
 
-Buka PowerShell kedua dari folder utama project:
+Buka Command Prompt (CMD) kedua dari folder utama project:
 
-```powershell
+```cmd
 cd web
 npm install
 npm run dev
@@ -81,15 +81,15 @@ Buka alamat yang ditampilkan Vite, biasanya `http://localhost:5173`. Login mengg
 
 Untuk memeriksa hasil build Web:
 
-```powershell
+```cmd
 npm run build
 ```
 
 ### 3. Mobile SPG
 
-Buka PowerShell ketiga dari folder utama project:
+Buka Command Prompt (CMD) ketiga dari folder utama project:
 
-```powershell
+```cmd
 cd mobile
 npm install
 ```
@@ -98,8 +98,8 @@ Atur alamat API sebelum menjalankan Expo.
 
 **Android Emulator** (server berjalan di komputer yang sama):
 
-```powershell
-$env:EXPO_PUBLIC_API_URL = "http://10.0.2.2:3000/api"
+```cmd
+set "EXPO_PUBLIC_API_URL=http://10.0.2.2:3000/api"
 npm start
 ```
 
@@ -109,18 +109,18 @@ npm start
 2. Jalankan `ipconfig` di komputer server dan cari alamat **IPv4 Address** pada adaptor jaringan yang digunakan.
 3. Ganti alamat contoh berikut dengan IPv4 komputer server:
 
-```powershell
-$env:EXPO_PUBLIC_API_URL = "http://192.168.1.20:3000/api"
+```cmd
+set "EXPO_PUBLIC_API_URL=http://192.168.1.20:3000/api"
 npm start
 ```
 
-Buka aplikasi melalui Expo Go atau perangkat/emulator yang didukung, lalu login menggunakan akun ber-role SPG. Jalankan perintah tersebut pada terminal PowerShell yang sama. Jika IP server berubah, atur ulang alamat API dan mulai ulang Expo.
+Buka aplikasi melalui Expo Go atau perangkat/emulator yang didukung, lalu login menggunakan akun ber-role SPG. Jalankan perintah pengaturan alamat API dan `npm start` pada jendela CMD yang sama. Variabel tersebut hanya berlaku selama jendela CMD itu masih digunakan. Jika IP server berubah, atur ulang alamat API pada jendela CMD dan mulai ulang Expo.
 
 ### 4. Desktop Kasir
 
-Jalankan pada Windows yang sudah memasang .NET 10 SDK. Buka PowerShell ke folder utama project:
+Jalankan pada Windows yang sudah memasang .NET 10 SDK. Buka Command Prompt (CMD) pada folder utama project:
 
-```powershell
+```cmd
 cd desktop
 dotnet run --project BeYou.Kasir.csproj
 ```
@@ -129,8 +129,8 @@ Jika API berjalan pada komputer yang sama, Desktop menggunakan `http://localhost
 
 Jika API berjalan pada komputer lain, atur alamat server sebelum menjalankan aplikasi:
 
-```powershell
-$env:BEYOU_API_BASE_URL = "http://192.168.1.20:3000/api"
+```cmd
+set "BEYOU_API_BASE_URL=http://192.168.1.20:3000/api"
 dotnet run --project BeYou.Kasir.csproj
 ```
 
