@@ -4,9 +4,9 @@ REST API BeYou menggunakan Node.js, Express, dan SQLite untuk Web Admin, Mobile 
 
 ## Menjalankan server lokal
 
-Buka PowerShell pada folder utama proyek, lalu jalankan:
+Buka Command Prompt (CMD) pada folder utama project, lalu jalankan:
 
-```powershell
+```cmd
 cd server
 npm install
 npm run dev
