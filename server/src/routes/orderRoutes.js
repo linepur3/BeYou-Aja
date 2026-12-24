@@ -13,6 +13,7 @@ router.put('/:id/items/:detailId', allowRoles('ADMIN', 'SPG'), orderController.u
 router.delete('/:id/items/:detailId', allowRoles('ADMIN', 'SPG'), orderController.deleteItem);
 router.put('/:id/kirim', allowRoles('ADMIN', 'SPG'), orderController.send);
 router.put('/:id/klaim', allowRoles('KASIR'), orderController.claim);
+router.put('/:id/lepas', allowRoles('KASIR'), orderController.release);
 router.get('/:id/validasi', allowRoles('ADMIN', 'KASIR'), orderController.validate);
 router.put('/:id/batal', allowRoles('ADMIN', 'SPG', 'KASIR'), orderController.cancel);
 router.delete('/:id', allowRoles('ADMIN', 'SPG'), orderController.remove);

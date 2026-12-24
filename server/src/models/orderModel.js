@@ -261,6 +261,33 @@ const claimDraft = async (id, cashierId) => {
   return { type: 'ok', draft: await findDraftById(id) };
 };
 
+const releaseDraft = async (id, cashierId) => {
+  await dbRun('BEGIN IMMEDIATE');
+  try {
+    const result = await dbRun(
+      `UPDATE pesanan_sementara
+       SET status = 'MENUNGGU_KASIR', id_kasir = NULL, diubah_pada = datetime('now')
+       WHERE id_pesanan_sementara = ? AND status = 'DIPROSES_KASIR' AND id_kasir = ?`,
+      [id, cashierId],
+    );
+    if (!result.changes) {
+      const draft = await dbGet(
+        'SELECT status, id_kasir FROM pesanan_sementara WHERE id_pesanan_sementara = ?',
+        [id],
+      );
+      await dbRun('ROLLBACK');
+      if (!draft) return { type: 'not_found' };
+      if (draft.status === 'DIPROSES_KASIR' && draft.id_kasir !== cashierId) return { type: 'forbidden' };
+      return { type: 'invalid_status' };
+    }
+    await dbRun('COMMIT');
+  } catch (error) {
+    await dbRun('ROLLBACK').catch(() => {});
+    throw error;
+  }
+  return { type: 'ok', draft: await findDraftById(id) };
+};
+
 const validateDraft = async (id) => {
   const draft = await findDraftById(id);
   if (!draft) return null;
@@ -391,6 +418,7 @@ module.exports = {
   deleteDraftItem,
   sendDraft,
   claimDraft,
+  releaseDraft,
   validateDraft,
   cancelDraft,
   checkoutDraft,

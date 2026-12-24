@@ -265,8 +265,33 @@ test('Admin awal wajib setup sekali sebelum login normal', { timeout: 30000 }, a
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier: 'cashier-user', password: 'CashierPassword123!' }),
     });
+    const cashierLoginResult = await cashierLogin.json();
     assert.equal(cashierLogin.status, 200);
     const cashierCookie = cashierLogin.headers.get('set-cookie').split(';')[0];
+
+    const cashierProducts = await fetch(`${baseUrl}/api/produk?page=1&limit=100&status=aktif`, {
+      headers: { Cookie: cashierCookie },
+    });
+    const cashierProductsResult = await cashierProducts.json();
+    assert.equal(cashierProducts.status, 200);
+    assert.equal(cashierProductsResult.data.some((product) => product.id_produk === productResult.data.id_produk), true);
+    assert.equal(typeof cashierProductsResult.meta.total_pages, 'number');
+
+    const cashierCustomers = await fetch(`${baseUrl}/api/pelanggan?page=1&limit=100`, {
+      headers: { Cookie: cashierCookie },
+    });
+    const cashierCustomersResult = await cashierCustomers.json();
+    assert.equal(cashierCustomers.status, 200);
+    assert.equal(cashierCustomersResult.data.some((customer) => customer.id_pelanggan === customerResult.data.id_pelanggan), true);
+    assert.equal(typeof cashierCustomersResult.meta.total_pages, 'number');
+
+    const cashierCustomerResponse = await fetch(`${baseUrl}/api/pelanggan`, {
+      method: 'POST',
+      headers: { Cookie: cashierCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nama_pelanggan: 'Pelanggan Kasir', no_telepon: '08123456789' }),
+    });
+    const cashierCustomerResult = await cashierCustomerResponse.json();
+    assert.equal(cashierCustomerResponse.status, 201);
 
     const createProductDraft = async () => {
       const response = await fetch(`${baseUrl}/api/pesanan-sementara`, {
@@ -289,6 +314,10 @@ test('Admin awal wajib setup sekali sebelum login normal', { timeout: 30000 }, a
       `${baseUrl}/api/pesanan-sementara/${id}/klaim`,
       { method: 'PUT', headers: { Cookie: cashierCookie, 'Content-Type': 'application/json' }, body: '{}' },
     );
+    const releaseDraft = async (id) => fetch(
+      `${baseUrl}/api/pesanan-sementara/${id}/lepas`,
+      { method: 'PUT', headers: { Cookie: cashierCookie, 'Content-Type': 'application/json' }, body: '{}' },
+    );
     const deleteDraft = async (id) => fetch(
       `${baseUrl}/api/pesanan-sementara/${id}`,
       { method: 'DELETE', headers: { Cookie: spgCookie } },
@@ -302,6 +331,34 @@ test('Admin awal wajib setup sekali sebelum login normal', { timeout: 30000 }, a
     assert.equal((await sendDraftToCashier(claimedDraft.id_pesanan_sementara)).status, 200);
     assert.equal((await claimDraft(claimedDraft.id_pesanan_sementara)).status, 200);
     assert.equal((await deleteDraft(claimedDraft.id_pesanan_sementara)).status, 200);
+
+    const releasedDraft = await createProductDraft();
+    assert.equal((await sendDraftToCashier(releasedDraft.id_pesanan_sementara)).status, 200);
+    assert.equal((await claimDraft(releasedDraft.id_pesanan_sementara)).status, 200);
+    const releaseResponse = await releaseDraft(releasedDraft.id_pesanan_sementara);
+    const releaseResult = await releaseResponse.json();
+    assert.equal(releaseResponse.status, 200);
+    assert.equal(releaseResult.data.status, 'MENUNGGU_KASIR');
+    assert.equal(releaseResult.data.id_kasir, null);
+    const cashierQueue = await fetch(`${baseUrl}/api/pesanan-sementara`, { headers: { Cookie: cashierCookie } });
+    const cashierQueueResult = await cashierQueue.json();
+    assert.equal(cashierQueueResult.data.some((draft) => draft.id_pesanan_sementara === releasedDraft.id_pesanan_sementara), true);
+
+    const rejectedDraft = await createProductDraft();
+    assert.equal((await sendDraftToCashier(rejectedDraft.id_pesanan_sementara)).status, 200);
+    assert.equal((await claimDraft(rejectedDraft.id_pesanan_sementara)).status, 200);
+    const rejectResponse = await fetch(
+      `${baseUrl}/api/pesanan-sementara/${rejectedDraft.id_pesanan_sementara}/batal`,
+      {
+        method: 'PUT',
+        headers: { Cookie: cashierCookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ alasan_batal: 'Ditolak kasir' }),
+      },
+    );
+    const rejectResult = await rejectResponse.json();
+    assert.equal(rejectResponse.status, 200);
+    assert.equal(rejectResult.data.status, 'DIBATALKAN');
+    assert.equal((await deleteDraft(rejectedDraft.id_pesanan_sementara)).status, 200);
 
     assert.equal((await sendDraftToCashier(draftWithCustomerResult.data.id_pesanan_sementara)).status, 200);
     assert.equal((await claimDraft(draftWithCustomerResult.data.id_pesanan_sementara)).status, 200);
@@ -317,6 +374,52 @@ test('Admin awal wajib setup sekali sebelum login normal', { timeout: 30000 }, a
     const convertedDraftDelete = await deleteDraft(draftWithCustomerResult.data.id_pesanan_sementara);
     assert.equal(convertedDraftDelete.status, 409);
     assert.equal((await convertedDraftDelete.json()).error.code, 'INVALID_STATUS');
+
+    const directSaleBody = {
+      id_pelanggan: cashierCustomerResult.data.id_pelanggan,
+      metode_bayar: 'Tunai',
+      jumlah_bayar: 50000,
+      total_disetujui: 50000,
+      detail: [{ id_produk: productResult.data.id_produk, qty: 1 }],
+    };
+    const forbiddenDirectCheckout = await fetch(`${baseUrl}/api/penjualan/checkout-langsung`, {
+      method: 'POST',
+      headers: { Cookie: spgCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(directSaleBody),
+    });
+    assert.equal(forbiddenDirectCheckout.status, 403);
+
+    const changedPriceCheckout = await fetch(`${baseUrl}/api/penjualan/checkout-langsung`, {
+      method: 'POST',
+      headers: { Cookie: cashierCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...directSaleBody, total_disetujui: 49999 }),
+    });
+    assert.equal(changedPriceCheckout.status, 409);
+    assert.equal((await changedPriceCheckout.json()).error.code, 'PRICE_CHANGED');
+
+    const directCheckout = await fetch(`${baseUrl}/api/penjualan/checkout-langsung`, {
+      method: 'POST',
+      headers: { Cookie: cashierCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(directSaleBody),
+    });
+    const directCheckoutResult = await directCheckout.json();
+    assert.equal(directCheckout.status, 201, `${JSON.stringify(directCheckoutResult)}\n${childOutput}`);
+    assert.equal(directCheckoutResult.data.status, 'Selesai');
+    assert.equal(directCheckoutResult.data.id_kasir, cashierLoginResult.data.user.id_pengguna);
+
+    const productAfterDirectCheckout = await fetch(
+      `${baseUrl}/api/produk/${productResult.data.id_produk}`,
+      { headers: { Cookie: cashierCookie } },
+    );
+    assert.equal((await productAfterDirectCheckout.json()).data.stok, 3);
+    const stockHistory = await fetch(
+      `${baseUrl}/api/persediaan/${productResult.data.id_produk}/riwayat`,
+      { headers: { Cookie: adminCookie } },
+    );
+    const stockHistoryResult = await stockHistory.json();
+    assert.equal(stockHistory.status, 200);
+    assert.equal(stockHistoryResult.data[0].no_penjualan, directCheckoutResult.data.no_penjualan);
+    assert.equal(stockHistoryResult.data[0].jenis, 'PENJUALAN');
 
     const reset = await fetch(`${baseUrl}/api/auth/password/reset`, {
       method: 'POST',

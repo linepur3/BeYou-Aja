@@ -103,6 +103,63 @@ const getSaleById = async (req, res) => {
   }
 };
 
+const directCheckout = async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Request body harus berupa object JSON.');
+  }
+  if (typeof body.id_pelanggan !== 'string' || !body.id_pelanggan.trim()) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Pelanggan wajib dipilih.');
+  }
+  if (!['Tunai', 'QRIS', 'Debit'].includes(body.metode_bayar)) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Metode pembayaran harus Tunai, QRIS, atau Debit.');
+  }
+  if (!Number.isSafeInteger(body.jumlah_bayar) || body.jumlah_bayar < 0
+    || !Number.isSafeInteger(body.total_disetujui) || body.total_disetujui < 0) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Jumlah bayar dan total disetujui harus berupa integer >= 0.');
+  }
+  if (!Array.isArray(body.detail) || body.detail.length === 0) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Pesanan harus memiliki minimal satu produk.');
+  }
+
+  const seenProducts = new Set();
+  for (const [index, line] of body.detail.entries()) {
+    if (!line || typeof line !== 'object' || Array.isArray(line)
+      || typeof line.id_produk !== 'string' || !line.id_produk.trim()
+      || !Number.isSafeInteger(line.qty) || line.qty < 1) {
+      return sendError(res, 400, 'VALIDATION_ERROR', `Detail produk ke-${index + 1} tidak valid.`);
+    }
+    if (seenProducts.has(line.id_produk)) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'Produk yang sama tidak boleh muncul dua kali.');
+    }
+    seenProducts.add(line.id_produk);
+  }
+
+  try {
+    const result = await salesModel.createCashierSale({
+      cashierId: req.authUser.id_pengguna,
+      customerId: body.id_pelanggan,
+      method: body.metode_bayar,
+      paid: body.jumlah_bayar,
+      expectedTotal: body.total_disetujui,
+      lines: body.detail,
+    });
+    if (result.type === 'customer_not_found') return sendError(res, 404, 'CUSTOMER_NOT_FOUND', 'Pelanggan tidak ditemukan.');
+    if (result.type === 'products_not_found') return sendError(res, 404, 'PRODUCT_NOT_FOUND', 'Satu atau lebih produk tidak ditemukan.', result.products.map((id_produk) => ({ id_produk })));
+    if (result.type === 'products_inactive') return sendError(res, 409, 'PRODUCT_INACTIVE', 'Produk nonaktif tidak dapat dijual.', result.products.map((id_produk) => ({ id_produk })));
+    if (result.type === 'insufficient_stock') return sendError(res, 409, 'INSUFFICIENT_STOCK', 'Stok produk tidak mencukupi.', result.issues);
+    if (result.type === 'price_changed') return sendError(res, 409, 'PRICE_CHANGED', 'Harga produk berubah. Periksa dan setujui total terbaru sebelum membayar.', [{ total_sekarang: result.total }]);
+    if (result.type === 'invalid_payment') return sendError(res, 400, 'PAYMENT_INVALID', 'Pembayaran tunai minimal sebesar total; QRIS dan Debit harus sama dengan total.');
+    if (result.type === 'total_overflow') return sendError(res, 400, 'VALIDATION_ERROR', 'Total pesanan melebihi batas nilai yang dapat diproses.');
+    return res.status(201).json({ success: true, data: result.sale });
+  } catch (error) {
+    if (error.code === 'STOCK_CHANGED') {
+      return sendError(res, 409, 'INSUFFICIENT_STOCK', 'Stok berubah saat checkout. Muat ulang katalog sebelum mencoba lagi.');
+    }
+    return sendDatabaseError(res, error, 'directCheckout');
+  }
+};
+
 const createSale = async (req, res) => {
   const validationError = validateCreateBody(req.body);
   if (validationError) {
@@ -260,6 +317,7 @@ const updateSaleStatus = async (req, res) => {
 module.exports = {
   getAllSales,
   getSaleById,
+  directCheckout,
   createSale,
   updateSaleStatus,
 };

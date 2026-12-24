@@ -139,6 +139,16 @@ const claim = async (req, res) => {
   } catch (error) { return databaseError(res, error, 'claimDraft'); }
 };
 
+const release = async (req, res) => {
+  try {
+    const result = await orderModel.releaseDraft(req.params.id, req.authUser.id_pengguna);
+    if (result.type === 'not_found') return sendError(res, 404, 'NOT_FOUND', 'Draft tidak ditemukan.');
+    if (result.type === 'forbidden') return sendError(res, 403, 'FORBIDDEN', 'Draft sedang diproses oleh kasir lain.');
+    if (result.type === 'invalid_status') return sendError(res, 409, 'INVALID_STATUS', 'Draft tidak sedang diproses dan tidak dapat dikembalikan ke antrean.');
+    return res.json({ success: true, data: result.draft });
+  } catch (error) { return databaseError(res, error, 'releaseDraft'); }
+};
+
 const validate = async (req, res) => {
   try {
     const draft = await orderModel.findDraftById(req.params.id);
@@ -195,4 +205,4 @@ const checkout = async (req, res) => {
   } catch (error) { return databaseError(res, error, 'checkoutDraft'); }
 };
 
-module.exports = { getAll, getById, create, update, addItem, updateItem, deleteItem, send, claim, validate, cancel, remove, checkout };
+module.exports = { getAll, getById, create, update, addItem, updateItem, deleteItem, send, claim, release, validate, cancel, remove, checkout };

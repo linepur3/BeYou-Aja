@@ -2,7 +2,7 @@ const { randomUUID } = require('crypto');
 const { dbRun, dbGet, dbAll } = require('../helpers/sqlite3_helpers');
 
 const saleColumns = `
-  id_penjualan, no_penjualan, id_pelanggan, tanggal_penjualan,
+  id_penjualan, no_penjualan, id_pelanggan, id_kasir, tanggal_penjualan,
   metode_bayar, status, total_penjualan, jumlah_bayar
 `;
 
@@ -72,6 +72,116 @@ const findLatestSaleNumber = async () => {
      LIMIT 1`
   );
   return row?.no_penjualan ?? null;
+};
+
+const createCashierSale = async ({ cashierId, customerId, method, paid, expectedTotal, lines }) => {
+  await dbRun('BEGIN IMMEDIATE');
+  try {
+    const customer = await findCustomerById(customerId);
+    if (!customer) {
+      await dbRun('ROLLBACK');
+      return { type: 'customer_not_found' };
+    }
+
+    const productIds = lines.map((line) => line.id_produk);
+    const products = await findProductsByIds(productIds);
+    if (products.length !== productIds.length) {
+      const existingIds = new Set(products.map((product) => product.id_produk));
+      const missing = productIds.filter((id) => !existingIds.has(id));
+      await dbRun('ROLLBACK');
+      return { type: 'products_not_found', products: missing };
+    }
+
+    const productsById = new Map(products.map((product) => [product.id_produk, product]));
+    const inactive = products.filter((product) => !product.is_aktif);
+    if (inactive.length) {
+      await dbRun('ROLLBACK');
+      return { type: 'products_inactive', products: inactive.map((product) => product.id_produk) };
+    }
+
+    const insufficient = lines
+      .filter((line) => productsById.get(line.id_produk).stok < line.qty)
+      .map((line) => ({
+        id_produk: line.id_produk,
+        stok_tersedia: productsById.get(line.id_produk).stok,
+        qty_diminta: line.qty,
+      }));
+    if (insufficient.length) {
+      await dbRun('ROLLBACK');
+      return { type: 'insufficient_stock', issues: insufficient };
+    }
+
+    const total = lines.reduce(
+      (sum, line) => sum + line.qty * productsById.get(line.id_produk).harga_jual,
+      0,
+    );
+    if (!Number.isSafeInteger(total)) {
+      await dbRun('ROLLBACK');
+      return { type: 'total_overflow' };
+    }
+    if (expectedTotal !== total) {
+      await dbRun('ROLLBACK');
+      return { type: 'price_changed', total };
+    }
+    if (method === 'Tunai' ? paid < total : paid !== total) {
+      await dbRun('ROLLBACK');
+      return { type: 'invalid_payment', total };
+    }
+
+    const saleId = randomUUID();
+    const latestNumber = await findLatestSaleNumber();
+    const latestSequence = latestNumber ? Number(latestNumber.slice(3)) : 0;
+    const saleNumber = `PJ-${String(Number.isFinite(latestSequence) ? latestSequence + 1 : 1).padStart(5, '0')}`;
+    const date = new Date().toISOString();
+    await dbRun(
+      `INSERT INTO penjualan
+       (id_penjualan, no_penjualan, id_pelanggan, id_kasir, tanggal_penjualan,
+        metode_bayar, status, total_penjualan, jumlah_bayar)
+       VALUES (?, ?, ?, ?, ?, ?, 'Selesai', ?, ?)`,
+      [saleId, saleNumber, customerId, cashierId, date, method, total, paid],
+    );
+
+    for (const line of lines) {
+      const product = productsById.get(line.id_produk);
+      const stockUpdate = await dbRun(
+        `UPDATE produk SET stok = stok - ?
+         WHERE id_produk = ? AND stok >= ? AND is_aktif = 1`,
+        [line.qty, line.id_produk, line.qty],
+      );
+      if (stockUpdate.changes !== 1) {
+        throw Object.assign(new Error('STOCK_CHANGED'), { code: 'STOCK_CHANGED' });
+      }
+
+      await dbRun(
+        `INSERT INTO penjualan_detail
+         (id_detail, id_penjualan, id_produk, qty, harga_satuan, subtotal)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [randomUUID(), saleId, line.id_produk, line.qty, product.harga_jual, line.qty * product.harga_jual],
+      );
+      await dbRun(
+        `INSERT INTO riwayat_stok
+         (id_riwayat, id_produk, id_penjualan, id_pengguna, jenis,
+          qty_perubahan, stok_sebelum, stok_sesudah, keterangan)
+         VALUES (?, ?, ?, ?, 'PENJUALAN', ?, ?, ?, ?)`,
+        [
+          randomUUID(),
+          line.id_produk,
+          saleId,
+          cashierId,
+          -line.qty,
+          product.stok,
+          product.stok - line.qty,
+          `Checkout langsung kasir ${saleNumber}`,
+        ],
+      );
+    }
+
+    await dbRun('COMMIT');
+    return { type: 'ok', sale: await findSaleById(saleId) };
+  } catch (error) {
+    await dbRun('ROLLBACK').catch(() => {});
+    throw error;
+  }
 };
 
 const createSale = async ({
@@ -282,6 +392,7 @@ module.exports = {
   findCustomerById,
   findProductsByIds,
   findLatestSaleNumber,
+  createCashierSale,
   createSale,
   updateSaleStatus,
 };
