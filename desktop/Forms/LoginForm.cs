@@ -15,8 +15,9 @@ internal sealed class LoginForm : Form
 
     public LoginForm()
     {
-        Text = "BeYou | Kasir"; StartPosition = FormStartPosition.CenterScreen; MinimumSize = new Size(450, 460); Size = new Size(500, 500); BackColor = Color.FromArgb(246, 247, 242);
-        var card = new Panel { Size = new Size(430, 430), Padding = new Padding(28), BackColor = Color.White, Anchor = AnchorStyles.None };
+        Text = "BeYou | Kasir"; StartPosition = FormStartPosition.CenterScreen; MinimumSize = new Size(420, 480); Size = new Size(520, 560); BackColor = Color.FromArgb(246, 247, 242);
+        var cardContainer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(24) };
+        var card = new Panel { Size = new Size(430, 430), Padding = new Padding(28), BackColor = Color.White };
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 7, BackColor = Color.White };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
         foreach (var height in new[] { 58, 28, 44, 28, 44, 50, 76 }) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
@@ -34,9 +35,21 @@ internal sealed class LoginForm : Form
         _login.Dock = DockStyle.Fill; _login.Margin = new Padding(0, 4, 0, 6); _login.BackColor = Color.FromArgb(35, 80, 67); _login.ForeColor = Color.White; _login.FlatStyle = FlatStyle.Flat;
         layout.Controls.Add(title, 0, 0); layout.SetColumnSpan(title, 2); layout.Controls.Add(usernameLabel, 0, 1); layout.SetColumnSpan(usernameLabel, 2); layout.Controls.Add(_username, 0, 2); layout.SetColumnSpan(_username, 2); layout.Controls.Add(passwordLabel, 0, 3); layout.SetColumnSpan(passwordLabel, 2); layout.Controls.Add(_password, 0, 4); layout.Controls.Add(_togglePassword, 1, 4); layout.Controls.Add(_login, 0, 5); layout.SetColumnSpan(_login, 2); layout.Controls.Add(_message, 0, 6); layout.SetColumnSpan(_message, 2);
         _login.Click += async (_, _) => await DoLoginAsync(); _password.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await DoLoginAsync(); } };
-        card.Controls.Add(layout); Controls.Add(card);
-        void CenterCard() => card.Location = new Point(Math.Max(0, (ClientSize.Width - card.Width) / 2), Math.Max(0, (ClientSize.Height - card.Height) / 2));
-        CenterCard(); Resize += (_, _) => CenterCard();
+        card.Controls.Add(layout);
+        cardContainer.Controls.Add(card);
+        Controls.Add(cardContainer);
+        void CenterCard()
+        {
+            card.Width = Math.Min(430, Math.Max(300, cardContainer.ClientSize.Width - 48));
+            card.Height = Math.Min(430, Math.Max(380, cardContainer.ClientSize.Height - 48));
+            card.Location = new Point(
+                Math.Max(24, (cardContainer.ClientSize.Width - card.Width) / 2),
+                Math.Max(24, (cardContainer.ClientSize.Height - card.Height) / 2));
+        }
+        CenterCard();
+        cardContainer.ClientSizeChanged += (_, _) => CenterCard();
+        Resize += (_, _) => CenterCard();
+        Shown += (_, _) => CenterCard();
     }
 
     private async Task DoLoginAsync()
