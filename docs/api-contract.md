@@ -210,7 +210,7 @@ ID aktual berupa UUID, bukan format contoh `CUS-001`.
 |---|---|---|---|
 | GET | `/api/pelanggan` | Daftar, pagination, dan pencarian | 200 |
 | GET | `/api/pelanggan/:id` | Detail pelanggan | 200 |
-| POST | `/api/pelanggan` | Membuat pelanggan; ID dibuat server | 201 |
+| POST | `/api/pelanggan` | ADMIN, SPG, atau KASIR membuat pelanggan; ID dibuat server | 201 |
 | PUT | `/api/pelanggan/:id` | Memperbarui satu atau lebih field | 200 |
 | DELETE | `/api/pelanggan/:id` | Menghapus pelanggan tanpa riwayat penjualan | 200 |
 
@@ -236,6 +236,7 @@ Response memiliki `data` dan `meta` pagination.
 
 - `nama_pelanggan` wajib pada POST, berupa string nonkosong setelah trim.
 - `no_telepon` dan `alamat` opsional; jika dikirim harus string atau `null`.
+- KASIR hanya diberi izin membuat pelanggan baru untuk pesanan; perubahan dan penghapusan tetap mengikuti izin ADMIN/SPG yang berlaku.
 - PUT menerima satu atau lebih field yang dapat diedit.
 - ID dibuat server. Daftar diurutkan berdasarkan nama secara ascending.
 
@@ -268,6 +269,7 @@ Foreign key `ON DELETE RESTRICT` pada tabel `penjualan` menjadi perlindungan tam
   "id_penjualan": "UUID-yang-dibuat-server",
   "no_penjualan": "PJ-00001",
   "id_pelanggan": "UUID-pelanggan",
+  "id_kasir": null,
   "tanggal_penjualan": "2026-11-07T10:30:00.000Z",
   "metode_bayar": "Tunai",
   "status": "Tertunda",
@@ -285,11 +287,12 @@ ID berupa UUID. Nomor transaksi dibuat server dengan pola `PJ-` dan nomor urut l
 | GET | `/api/penjualan` | Seluruh header transaksi, diurutkan terbaru | 200 |
 | GET | `/api/penjualan/:id` | Header beserta array `detail` | 200 |
 | POST | `/api/penjualan` | Tidak tersedia; checkout dilakukan melalui draft di Desktop Kasir | — |
+| POST | `/api/penjualan/checkout-langsung` | Kasir membuat dan menyelesaikan pesanan tanpa draft | 201 |
 | PATCH | `/api/penjualan/:id/status` | Admin dapat membatalkan transaksi lama | 200 |
 
 Belum ada endpoint DELETE Penjualan.
 
-Request dan validasi POST Penjualan yang terdokumentasi pada snapshot lama di bawah hanya menjadi catatan historis. Route langsung tersebut tidak lagi dipasang; gunakan alur draft pesanan dan checkout pada bagian 12 untuk membuat penjualan.
+Request POST `/api/penjualan` yang terdokumentasi pada snapshot lama di bawah adalah catatan historis; route tersebut tidak dipasang. Untuk checkout langsung kasir, gunakan `/api/penjualan/checkout-langsung`.
 
 ### 5.3 GET daftar
 
@@ -307,6 +310,7 @@ GET `/api/penjualan` saat ini:
       "id_penjualan": "UUID-penjualan",
       "no_penjualan": "PJ-00001",
       "id_pelanggan": "UUID-pelanggan",
+      "id_kasir": null,
       "tanggal_penjualan": "2026-11-07T10:30:00.000Z",
       "metode_bayar": "Tunai",
       "status": "Tertunda",
@@ -338,6 +342,26 @@ Request yang diterima saat ini:
 ~~~
 
 Implementasi menggunakan `detail`, bukan `items`; client wajib mengirim `tanggal_penjualan` dan `status`.
+
+Request tersebut adalah catatan implementasi lama dan tidak tersedia sebagai route aktif.
+
+### 5.4.1 POST Checkout langsung kasir
+
+`POST /api/penjualan/checkout-langsung` hanya dapat dipakai oleh role KASIR. Transaksi langsung selalu dibuat berstatus `Selesai`; harga, total, dan stok diperiksa ulang server di dalam transaksi SQLite.
+
+~~~json
+{
+  "id_pelanggan": "UUID-pelanggan",
+  "metode_bayar": "Tunai",
+  "jumlah_bayar": 200000,
+  "total_disetujui": 170000,
+  "detail": [
+    { "id_produk": "UUID-produk", "qty": 2 }
+  ]
+}
+~~~
+
+`total_disetujui` harus sama dengan total terbaru server. Jika katalog berubah sejak pesanan dibuat, server merespons `409 PRICE_CHANGED` agar kasir memeriksa dan menyetujui total terbaru. Stok yang tidak cukup menghasilkan `409 INSUFFICIENT_STOCK`; pembayaran tunai minimal sebesar total, sedangkan QRIS dan Debit harus tepat sama. Checkout mencatat kasir, detail penjualan, pengurangan stok, dan riwayat stok secara atomik.
 
 Validasi saat ini:
 - `id_pelanggan` wajib berupa string nonkosong dan harus ada di database.
@@ -508,7 +532,7 @@ Password disimpan sebagai hash `scrypt` dengan salt acak; password asli tidak di
 | Modul | Baca | Perubahan |
 |---|---|---|
 | Produk | ADMIN, SPG, KASIR | ADMIN |
-| Pelanggan | ADMIN, SPG | ADMIN, SPG untuk tambah/ubah; ADMIN untuk hapus |
+| Pelanggan | ADMIN, SPG, KASIR | ADMIN, SPG, KASIR untuk tambah; ADMIN, SPG untuk ubah; ADMIN untuk hapus |
 | Penjualan | ADMIN, KASIR | ADMIN, KASIR |
 | Pengguna | ADMIN | ADMIN |
 
@@ -580,11 +604,13 @@ SPG membuat dan mengubah draft miliknya pada status `DRAFT`. Pengiriman mengubah
 | PUT | `/api/pesanan-sementara/:id/kirim` | SPG pemilik, ADMIN | Kirim draft ke antrean kasir |
 | DELETE | `/api/pesanan-sementara/:id` | SPG pemilik, ADMIN | SPG dapat menghapus draft DRAFT, MENUNGGU_KASIR, DIPROSES_KASIR, atau DIBATALKAN; ADMIN dapat menghapus DRAFT atau DIBATALKAN. Draft DIKONVERSI yang sudah menjadi penjualan tidak dapat dihapus |
 | PUT | `/api/pesanan-sementara/:id/klaim` | KASIR | Klaim atomik dari antrean |
+| PUT | `/api/pesanan-sementara/:id/lepas` | KASIR pemilik klaim | Mengembalikan draft yang sedang diproses ke antrean tanpa menghapusnya |
 | GET | `/api/pesanan-sementara/:id/validasi` | ADMIN, KASIR | Bandingkan harga draft dengan harga terkini dan periksa stok |
-| PUT | `/api/pesanan-sementara/:id/batal` | SPG (DRAFT milik sendiri), KASIR (klaim sendiri), ADMIN | Batalkan draft yang memenuhi status akses |
+| PUT | `/api/pesanan-sementara/:id/batal` | SPG (DRAFT milik sendiri), KASIR (klaim sendiri), ADMIN | Menolak/membatalkan draft; status menjadi `DIBATALKAN` dan alasan disimpan |
 | POST | `/api/pesanan-sementara/:id/checkout` | KASIR pemilik klaim | Validasi ulang, pembayaran Tunai/QRIS/Debit, transaksi resmi |
+| POST | `/api/penjualan/checkout-langsung` | KASIR | Checkout pesanan kasir yang dibuat dari katalog tanpa draft SPG |
 
-Checkout meminta `{ "metode_bayar": "Tunai", "jumlah_bayar": 200000, "total_disetujui": 170000 }`. Harga yang berubah hanya dapat diteruskan setelah total terbaru disetujui pelanggan; nilai yang disetujui harus sama dengan hasil validasi terakhir. Jika stok berubah atau tidak cukup, checkout gagal tanpa membuat penjualan atau memotong sebagian stok. Tunai dapat memiliki kembalian; QRIS dan Debit harus dibayar pas.
+Checkout draft meminta `{ "metode_bayar": "Tunai", "jumlah_bayar": 200000, "total_disetujui": 170000 }`. Harga yang berubah hanya dapat diteruskan setelah total terbaru disetujui pelanggan; nilai yang disetujui harus sama dengan hasil validasi terakhir. Jika stok berubah atau tidak cukup, checkout gagal tanpa membuat penjualan atau memotong sebagian stok. Tunai dapat memiliki kembalian; QRIS dan Debit harus dibayar pas. Aksi lepas mengembalikan draft ke `MENUNGGU_KASIR`; aksi tolak mengubahnya ke `DIBATALKAN`, bukan menghapus record.
 
 Pembuatan draft menolak pelanggan yang kosong dengan `400 CUSTOMER_REQUIRED`. Pelanggan tidak dapat dihapus dari draft; draft lama yang belum memiliki pelanggan harus diperbarui dengan pelanggan sebelum dapat dikirim ke Kasir.
 Item pada detail draft turut mengembalikan `gambar_url` produk bila tersedia agar aplikasi mobile dan Desktop Kasir dapat menampilkan thumbnail.

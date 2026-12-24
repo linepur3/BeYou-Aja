@@ -46,11 +46,17 @@ npm install
 npm start
 ```
 
-Mobile sudah diarahkan ke API lokal untuk Android Emulator (`10.0.2.2` mengarah ke komputer yang menjalankan emulator). Login memakai akun ber-role SPG.
+Mobile diarahkan ke API server lokal. Login memakai akun ber-role SPG.
 
-#### Jika Mobile dijalankan di HP fisik atau server di komputer lain
+#### Alamat API untuk Mobile
 
-Pastikan HP dan komputer server berada di jaringan Wi-Fi yang sama. Di komputer server, buka Command Prompt lalu jalankan `ipconfig` dan cari **IPv4 Address** pada adaptor Wi-Fi yang aktif. Ubah alamat di satu file, `mobile/src/api/client.ts`, pada konstanta `API_URL`: ganti `10.0.2.2` dengan IPv4 komputer server, misalnya `http://192.168.1.20:3000/api`. Web tetap memakai `localhost` bila dibuka di komputer server. Desktop tetap memakai `localhost` bila berjalan di komputer server yang sama; bila Desktop di komputer lain, ganti alamat dasar di `desktop/Services/ApiClient.cs`. Jadi Mobile di HP fisik hanya perlu perubahan Mobile; Desktop di PC berbeda hanya perlu perubahan Desktop. Pastikan firewall Windows mengizinkan koneksi masuk TCP port 3000. Server sudah menerima koneksi jaringan pada port tersebut. Jika alamat IP komputer berubah, perbarui nilai client yang berjalan di perangkat lain dan mulai ulang aplikasi.
+Semua client harus menunjuk ke server API yang sama agar memakai data produk dan pelanggan yang sama.
+
+- Android Emulator: sebelum `npm start`, atur `$env:EXPO_PUBLIC_API_URL = "http://10.0.2.2:3000/api"` di PowerShell.
+- HP fisik: pastikan HP dan komputer server berada di Wi-Fi yang sama. Cari **IPv4 Address** komputer server dengan `ipconfig`, lalu atur `$env:EXPO_PUBLIC_API_URL = "http://192.168.1.20:3000/api"` di PowerShell sebelum `npm start` (ganti contoh IP dengan IP server).
+- Desktop pada komputer server memakai `localhost` otomatis. Jika Desktop berjalan di komputer lain, atur `$env:BEYOU_API_BASE_URL = "http://192.168.1.20:3000/api"` sebelum menjalankannya.
+
+Web tetap memakai `localhost` bila dibuka di komputer server. Pastikan firewall Windows mengizinkan koneksi masuk TCP port 3000. Jika alamat IP server berubah, perbarui nilai environment dan mulai ulang aplikasi.
 
 ### 4. Jalankan Desktop Kasir
 
@@ -61,7 +67,9 @@ cd desktop
 dotnet run --project BeYou.Kasir.csproj
 ```
 
-Desktop memakai API lokal secara otomatis (`localhost`) saat API berjalan pada komputer yang sama. Jika server berjalan di komputer lain, ubah `BaseUrl` bawaan di `desktop/Services/ApiClient.cs` ke IPv4 komputer server; tidak perlu mengubah file Mobile atau Web. Login memakai akun ber-role KASIR.
+Desktop memakai API lokal secara otomatis (`localhost`) saat API berjalan pada komputer yang sama. Jika server berjalan di komputer lain, atur `BEYOU_API_BASE_URL` ke alamat API server sebelum menjalankan aplikasi. Katalog produk aktif dan pelanggan dimuat dari API tersebut, termasuk halaman berikutnya; masuk kembali ke tab **Pesanan langsung** atau tekan **Muat ulang katalog** untuk mengambil data terbaru. Login memakai akun ber-role KASIR.
+
+Di Desktop, kasir dapat menyelesaikan draft dari antrean atau membuat pesanan langsung dari katalog. Pesanan langsung dapat memakai pelanggan yang sudah ada atau membuat pelanggan baru; item dapat diubah atau dihapus sebelum pembayaran. Aksi **Kembalikan ke antrean** melepas klaim tanpa menghapus draft, sedangkan **Tolak draft** menandainya sebagai dibatalkan.
 
 ## Susunan folder
 
