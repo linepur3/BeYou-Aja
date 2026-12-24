@@ -37,14 +37,14 @@ Sistem ini dirancang dengan pendekatan multi-platform agar setiap bagian operasi
 
 ## 🏗️ Arsitektur Sistem
 
-Ketiga aplikasi client berkomunikasi dengan satu REST API. Database SQLite hanya diakses oleh server, bukan secara langsung oleh Web, Mobile, atau Desktop.
+Web Admin, Mobile SPG, dan Desktop Kasir terhubung ke REST API. API menerima permintaan dari aplikasi, membaca atau menyimpan data ke database SQLite, lalu mengirimkan hasilnya kembali ke aplikasi.
 
 ```mermaid
 flowchart TD
-    A["🖥️ Web Admin<br/>ADMIN"] --> API["⚙️ REST API<br/>Node.js + Express"]
-    B["📱 Mobile SPG<br/>SPG"] --> API
-    C["🧾 Desktop Kasir<br/>KASIR"] --> API
-    API --> DB[("🗄️ SQLite Database")]
+    A["Web Admin"] <--> API["REST API<br/>Node.js + Express"]
+    B["Mobile SPG"] <--> API
+    C["Desktop Kasir"] <--> API
+    API <--> DB[("SQLite Database")]
 ```
 
 ## ✨ Fitur Utama
