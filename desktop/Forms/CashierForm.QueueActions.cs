@@ -31,7 +31,7 @@ internal sealed partial class CashierForm : Form
 
         private async Task OpenDraftAsync(DraftDto draft)
         {
-            _selected = draft; _validated = null; _detail = null; _lines.DataSource = null; ClearProductThumbnailCache(); _cancelDraft.Visible = false; _checkout.Enabled = false; _claim.Enabled = false; _message.Text = "Memeriksa draft…";
+            _selected = draft; _validated = null; _detail = null; _lines.DataSource = null; ClearProductThumbnailCache(); _cancelDraft.Visible = false; _rejectDraft.Visible = false; _checkout.Enabled = false; _claim.Enabled = false; _message.Text = "Memeriksa draft…";
             try
             {
                 if (draft.Status == "MENUNGGU_KASIR")
@@ -62,6 +62,7 @@ internal sealed partial class CashierForm : Form
             _amount.Text = _paymentMethod.SelectedItem?.ToString() == "Tunai" ? _validated.CurrentTotal.ToString() : _validated.CurrentTotal.ToString();
             _claim.Text = "Validasi ulang";
             _cancelDraft.Visible = true;
+            _rejectDraft.Visible = true;
             _checkout.Enabled = _validated.Issues.Count == 0;
             _message.Text = "Periksa jumlah, harga terbaru, dan persetujuan pelanggan sebelum menyelesaikan pembayaran."; _message.ForeColor = Color.FromArgb(75, 97, 79);
             UpdatePaymentHint();
@@ -93,9 +94,16 @@ internal sealed partial class CashierForm : Form
             {
                 _lastSale = await _api.PostAsync<SaleDto>($"pesanan-sementara/{Uri.EscapeDataString(selectedId)}/checkout", new { metode_bayar = method, jumlah_bayar = amount, total_disetujui = _validated.CurrentTotal });
                 _receiptCustomer = _detail.CustomerName ?? "Tanpa pelanggan";
+                _receiptLines.Clear();
+                _receiptLines.AddRange(_validated.Lines.Select(line => new ReceiptLine(
+                    line.ProductName,
+                    line.Sku,
+                    $"{line.Color}/{line.Size}",
+                    line.Quantity,
+                    line.CurrentPrice)));
                 ShowReceipt();
                 _selected = null; _detail = null; _validated = null; _lines.DataSource = null; ClearProductThumbnailCache();
-                _draftHeading.Text = "Pilih draft dari antrean"; _draftInfo.Text = ""; _validation.Text = ""; _checkout.Enabled = false; _claim.Text = "Klaim & validasi draft"; _cancelDraft.Visible = false;
+                _draftHeading.Text = "Pilih draft dari antrean"; _draftInfo.Text = ""; _validation.Text = ""; _checkout.Enabled = false; _claim.Text = "Klaim & validasi draft"; _cancelDraft.Visible = false; _rejectDraft.Visible = false;
                 await RefreshQueueAsync();
             }
             catch (Exception ex)
@@ -104,7 +112,16 @@ internal sealed partial class CashierForm : Form
                 _message.Text = ex.Message; _message.ForeColor = Color.Firebrick;
                 if (_selected?.Id == selectedId)
                 {
-                    try { _validated = await _api.GetAsync<ValidationDto>($"pesanan-sementara/{Uri.EscapeDataString(selectedId)}/validasi"); ShowDraftReview(); } catch { }
+                    try
+                    {
+                        _validated = await _api.GetAsync<ValidationDto>($"pesanan-sementara/{Uri.EscapeDataString(selectedId)}/validasi");
+                        ShowDraftReview();
+                    }
+                    catch (Exception refreshError)
+                    {
+                        _message.Text = $"{ex.Message} Gagal memuat ulang validasi: {refreshError.Message}";
+                        _message.ForeColor = Color.Firebrick;
+                    }
                 }
             }
             finally { _checkout.Enabled = _validated?.Issues.Count == 0; }
@@ -113,13 +130,30 @@ internal sealed partial class CashierForm : Form
         private async Task CancelCurrentDraftAsync()
         {
             if (_detail is null || _detail.Status != "DIPROSES_KASIR" || _detail.CashierId != _user.Id) return;
-            if (MessageBox.Show("Batalkan draft yang sedang Anda proses?", "Konfirmasi", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (MessageBox.Show("Kembalikan draft ke antrean kasir? Draft tidak akan dihapus.", "Kembalikan ke antrean", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try
             {
-                await _api.PutAsync<DraftDetailDto>($"pesanan-sementara/{Uri.EscapeDataString(_detail.Id)}/batal", new { alasan_batal = "Dibatalkan oleh kasir" });
+                await _api.PutAsync<DraftDetailDto>($"pesanan-sementara/{Uri.EscapeDataString(_detail.Id)}/lepas", new { });
                 _selected = null; _detail = null; _validated = null; _lines.DataSource = null; ClearProductThumbnailCache();
-                _draftHeading.Text = "Pilih draft dari antrean"; _draftInfo.Text = ""; _validation.Text = ""; _checkout.Enabled = false; _claim.Text = "Klaim & validasi draft"; _cancelDraft.Visible = false;
-                _message.Text = "Draft dibatalkan."; _message.ForeColor = Color.FromArgb(75, 97, 79);
+                _draftHeading.Text = "Pilih draft dari antrean"; _draftInfo.Text = ""; _validation.Text = ""; _checkout.Enabled = false; _claim.Text = "Klaim & validasi draft"; _cancelDraft.Visible = false; _rejectDraft.Visible = false;
+                _message.Text = "Draft dikembalikan ke antrean tanpa dihapus."; _message.ForeColor = Color.FromArgb(75, 97, 79);
+                await RefreshQueueAsync();
+            }
+            catch (Exception ex) { if (!HandleExpiredSession()) { _message.Text = ex.Message; _message.ForeColor = Color.Firebrick; } }
+        }
+
+        private async Task RejectCurrentDraftAsync()
+        {
+            if (_detail is null || _detail.Status != "DIPROSES_KASIR" || _detail.CashierId != _user.Id) return;
+            if (MessageBox.Show("Tolak draft ini? Draft tetap tersimpan dengan status ditolak dan alasan pembatalan.", "Tolak draft", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            try
+            {
+                await _api.PutAsync<DraftDetailDto>(
+                    $"pesanan-sementara/{Uri.EscapeDataString(_detail.Id)}/batal",
+                    new { alasan_batal = "Ditolak oleh kasir" });
+                _selected = null; _detail = null; _validated = null; _lines.DataSource = null; ClearProductThumbnailCache();
+                _draftHeading.Text = "Pilih draft dari antrean"; _draftInfo.Text = ""; _validation.Text = ""; _checkout.Enabled = false; _claim.Text = "Klaim & validasi draft"; _cancelDraft.Visible = false; _rejectDraft.Visible = false;
+                _message.Text = "Draft ditolak dan tetap tersimpan dalam riwayat."; _message.ForeColor = Color.FromArgb(75, 97, 79);
                 await RefreshQueueAsync();
             }
             catch (Exception ex) { if (!HandleExpiredSession()) { _message.Text = ex.Message; _message.ForeColor = Color.Firebrick; } }
