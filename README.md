@@ -1,59 +1,128 @@
-# BeYou Aja — PBAD
+<div align="center">
 
-## Tentang Project
+# 👕 BeYou Aja — Sales Management System
 
-**BeYou Aja** adalah sistem informasi penjualan yang dikembangkan untuk BeYou Prestige Apparel. Project ini dirancang untuk membantu proses operasional penjualan pakaian jadi dan layanan kustomisasi/sablon melalui tiga aplikasi yang saling terhubung ke satu server API dan database terpusat.
+**Sistem Informasi Penjualan BeYou Prestige Apparel**
 
-Sistem terdiri dari empat bagian utama:
+Platform penjualan terintegrasi yang menghubungkan Admin, SPG, dan Kasir melalui aplikasi Web, Mobile, dan Desktop dalam satu REST API dan database terpusat.
 
-| Komponen | Pengguna | Fungsi utama |
+![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-Web%20%26%20Mobile-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![React Native](https://img.shields.io/badge/React_Native-Mobile-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![Expo](https://img.shields.io/badge/Expo-Mobile%20Runtime-000020?style=for-the-badge&logo=expo&logoColor=white)
+![C Sharp](https://img.shields.io/badge/C%23-Desktop-68217A?style=for-the-badge&logo=csharp&logoColor=white)
+![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-Backend-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-REST_API-000000?style=for-the-badge&logo=express&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+
+</div>
+
+---
+
+## 📖 Tentang Project
+
+**BeYou Aja** merupakan sistem informasi penjualan yang dikembangkan untuk mendukung pengelolaan operasional penjualan produk pakaian jadi di BeYou Prestige Apparel.
+
+Sistem ini dirancang dengan pendekatan multi-platform agar setiap bagian operasional dapat bekerja melalui aplikasi yang sesuai dengan perannya. Data produk, pelanggan, pesanan, transaksi, dan persediaan dikelola melalui satu backend sehingga seluruh platform menggunakan sumber data yang sama.
+
+## 🧩 Platform Sistem
+
+| Platform | Pengguna | Tanggung Jawab |
 |---|---|---|
-| Web Admin | ADMIN | Mengelola produk, pelanggan, pengguna, persediaan, penjualan, dan laporan. |
-| Mobile SPG | SPG | Melihat katalog, mengelola data pelanggan, dan mengirim draft pesanan. |
-| Desktop Kasir | KASIR | Memvalidasi draft pesanan dan menyelesaikan checkout. |
-| REST API + SQLite | Seluruh aplikasi | Menyediakan layanan data, autentikasi, pencatatan transaksi, dan perubahan stok. |
+| 🖥️ **Web Admin** | ADMIN | Mengelola produk, pelanggan, akun pengguna, persediaan, penjualan, dan laporan. |
+| 📱 **Mobile SPG** | SPG | Melihat katalog produk, mengelola pelanggan, serta membuat dan mengirim draft pesanan. |
+| 🧾 **Desktop Kasir** | KASIR | Mengelola antrean draft pesanan, memvalidasi pesanan, dan menyelesaikan checkout. |
+| ⚙️ **REST API** | Semua platform | Menangani autentikasi, proses bisnis, pertukaran data, dan akses database SQLite. |
 
-Seluruh aplikasi client menggunakan REST API yang sama. Database SQLite hanya diakses oleh server agar data yang digunakan Web, Mobile, dan Desktop tetap terpusat.
+## 🏗️ Arsitektur Sistem
 
-## Teknologi yang Digunakan
+Ketiga aplikasi client berkomunikasi dengan satu REST API. Database SQLite hanya diakses oleh server, bukan secara langsung oleh Web, Mobile, atau Desktop.
 
-- **Web Admin:** React, TypeScript, Vite.
-- **Mobile SPG:** React Native, Expo, TypeScript.
-- **Desktop Kasir:** C# Windows Forms dan .NET 10.
-- **Backend:** Node.js dan Express.
-- **Database:** SQLite.
+```mermaid
+flowchart TD
+    A["🖥️ Web Admin<br/>ADMIN"] --> API["⚙️ REST API<br/>Node.js + Express"]
+    B["📱 Mobile SPG<br/>SPG"] --> API
+    C["🧾 Desktop Kasir<br/>KASIR"] --> API
+    API --> DB[("🗄️ SQLite Database")]
+```
 
-## Clone Repository
+## ✨ Fitur Utama
 
-Pastikan Git sudah terpasang di komputer. Buka terminal pada folder tempat project ingin disimpan, kemudian jalankan:
+### 🖥️ Web Admin
+- Login dan autentikasi Admin.
+- Pengelolaan data produk.
+- Pengelolaan data pelanggan.
+- Pengelolaan akun pengguna dan role.
+- Penyesuaian persediaan serta riwayat perubahan stok.
+- Pemantauan riwayat penjualan.
+- Dashboard dan laporan penjualan.
+
+### 📱 Mobile SPG
+- Login akun SPG.
+- Melihat katalog produk.
+- Mengelola data pelanggan.
+- Membuat draft pesanan dan memilih pelanggan.
+- Menambahkan produk ke draft, mengubah jumlah, dan mengirim draft ke antrean Kasir.
+- Mengelola informasi akun.
+
+### 🧾 Desktop Kasir
+- Login akun Kasir.
+- Melihat dan memuat ulang katalog produk serta data pelanggan dari API.
+- Melihat antrean draft pesanan dari SPG.
+- Mengklaim dan memproses draft pesanan.
+- Mengembalikan draft ke antrean atau menolak draft.
+- Membuat pesanan langsung dari katalog.
+- Melakukan checkout dan mengelola informasi akun.
+
+### ⚙️ REST API & Database
+- Autentikasi dan pembatasan akses berdasarkan role.
+- API terpusat untuk produk, pelanggan, pengguna, persediaan, penjualan, dan draft pesanan.
+- Penyimpanan transaksi dan perubahan stok melalui server.
+- Database SQLite yang diinisialisasi secara lokal oleh server.
+
+## 🛠️ Tech Stack
+
+| Bagian | Teknologi |
+|---|---|
+| Web Admin | React, TypeScript, Vite |
+| Mobile SPG | React Native, TypeScript, Expo |
+| Desktop Kasir | C#, Windows Forms, .NET 10 |
+| Backend | Node.js, Express |
+| Database | SQLite |
+| HTTP Client | Axios |
+| Version Control | Git & GitHub |
+
+---
+
+## 🚀 Installation & Setup
+
+Panduan berikut menggunakan **Windows Command Prompt (CMD)**. Jalankan setiap platform pada jendela CMD yang berbeda agar seluruh proses dapat berjalan bersamaan.
+
+### 1. Prerequisites
+
+Pastikan perangkat sudah memiliki:
+
+- Windows 10/11.
+- [Git](https://git-scm.com/downloads).
+- [Node.js 22.13 atau lebih baru](https://nodejs.org/).
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) untuk Desktop Kasir.
+- Android Studio/Android Emulator atau perangkat Android dengan Expo Go untuk Mobile SPG.
+
+### 2. Clone Repository
+
+Buka CMD pada folder tempat project ingin disimpan:
 
 ```cmd
 git clone https://github.com/linepur3/BeYou-Aja---PBAD.git
-```
-
-Masuk ke folder project:
-
-```bash
 cd BeYou-Aja---PBAD
 ```
 
-Setelah proses clone selesai, pastikan folder `server`, `web`, `mobile`, `desktop`, dan `docs` tersedia di dalam folder project.
+Setelah proses clone selesai, struktur folder utama akan berisi `server`, `web`, `mobile`, `desktop`, dan `docs`.
 
-## Prasyarat
+### 3. Run Server API
 
-- Windows 10/11.
-- Git.
-- Node.js 22.13 atau lebih baru.
-- .NET 10 SDK untuk menjalankan Desktop Kasir.
-- Android Studio/Android Emulator atau perangkat Android dengan Expo Go untuk menjalankan Mobile SPG.
-
-Jalankan setiap aplikasi dari terminal terpisah. Semua perintah di bawah menggunakan **Command Prompt (CMD)**. Buka setiap CMD pada folder utama project, kecuali jika diarahkan ke folder tertentu.
-
-## Menjalankan Semua Platform
-
-### 1. Server API
-
-Buka Command Prompt (CMD) pertama dari folder utama project:
+Buka CMD pertama pada folder utama project:
 
 ```cmd
 cd server
@@ -61,15 +130,16 @@ npm install
 npm run dev
 ```
 
-Server berjalan di `http://localhost:3000`. Biarkan terminal ini tetap terbuka selama Web, Mobile, dan Desktop digunakan.
+Server berjalan pada:
 
-Periksa server melalui `http://localhost:3000/api/health`. Pastikan server dan database siap sebelum menjalankan client.
+- API: `http://localhost:3000`
+- Health check: `http://localhost:3000/api/health`
 
-Jika database belum memiliki pengguna, server development membuat akun Admin awal. Lihat [Panduan Login](docs/login-guide.md) untuk kredensial dan proses login pertama.
+Biarkan jendela CMD server tetap terbuka selama platform lain digunakan. Pastikan health check dapat diakses sebelum melanjutkan.
 
-### 2. Web Admin
+### 4. Run Web Admin
 
-Buka Command Prompt (CMD) kedua dari folder utama project:
+Buka CMD kedua pada folder utama project:
 
 ```cmd
 cd web
@@ -77,111 +147,139 @@ npm install
 npm run dev
 ```
 
-Buka alamat yang ditampilkan Vite, biasanya `http://localhost:5173`. Login menggunakan akun ADMIN. Admin awal harus menyelesaikan pengaturan akun terlebih dahulu. Selanjutnya Admin dapat membuat akun SPG dan KASIR melalui menu Pengguna.
+Buka alamat yang ditampilkan Vite, biasanya `http://localhost:5173`.
 
-Untuk memeriksa hasil build Web:
+Untuk memeriksa build Web:
 
 ```cmd
 npm run build
 ```
 
-### 3. Mobile SPG
+### 5. Run Mobile SPG
 
-Buka Command Prompt (CMD) ketiga dari folder utama project:
+Buka CMD ketiga pada folder utama project:
 
 ```cmd
 cd mobile
 npm install
 ```
 
-Atur alamat API sebelum menjalankan Expo.
+**Android Emulator**
 
-**Android Emulator** (server berjalan di komputer yang sama):
+Jika Server API berjalan di komputer yang sama, atur alamat API berikut sebelum menjalankan Expo:
 
 ```cmd
 set "EXPO_PUBLIC_API_URL=http://10.0.2.2:3000/api"
 npm start
 ```
 
-**Perangkat Android fisik:**
+**Perangkat Android Fisik**
 
-1. Sambungkan HP dan komputer server ke jaringan Wi-Fi yang sama.
-2. Jalankan `ipconfig` di komputer server dan cari alamat **IPv4 Address** pada adaptor jaringan yang digunakan.
-3. Ganti alamat contoh berikut dengan IPv4 komputer server:
+1. Pastikan HP dan komputer yang menjalankan Server API terhubung ke jaringan Wi-Fi yang sama.
+2. Di komputer server, jalankan `ipconfig` dan cari **IPv4 Address** dari adaptor jaringan yang digunakan.
+3. Ganti alamat IP contoh di bawah dengan IPv4 komputer server:
 
 ```cmd
 set "EXPO_PUBLIC_API_URL=http://192.168.1.20:3000/api"
 npm start
 ```
 
-Buka aplikasi melalui Expo Go atau perangkat/emulator yang didukung, lalu login menggunakan akun ber-role SPG. Jalankan perintah pengaturan alamat API dan `npm start` pada jendela CMD yang sama. Variabel tersebut hanya berlaku selama jendela CMD itu masih digunakan. Jika IP server berubah, atur ulang alamat API pada jendela CMD dan mulai ulang Expo.
+Buka aplikasi melalui Expo Go atau perangkat/emulator yang didukung. Login menggunakan akun dengan role SPG.
 
-### 4. Desktop Kasir
+> **Catatan:** Perintah `set` hanya berlaku pada jendela CMD yang sedang digunakan. Jalankan perintah pengaturan alamat API dan `npm start` pada jendela CMD yang sama. Jika IP server berubah, atur ulang alamat API dan mulai ulang Expo.
 
-Jalankan pada Windows yang sudah memasang .NET 10 SDK. Buka Command Prompt (CMD) pada folder utama project:
+### 6. Run Desktop Kasir
+
+Jalankan pada Windows yang sudah memasang .NET 10 SDK. Buka CMD ke folder utama project:
 
 ```cmd
 cd desktop
 dotnet run --project BeYou.Kasir.csproj
 ```
 
-Jika API berjalan pada komputer yang sama, Desktop menggunakan `http://localhost:3000/api` secara otomatis.
+Jika Server API berjalan pada komputer yang sama, Desktop menggunakan `http://localhost:3000/api` secara otomatis.
 
-Jika API berjalan pada komputer lain, atur alamat server sebelum menjalankan aplikasi:
+Jika Server API berjalan pada komputer lain, atur alamat API sebelum menjalankan aplikasi:
 
 ```cmd
 set "BEYOU_API_BASE_URL=http://192.168.1.20:3000/api"
 dotnet run --project BeYou.Kasir.csproj
 ```
 
-Ganti IP contoh dengan IPv4 komputer server. Login menggunakan akun ber-role KASIR.
+Ganti alamat IP contoh dengan IPv4 komputer server. Login menggunakan akun dengan role KASIR.
 
-Kasir dapat memproses draft dari antrean atau membuat pesanan langsung dari katalog. Aksi **Kembalikan ke antrean** melepas klaim tanpa menghapus draft, sedangkan **Tolak draft** membatalkan draft.
+---
 
-## Konfigurasi Jaringan
+## 🔐 Login Awal
 
-- Web yang dibuka pada komputer server menggunakan API lokal.
-- Android Emulator mengakses komputer host melalui `10.0.2.2`.
-- Perangkat fisik dan komputer server harus berada di jaringan yang sama dan menggunakan IPv4 komputer server sebagai alamat API.
-- Jika client berada di komputer/perangkat lain, pastikan Windows Firewall mengizinkan koneksi masuk TCP port 3000.
-- Semua client harus terhubung ke server API yang sama agar membaca data yang sama.
+Jika database SQLite baru dibuat dan belum memiliki pengguna, server development akan membuat akun Admin awal:
 
-## Susunan Folder
+| Informasi | Kredensial Awal |
+|---|---|
+| Username | `admin` |
+| Password | `admin12345` |
+| Role | `ADMIN` |
+
+Pada login pertama, Admin wajib menyelesaikan pengaturan akun dengan mengisi username baru, email pemulihan, dan password baru. Setelah itu, Admin dapat membuat akun SPG dan KASIR melalui menu Pengguna.
+
+**Penting:** akun default hanya dibuat ketika tabel pengguna masih kosong. Kredensial tersebut bukan akun online bersama dan tidak otomatis tersedia jika database sudah memiliki pengguna.
+
+Lihat [Panduan Login dan Akun Pengguna](docs/login-guide.md) untuk langkah lengkap.
+
+## 🌐 Konfigurasi Jaringan
+
+- Web dan Desktop dapat menggunakan `localhost` jika berjalan pada komputer yang sama dengan server.
+- Android Emulator mengakses host komputer melalui `10.0.2.2`.
+- HP fisik menggunakan IPv4 komputer server dan harus berada pada jaringan yang sama.
+- Jika client berada di perangkat lain, izinkan koneksi masuk TCP port `3000` pada Windows Firewall.
+- Seluruh client harus diarahkan ke Server API yang sama agar menggunakan database yang sama.
+
+## 🔄 Alur Operasional
+
+1. **Admin** mengelola produk, pelanggan, pengguna, persediaan, dan memantau penjualan melalui Web Admin.
+2. **SPG** memilih produk, mengelola pelanggan, lalu membuat dan mengirim draft pesanan melalui Mobile.
+3. **Kasir** menerima draft pada antrean Desktop, memvalidasi pesanan, dan menyelesaikan checkout.
+4. **Server API** menyimpan transaksi dan perubahan stok ke database SQLite.
+
+## 📁 Project Structure
 
 ```text
-server/src/{auth,config,controllers,helpers,middlewares,models,routes,sql_scripts}
-web/src/{api,components,screens,utils}
-mobile/src/{api,components,screens,theme,utils}
-desktop/{Forms,Models,Services}
-docs/
+BeYou-Aja---PBAD/
+├── server/       # REST API, autentikasi, dan SQLite
+├── web/          # Web Admin (React + TypeScript)
+├── mobile/       # Mobile SPG (React Native + Expo)
+├── desktop/      # Desktop Kasir (C# Windows Forms)
+└── docs/         # Kontrak API, database, dan panduan login
 ```
 
-Semua client mengakses REST API; hanya server yang mengakses database SQLite.
-
-## Alur Penggunaan
-
-1. ADMIN mengelola produk, pelanggan, akun pengguna, persediaan, penjualan, dan laporan melalui Web Admin.
-2. SPG melihat katalog, mengelola pelanggan, dan mengirim draft pesanan melalui Mobile.
-3. KASIR memvalidasi draft dan menyelesaikan checkout melalui Desktop.
-4. Server API menyimpan transaksi dan perubahan stok ke database.
-
-## Pembagian Tugas Project
-
-| Anggota | Fokus |
-|---|---|
-| Kevin Federline | Koordinasi, API Produk, Web, dan koordinasi Auth |
-| Jeffrey Kosasi | API Pelanggan, Mobile, dan integrasi Auth Mobile |
-| Calvin Louis | API Penjualan, database, Auth API, dan Desktop |
-
-Pembagian tugas developer berbeda dari role pengguna aplikasi, yaitu ADMIN, SPG, dan KASIR.
-
-## Dokumentasi
+## 📚 Documentation
 
 - [Panduan Login dan Akun Pengguna](docs/login-guide.md)
 - [Kontrak API](docs/api-contract.md)
 - [Kontrak Database](docs/database-contract.md)
 - [Panduan Server](server/readme.md)
 
-## Email Pemulihan Akun
+## 👥 Project Team
 
-Fitur pengiriman email reset password memerlukan konfigurasi Gmail App Password pada environment server. Konfigurasi ini hanya diperlukan jika fitur reset melalui email akan digunakan; aplikasi tetap dapat dijalankan tanpa menyiapkan email. Jangan pernah commit file `.env` atau membagikan App Password.
+| Anggota | Tanggung Jawab |
+|---|---|
+| **Kevin Federline** | Project Manager, Web Admin, API Produk, koordinasi autentikasi |
+| **Jeffrey Kosasi** | Mobile SPG, API Pelanggan, integrasi autentikasi Mobile |
+| **Calvin Louis** | Desktop Kasir, API Penjualan, database, autentikasi API |
+
+## 🔒 Security Notes
+
+- Jangan gunakan password awal Admin untuk deployment atau penggunaan online.
+- Ganti kredensial Admin pada login pertama.
+- Jangan commit file `.env`, database lokal, secret autentikasi, atau kredensial pribadi.
+- Fitur reset password melalui email memerlukan konfigurasi Gmail App Password pada server. Konfigurasi ini bersifat opsional untuk menjalankan aplikasi.
+
+---
+
+<div align="center">
+
+**BeYou Aja — PBAD Project**
+
+Built with React, React Native, C#, Node.js, and SQLite.
+
+</div>
