@@ -2,55 +2,72 @@
 
 REST API BeYou menggunakan Node.js, Express, dan SQLite untuk Web Admin, Mobile SPG, dan Desktop Kasir.
 
-## Menjalankan lokal
+## Menjalankan server lokal
 
-Buka Command Prompt pada folder proyek, lalu jalankan:
+Buka PowerShell pada folder utama proyek, lalu jalankan:
 
-```cmd
+```powershell
 cd server
 npm install
-copy .env.example .env
 npm run dev
 ```
 
-Email reset memakai satu akun Gmail bersama. Isi `GMAIL_APP_PASSWORD` di `server/.env` dengan App Password 16 karakter dari alamat email Admin paling awal; App Password berbeda dari kata sandi login Gmail dan memerlukan Verifikasi 2 Langkah pada akun Google. Pengguna menerima tautan reset di email pemulihan masing-masing. Jangan pernah commit file `.env` atau kredensialnya.
+Tidak perlu menyalin `.env.example` untuk menjalankan server. File tersebut tidak tersedia di repository saat ini. Server membuat secret autentikasi lokal secara otomatis dan membuat database ketika diperlukan.
 
-Secret JWT dibuat otomatis dan disimpan lokal di `.local-auth-secret`, sehingga server tetap bisa memeriksa sesi setelah dimulai ulang. Database dibuat otomatis di `database.sqlite`. File lokal tersebut diabaikan Git.
+Server berjalan di `http://localhost:3000`. Endpoint pemeriksaan server dan database tersedia di:
 
-Jika tabel pengguna kosong, server development membuat akun Admin awal:
+```text
+http://localhost:3000/api/health
+```
 
-- Username: `admin`
-- Kata sandi: `admin12345`
+Biarkan terminal server tetap terbuka selama aplikasi Web, Mobile, dan Desktop digunakan.
 
-Kata sandi disimpan sebagai hash. Pada login pertama, Admin wajib mengatur username, email pemulihan, dan kata sandi baru sebelum masuk ke workspace.
+## Akun Admin awal (development)
 
-API berjalan di `http://localhost:3000`; pemeriksaan server dan database tersedia di `http://localhost:3000/api/health`.
+Jika tabel pengguna belum memiliki akun, server development membuat akun awal berikut:
+
+| Kolom | Nilai awal |
+|---|---|
+| Username | `admin` |
+| Password | `admin12345` |
+| Role | `ADMIN` |
+
+Pada login pertama, sistem meminta Admin mengatur username, email pemulihan, dan password baru sebelum masuk ke workspace. Password baru harus minimal 8 karakter dan berbeda dari password awal. Simpan kredensial baru dengan aman.
+
+Akun awal hanya dibuat ketika database belum memiliki pengguna. Jika database sudah berisi akun, kredensial awal di atas tidak otomatis dibuat ulang. Untuk langkah login Admin, pembuatan akun SPG/KASIR, dan pemulihan akun, lihat [Panduan Login](../docs/login-guide.md).
+
+## Konfigurasi email reset password (opsional)
+
+Server tetap dapat dijalankan tanpa konfigurasi email. Jika fitur lupa password melalui email ingin digunakan, buat file `server/.env` secara manual dan isi:
+
+```env
+GMAIL_APP_PASSWORD=isi_app_password_gmail
+```
+
+Gunakan Gmail App Password, bukan password login Gmail. App Password memerlukan Verifikasi 2 Langkah pada akun Google. Email reset dikirim dari akun Gmail yang dikonfigurasi ke email pemulihan milik pengguna. Jangan commit `.env`, App Password, atau kredensial rahasia ke Git.
+
+## Secret autentikasi dan database
+
+- Secret autentikasi dibuat otomatis dan disimpan di `server/.local-auth-secret`.
+- Database SQLite dibuat otomatis di `server/database.sqlite`.
+- File lokal tersebut diabaikan oleh Git. Jangan hapus atau mengganti secret lokal secara sembarangan karena sesi/token yang sudah diterbitkan mungkin tidak lagi dapat diverifikasi.
 
 ## Struktur
 
 ```text
 server/
-  scripts/                 # utilitas API
+  scripts/
   src/
-    auth/                  # token dan hashing password
-    config/                # database dan seed Admin development
-    controllers/            # handler endpoint
-    helpers/                # query SQLite
-    middlewares/            # autentikasi dan pemeriksaan role
-    models/                 # operasi data
-    routes/                 # endpoint per modul
-    sql_scripts/            # schema SQLite
+    auth/
+    config/
+    controllers/
+    helpers/
+    middlewares/
+    models/
+    routes/
+    sql_scripts/
   server.js
 ```
-
-## Akun dan keamanan
-
-- Admin awal development dibuat otomatis hanya ketika database belum memiliki pengguna, dengan username `admin` dan kata sandi `admin12345`. Login pertama mewajibkan setup username, email pemulihan, dan kata sandi baru sebelum membuka workspace.
-- Secret sesi dibuat otomatis di `.local-auth-secret`; file tersebut harus tetap ada agar sesi lama tetap dapat diverifikasi setelah server restart.
-- App Password Gmail hanya dibaca dari `server/.env`; tidak ada pengaturan pengirim email di layar Admin.
-- Email reset dikirim melalui satu akun Gmail bersama; pengguna menerima tautan reset di alamat email terdaftar mereka.
-- Permintaan reset hanya mengembalikan token umum, tidak membocorkan apakah email terdaftar. Token hanya dapat digunakan sekali dan perubahan kata sandi mencabut semua sesi aktif.
-- Admin dapat menetapkan kata sandi sementara pengguna lain; sesi lama pengguna tersebut otomatis dicabut.
 
 ## Endpoint utama
 
@@ -64,5 +81,4 @@ server/
 | Penjualan | `/api/penjualan` |
 | Draft pesanan | `/api/pesanan-sementara` |
 
-Detail endpoint ada di [kontrak API](../docs/api-contract.md), dan schema database ada di [kontrak database](../docs/database-contract.md).
-
+Detail endpoint tersedia pada [kontrak API](../docs/api-contract.md), sedangkan struktur database tersedia pada [kontrak database](../docs/database-contract.md).
