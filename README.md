@@ -1,21 +1,59 @@
 # BeYou Aja — PBAD
 
-Sistem informasi penjualan BeYou Prestige Apparel yang terdiri dari Web Admin, Mobile SPG, Desktop Kasir, dan satu REST API terpusat dengan database SQLite.
+## Tentang Project
+
+**BeYou Aja** adalah sistem informasi penjualan yang dikembangkan untuk BeYou Prestige Apparel. Project ini dirancang untuk membantu proses operasional penjualan pakaian jadi dan layanan kustomisasi/sablon melalui tiga aplikasi yang saling terhubung ke satu server API dan database terpusat.
+
+Sistem terdiri dari empat bagian utama:
+
+| Komponen | Pengguna | Fungsi utama |
+|---|---|---|
+| Web Admin | ADMIN | Mengelola produk, pelanggan, pengguna, persediaan, penjualan, dan laporan. |
+| Mobile SPG | SPG | Melihat katalog, mengelola data pelanggan, dan mengirim draft pesanan. |
+| Desktop Kasir | KASIR | Memvalidasi draft pesanan dan menyelesaikan checkout. |
+| REST API + SQLite | Seluruh aplikasi | Menyediakan layanan data, autentikasi, pencatatan transaksi, dan perubahan stok. |
+
+Seluruh aplikasi client menggunakan REST API yang sama. Database SQLite hanya diakses oleh server agar data yang digunakan Web, Mobile, dan Desktop tetap terpusat.
+
+## Teknologi yang Digunakan
+
+- **Web Admin:** React, TypeScript, Vite.
+- **Mobile SPG:** React Native, Expo, TypeScript.
+- **Desktop Kasir:** C# Windows Forms dan .NET 10.
+- **Backend:** Node.js dan Express.
+- **Database:** SQLite.
+
+## Clone Repository
+
+Pastikan Git sudah terpasang di komputer. Buka terminal pada folder tempat project ingin disimpan, kemudian jalankan:
+
+```bash
+git clone https://github.com/linepur3/BeYou-Aja---PBAD.git
+```
+
+Masuk ke folder project:
+
+```bash
+cd BeYou-Aja---PBAD
+```
+
+Setelah proses clone selesai, pastikan folder `server`, `web`, `mobile`, `desktop`, dan `docs` tersedia di dalam folder project.
 
 ## Prasyarat
 
 - Windows 10/11.
+- Git.
 - Node.js 22.13 atau lebih baru.
 - .NET 10 SDK untuk menjalankan Desktop Kasir.
 - Android Studio/Android Emulator atau perangkat Android dengan Expo Go untuk menjalankan Mobile SPG.
 
-Pastikan seluruh folder `server`, `web`, `mobile`, dan `desktop` berada di dalam folder proyek yang sama. Jalankan setiap aplikasi dari terminal terpisah. Contoh perintah environment variable di bawah menggunakan **PowerShell**.
+Jalankan setiap aplikasi dari terminal terpisah. Contoh perintah environment variable di bawah menggunakan **PowerShell**.
 
-## Menjalankan semua platform
+## Menjalankan Semua Platform
 
 ### 1. Server API
 
-Buka PowerShell pertama dari folder utama proyek:
+Buka PowerShell pertama dari folder utama project:
 
 ```powershell
 cd server
@@ -25,13 +63,13 @@ npm run dev
 
 Server berjalan di `http://localhost:3000`. Biarkan terminal ini tetap terbuka selama Web, Mobile, dan Desktop digunakan.
 
-Periksa server melalui `http://localhost:3000/api/health`. Pastikan status pemeriksaan menunjukkan server dan database siap sebelum menjalankan client.
+Periksa server melalui `http://localhost:3000/api/health`. Pastikan server dan database siap sebelum menjalankan client.
 
-Jika database belum memiliki pengguna, server development membuat akun Admin awal. Kredensial dan proses login pertama dijelaskan di [Panduan Login](docs/login-guide.md).
+Jika database belum memiliki pengguna, server development membuat akun Admin awal. Lihat [Panduan Login](docs/login-guide.md) untuk kredensial dan proses login pertama.
 
 ### 2. Web Admin
 
-Buka PowerShell kedua dari folder utama proyek:
+Buka PowerShell kedua dari folder utama project:
 
 ```powershell
 cd web
@@ -49,7 +87,7 @@ npm run build
 
 ### 3. Mobile SPG
 
-Buka PowerShell ketiga dari folder utama proyek:
+Buka PowerShell ketiga dari folder utama project:
 
 ```powershell
 cd mobile
@@ -66,6 +104,7 @@ npm start
 ```
 
 **Perangkat Android fisik:**
+
 1. Sambungkan HP dan komputer server ke jaringan Wi-Fi yang sama.
 2. Jalankan `ipconfig` di komputer server dan cari alamat **IPv4 Address** pada adaptor jaringan yang digunakan.
 3. Ganti alamat contoh berikut dengan IPv4 komputer server:
@@ -79,7 +118,7 @@ Buka aplikasi melalui Expo Go atau perangkat/emulator yang didukung, lalu login 
 
 ### 4. Desktop Kasir
 
-Jalankan pada Windows yang sudah memasang .NET 10 SDK. Buka PowerShell ke folder utama proyek:
+Jalankan pada Windows yang sudah memasang .NET 10 SDK. Buka PowerShell ke folder utama project:
 
 ```powershell
 cd desktop
@@ -99,7 +138,7 @@ Ganti IP contoh dengan IPv4 komputer server. Login menggunakan akun ber-role KAS
 
 Kasir dapat memproses draft dari antrean atau membuat pesanan langsung dari katalog. Aksi **Kembalikan ke antrean** melepas klaim tanpa menghapus draft, sedangkan **Tolak draft** membatalkan draft.
 
-## Konfigurasi jaringan
+## Konfigurasi Jaringan
 
 - Web yang dibuka pada komputer server menggunakan API lokal.
 - Android Emulator mengakses komputer host melalui `10.0.2.2`.
@@ -107,7 +146,7 @@ Kasir dapat memproses draft dari antrean atau membuat pesanan langsung dari kata
 - Jika client berada di komputer/perangkat lain, pastikan Windows Firewall mengizinkan koneksi masuk TCP port 3000.
 - Semua client harus terhubung ke server API yang sama agar membaca data yang sama.
 
-## Susunan folder
+## Susunan Folder
 
 ```text
 server/src/{auth,config,controllers,helpers,middlewares,models,routes,sql_scripts}
@@ -119,14 +158,14 @@ docs/
 
 Semua client mengakses REST API; hanya server yang mengakses database SQLite.
 
-## Alur penggunaan
+## Alur Penggunaan
 
 1. ADMIN mengelola produk, pelanggan, akun pengguna, persediaan, penjualan, dan laporan melalui Web Admin.
 2. SPG melihat katalog, mengelola pelanggan, dan mengirim draft pesanan melalui Mobile.
 3. KASIR memvalidasi draft dan menyelesaikan checkout melalui Desktop.
 4. Server API menyimpan transaksi dan perubahan stok ke database.
 
-## Pembagian tugas proyek
+## Pembagian Tugas Project
 
 | Anggota | Fokus |
 |---|---|
@@ -143,6 +182,6 @@ Pembagian tugas developer berbeda dari role pengguna aplikasi, yaitu ADMIN, SPG,
 - [Kontrak Database](docs/database-contract.md)
 - [Panduan Server](server/readme.md)
 
-## Email pemulihan akun
+## Email Pemulihan Akun
 
 Fitur pengiriman email reset password memerlukan konfigurasi Gmail App Password pada environment server. Konfigurasi ini hanya diperlukan jika fitur reset melalui email akan digunakan; aplikasi tetap dapat dijalankan tanpa menyiapkan email. Jangan pernah commit file `.env` atau membagikan App Password.
