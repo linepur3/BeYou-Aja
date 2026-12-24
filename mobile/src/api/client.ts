@@ -5,7 +5,9 @@ import axios, {
 import * as SecureStore from 'expo-secure-store';
 import type { ApiEnvelope } from './types';
 
-const API_URL = 'http://192.168.100.23:3000/api';
+const API_URL = (
+  process.env.EXPO_PUBLIC_API_URL ?? 'http://192.168.30.118:3000/api'
+).replace(/\/+$/, '');
 const TOKEN_KEY = 'beyou.access_token';
 
 let tokenExpiredHandler: (() => void) | undefined;
