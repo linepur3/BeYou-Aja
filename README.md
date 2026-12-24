@@ -1,75 +1,111 @@
 # BeYou Aja — PBAD
 
-Sistem informasi penjualan BeYou Prestige Apparel dengan Web Admin, Mobile SPG, Desktop Kasir, dan satu REST API.
+Sistem informasi penjualan BeYou Prestige Apparel yang terdiri dari Web Admin, Mobile SPG, Desktop Kasir, dan satu REST API terpusat dengan database SQLite.
 
-## Menjalankan aplikasi lokal
+## Prasyarat
 
-Prasyarat: Node.js 22.13 atau lebih baru. Buka **Command Prompt** pada folder proyek yang berisi folder `server`, `web`, `mobile`, dan `desktop`.
+- Windows 10/11.
+- Node.js 22.13 atau lebih baru.
+- .NET 10 SDK untuk menjalankan Desktop Kasir.
+- Android Studio/Android Emulator atau perangkat Android dengan Expo Go untuk menjalankan Mobile SPG.
 
-### 1. Jalankan Server API
+Pastikan seluruh folder `server`, `web`, `mobile`, dan `desktop` berada di dalam folder proyek yang sama. Jalankan setiap aplikasi dari terminal terpisah. Contoh perintah environment variable di bawah menggunakan **PowerShell**.
 
-Di Command Prompt pertama:
+## Menjalankan semua platform
 
-```cmd
+### 1. Server API
+
+Buka PowerShell pertama dari folder utama proyek:
+
+```powershell
 cd server
 npm install
 npm run dev
 ```
-Saat database masih kosong, server membuat akun Admin development:
 
-- Username: `admin`
-- Kata sandi: `admin12345`
+Server berjalan di `http://localhost:3000`. Biarkan terminal ini tetap terbuka selama Web, Mobile, dan Desktop digunakan.
 
-Kata sandi disimpan sebagai hash. Setelah login pertama, buka menu Pengguna > Atur akun untuk mengganti kata sandi dan mengisi email pemulihan. Jangan gunakan kata sandi awal ini untuk penggunaan online.
+Periksa server melalui `http://localhost:3000/api/health`. Pastikan status pemeriksaan menunjukkan server dan database siap sebelum menjalankan client.
 
-Biarkan jendela server tetap terbuka. API berjalan di `http://localhost:3000`.
+Jika database belum memiliki pengguna, server development membuat akun Admin awal. Kredensial dan proses login pertama dijelaskan di [Panduan Login](docs/login-guide.md).
 
-### 2. Jalankan Web Admin
+### 2. Web Admin
 
-Buka Command Prompt kedua pada folder proyek:
+Buka PowerShell kedua dari folder utama proyek:
 
-```cmd
+```powershell
 cd web
 npm install
 npm run dev
 ```
 
-Buka alamat yang ditampilkan, biasanya `http://localhost:5173`. Login memakai akun Admin development di atas. Admin mendaftarkan akun SPG dan KASIR melalui menu Pengguna.
+Buka alamat yang ditampilkan Vite, biasanya `http://localhost:5173`. Login menggunakan akun ADMIN. Admin awal harus menyelesaikan pengaturan akun terlebih dahulu. Selanjutnya Admin dapat membuat akun SPG dan KASIR melalui menu Pengguna.
 
-### 3. Jalankan Mobile SPG
+Untuk memeriksa hasil build Web:
 
-Buka Command Prompt ketiga pada folder proyek:
+```powershell
+npm run build
+```
 
-```cmd
+### 3. Mobile SPG
+
+Buka PowerShell ketiga dari folder utama proyek:
+
+```powershell
 cd mobile
 npm install
+```
+
+Atur alamat API sebelum menjalankan Expo.
+
+**Android Emulator** (server berjalan di komputer yang sama):
+
+```powershell
+$env:EXPO_PUBLIC_API_URL = "http://10.0.2.2:3000/api"
 npm start
 ```
 
-Mobile diarahkan ke API server lokal. Login memakai akun ber-role SPG.
+**Perangkat Android fisik:**
+1. Sambungkan HP dan komputer server ke jaringan Wi-Fi yang sama.
+2. Jalankan `ipconfig` di komputer server dan cari alamat **IPv4 Address** pada adaptor jaringan yang digunakan.
+3. Ganti alamat contoh berikut dengan IPv4 komputer server:
 
-#### Alamat API untuk Mobile
+```powershell
+$env:EXPO_PUBLIC_API_URL = "http://192.168.1.20:3000/api"
+npm start
+```
 
-Semua client harus menunjuk ke server API yang sama agar memakai data produk dan pelanggan yang sama.
+Buka aplikasi melalui Expo Go atau perangkat/emulator yang didukung, lalu login menggunakan akun ber-role SPG. Jalankan perintah tersebut pada terminal PowerShell yang sama. Jika IP server berubah, atur ulang alamat API dan mulai ulang Expo.
 
-- Android Emulator: sebelum `npm start`, atur `$env:EXPO_PUBLIC_API_URL = "http://10.0.2.2:3000/api"` di PowerShell.
-- HP fisik: pastikan HP dan komputer server berada di Wi-Fi yang sama. Cari **IPv4 Address** komputer server dengan `ipconfig`, lalu atur `$env:EXPO_PUBLIC_API_URL = "http://192.168.1.20:3000/api"` di PowerShell sebelum `npm start` (ganti contoh IP dengan IP server).
-- Desktop pada komputer server memakai `localhost` otomatis. Jika Desktop berjalan di komputer lain, atur `$env:BEYOU_API_BASE_URL = "http://192.168.1.20:3000/api"` sebelum menjalankannya.
+### 4. Desktop Kasir
 
-Web tetap memakai `localhost` bila dibuka di komputer server. Pastikan firewall Windows mengizinkan koneksi masuk TCP port 3000. Jika alamat IP server berubah, perbarui nilai environment dan mulai ulang aplikasi.
+Jalankan pada Windows yang sudah memasang .NET 10 SDK. Buka PowerShell ke folder utama proyek:
 
-### 4. Jalankan Desktop Kasir
-
-Pada Windows dengan .NET 10 SDK, buka Command Prompt ke folder proyek:
-
-```cmd
+```powershell
 cd desktop
 dotnet run --project BeYou.Kasir.csproj
 ```
 
-Desktop memakai API lokal secara otomatis (`localhost`) saat API berjalan pada komputer yang sama. Jika server berjalan di komputer lain, atur `BEYOU_API_BASE_URL` ke alamat API server sebelum menjalankan aplikasi. Katalog produk aktif dan pelanggan dimuat dari API tersebut, termasuk halaman berikutnya; masuk kembali ke tab **Pesanan langsung** atau tekan **Muat ulang katalog** untuk mengambil data terbaru. Login memakai akun ber-role KASIR.
+Jika API berjalan pada komputer yang sama, Desktop menggunakan `http://localhost:3000/api` secara otomatis.
 
-Di Desktop, kasir dapat menyelesaikan draft dari antrean atau membuat pesanan langsung dari katalog. Pesanan langsung dapat memakai pelanggan yang sudah ada atau membuat pelanggan baru; item dapat diubah atau dihapus sebelum pembayaran. Aksi **Kembalikan ke antrean** melepas klaim tanpa menghapus draft, sedangkan **Tolak draft** menandainya sebagai dibatalkan.
+Jika API berjalan pada komputer lain, atur alamat server sebelum menjalankan aplikasi:
+
+```powershell
+$env:BEYOU_API_BASE_URL = "http://192.168.1.20:3000/api"
+dotnet run --project BeYou.Kasir.csproj
+```
+
+Ganti IP contoh dengan IPv4 komputer server. Login menggunakan akun ber-role KASIR.
+
+Kasir dapat memproses draft dari antrean atau membuat pesanan langsung dari katalog. Aksi **Kembalikan ke antrean** melepas klaim tanpa menghapus draft, sedangkan **Tolak draft** membatalkan draft.
+
+## Konfigurasi jaringan
+
+- Web yang dibuka pada komputer server menggunakan API lokal.
+- Android Emulator mengakses komputer host melalui `10.0.2.2`.
+- Perangkat fisik dan komputer server harus berada di jaringan yang sama dan menggunakan IPv4 komputer server sebagai alamat API.
+- Jika client berada di komputer/perangkat lain, pastikan Windows Firewall mengizinkan koneksi masuk TCP port 3000.
+- Semua client harus terhubung ke server API yang sama agar membaca data yang sama.
 
 ## Susunan folder
 
@@ -81,14 +117,14 @@ desktop/{Forms,Models,Services}
 docs/
 ```
 
-Semua client memakai REST API; hanya server yang membuka SQLite.
+Semua client mengakses REST API; hanya server yang mengakses database SQLite.
 
-## Alur kerja
+## Alur penggunaan
 
-1. Admin mengelola produk, pelanggan, akun, riwayat stok, penjualan, dan laporan lewat Web.
-2. SPG mengelola katalog/pelanggan dan mengirim draft pesanan dari Mobile.
-3. Kasir memvalidasi draft dan menyelesaikan checkout di Desktop.
-4. API mencatat transaksi dan perubahan stok.
+1. ADMIN mengelola produk, pelanggan, akun pengguna, persediaan, penjualan, dan laporan melalui Web Admin.
+2. SPG melihat katalog, mengelola pelanggan, dan mengirim draft pesanan melalui Mobile.
+3. KASIR memvalidasi draft dan menyelesaikan checkout melalui Desktop.
+4. Server API menyimpan transaksi dan perubahan stok ke database.
 
 ## Pembagian tugas proyek
 
@@ -98,14 +134,15 @@ Semua client memakai REST API; hanya server yang membuka SQLite.
 | Jeffrey Kosasi | API Pelanggan, Mobile, dan integrasi Auth Mobile |
 | Calvin Louis | API Penjualan, database, Auth API, dan Desktop |
 
-Role developer tersebut berbeda dari role pengguna aplikasi: ADMIN, SPG, dan KASIR.
+Pembagian tugas developer berbeda dari role pengguna aplikasi, yaitu ADMIN, SPG, dan KASIR.
 
 ## Dokumentasi
 
+- [Panduan Login dan Akun Pengguna](docs/login-guide.md)
 - [Kontrak API](docs/api-contract.md)
-- [Kontrak database](docs/database-contract.md)
+- [Kontrak Database](docs/database-contract.md)
 - [Panduan Server](server/readme.md)
 
-## Pengaturan akun dan pemulihan
+## Email pemulihan akun
 
-Pada Web Admin, email pemulihan dan kata sandi dikelola dari menu Pengguna melalui aksi Atur akun. Untuk akun sendiri, perubahan kata sandi memerlukan kata sandi saat ini. Admin dapat mengatur kata sandi baru akun lain dari menu yang sama; sesi lama akun tersebut akan dicabut. Pada Mobile dan Desktop, pengaturan akun tersedia dari area akun masing-masing. Login pertama Admin seed meminta username, email pemulihan, dan kata sandi baru sebelum masuk workspace. Email reset dikirim oleh server menggunakan App Password Gmail dari `server/.env`; alamat pengirim menggunakan email pemulihan Admin utama. Jangan pernah commit file `.env`.
+Fitur pengiriman email reset password memerlukan konfigurasi Gmail App Password pada environment server. Konfigurasi ini hanya diperlukan jika fitur reset melalui email akan digunakan; aplikasi tetap dapat dijalankan tanpa menyiapkan email. Jangan pernah commit file `.env` atau membagikan App Password.
