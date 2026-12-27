@@ -484,7 +484,9 @@ Berdasarkan `server/src/sql_scripts/init.sql` dan konfigurasi database:
 | Penjualan | 409 | `INVALID_STATUS_TRANSITION` | Transisi status tidak diizinkan |
 | Penjualan | 409 | `PRODUCT_RESTORE_FAILED` | Produk tidak ditemukan saat stok dikembalikan |
 
-## 8. Status integrasi Web saat snapshot
+## 8. Catatan historis integrasi Web
+
+> **Catatan:** bagian 8–10 di bawah merupakan catatan snapshot lama untuk riwayat integrasi Produk, Pelanggan, dan Penjualan. Catatan ini bukan gambaran status implementasi terkini dan bukan bukti pengujian runtime terbaru. Untuk perilaku API saat ini, utamakan bagian 11–14 serta route/controller aktif di server.
 
 | Bagian Web | Kondisi |
 |---|---|
@@ -497,7 +499,7 @@ Berdasarkan `server/src/sql_scripts/init.sql` dan konfigurasi database:
 
 Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data input UI, bukan data demo yang dipakai sebagai sumber daftar/riwayat transaksi. Status ini diverifikasi dari integrasi source Web; pengujian runtime tetap perlu dijalankan pada komputer tim.
 
-## 9. Keterbatasan yang ditemukan
+## 9. Keterbatasan pada snapshot lama
 
 1. GET daftar Penjualan belum mendukung pagination dan filter.
 2. Response daftar Penjualan belum mengembalikan metadata pagination.
@@ -509,7 +511,7 @@ Objek transaksi yang dibentuk sementara oleh form sebelum request merupakan data
 
 Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integrasi, dan pembaruan dokumen. Snapshot ini bukan persetujuan bahwa perilaku tersebut merupakan rancangan bisnis final.
 
-## 10. Checklist pengujian
+## 10. Checklist pengujian pada snapshot lama
 
 - [x] Produk: GET daftar, filter, pagination, detail, POST, PUT, PATCH status, dan DELETE.
 - [x] Produk: field wajib kosong, harga/stok bukan integer, SKU duplikat, ID tidak ditemukan, dan penghapusan produk yang direferensikan transaksi.
@@ -588,7 +590,7 @@ Pada development lokal, server membuat secret JWT acak yang bertahan di file lok
 Error login: identifier atau password salah, termasuk akun nonaktif, menghasilkan `401 INVALID_CREDENTIALS`. Setup awal dapat menghasilkan `401 INITIAL_SETUP_EXPIRED`, username/email duplikat `409`, dan layanan reset yang belum dikonfigurasi menghasilkan `503 EMAIL_NOT_CONFIGURED`. Kegagalan pengiriman tautan reset dicatat di log server, tetapi respons tetap umum agar tidak mengungkap apakah email terdaftar. Token reset invalid atau kedaluwarsa menghasilkan `400 RESET_LINK_INVALID`; sesi invalid `401`; role tidak sesuai `403`.
 
 ---
-Kontrak Modul Produk/Pelanggan/Penjualan tetap merujuk snapshot yang disebutkan di bagian status. Jalankan serta catat pemeriksaan setiap kali perilaku endpoint berubah.
+Bagian 8–10 dipertahankan sebagai catatan historis. Jangan gunakan daftar keterbatasan atau checklist lama sebagai status rilis saat ini tanpa menjalankan regression test pada source dan runtime terbaru.
 
 ## 12. Draft pesanan dan checkout
 
