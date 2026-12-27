@@ -189,6 +189,9 @@ const initializeDatabase = async () => {
     throw new Error(`Migrasi menghasilkan ${violations.length} pelanggaran foreign key`);
   }
   await seedLocalAdmin();
+  await run(`INSERT OR IGNORE INTO pengguna_role (id_pengguna, id_role)
+    SELECT id_pengguna, (SELECT id_role FROM role WHERE nama_role = pengguna.role)
+    FROM pengguna WHERE role IN ('ADMIN', 'SPG', 'KASIR')`);
 };
 
 
