@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { dbAll, dbGet, dbRun } = require('../helpers/sqlite3_helpers');
+const { createNotification } = require('../services/notificationService');
 const {
   DUMMY_PASSWORD_HASH,
   hashPassword,
@@ -422,6 +423,7 @@ const adminUpdateUserPassword = async (req, res, next) => {
       [passwordHash, req.params.id],
     );
     if (!result.changes) return sendAuthError(res, 404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
+    await createNotification({ category: 'users', type: 'user_password_reset', title: 'Kata sandi pengguna diatur ulang', message: `Admin mengatur ulang kata sandi akun ${req.params.id}.`, actorId: req.authUser.id_pengguna, entityType: 'user', entityId: req.params.id });
     return res.json({ success: true, message: 'Kata sandi akun berhasil diatur ulang. Sesi lama telah dicabut.' });
   } catch (error) {
     return next(error);
