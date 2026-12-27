@@ -31,6 +31,14 @@ export const registerUser = async (input: {
   return response.data;
 };
 
+export const updateUserRoles = async (id: string, roles: ManagedUser['role'][]): Promise<ManagedUser> => {
+  const response = await request<ApiResponse<ManagedUser>>(`/pengguna/${encodeURIComponent(id)}/roles`, {
+    method: 'PATCH',
+    data: { roles },
+  });
+  return response.data;
+};
+
 export const updateUserEmail = async (id: string, email: string): Promise<ManagedUser> => {
   const response = await request<ApiResponse<ManagedUser>>(`/pengguna/${encodeURIComponent(id)}/email`, { method: 'PATCH', data: { email } });
   return response.data;
