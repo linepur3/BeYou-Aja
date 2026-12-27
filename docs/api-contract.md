@@ -625,3 +625,19 @@ Item pada detail draft turut mengembalikan `gambar_url` produk bila tersedia aga
 | PUT | `/api/persediaan/:id` | ADMIN | Menetapkan jumlah stok hasil hitung fisik dan mencatat selisih serta alasan wajib dalam satu transaksi |
 
 Perubahan stok dilakukan dari detail produk di menu **Pengelolaan Produk**. `PUT /api/produk/:id` tidak menerima field `stok`, supaya perubahan tidak melewati pencatatan riwayat.
+
+
+## 14. Notifikasi Admin
+
+Endpoint notifikasi saat ini hanya dapat diakses oleh sesi dengan role aktif ADMIN. API menyimpan notifikasi in-app untuk Admin; endpoint ini bukan layanan push notification untuk Mobile.
+
+| Method | Endpoint | Akses | Perilaku |
+|---|---|---|---|
+| GET | `/api/notifikasi` | ADMIN | Mengambil notifikasi; mendukung query `limit` (maksimum 100) dan `unread=true`; response menyertakan `unread_count` |
+| GET | `/api/notifikasi/preferences` | ADMIN | Mengambil preferensi kategori |
+| PUT | `/api/notifikasi/preferences` | ADMIN | Memperbarui preferensi kategori melalui object `preferences` |
+| PATCH | `/api/notifikasi/read-all` | ADMIN | Menandai semua notifikasi milik Admin sebagai dibaca |
+| PATCH | `/api/notifikasi/:id/read` | ADMIN | Menandai satu notifikasi milik Admin sebagai dibaca |
+| DELETE | `/api/notifikasi/:id` | ADMIN | Menghapus satu notifikasi milik Admin |
+
+Kategori yang tersedia: `auth`, `users`, `orders`, `sales`, `products`, `stock`, `customers`, dan `system`. Preferensi kategori yang belum pernah diatur dianggap aktif. Notifikasi dibuat untuk akun aktif yang memiliki role ADMIN; kegagalan penyimpanan notifikasi tidak boleh menggagalkan transaksi bisnis utama.
