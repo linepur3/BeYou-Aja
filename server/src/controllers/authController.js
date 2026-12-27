@@ -35,14 +35,17 @@ const isValidCredentials = (username, password) =>
   isValidUsername(username) &&
   typeof password === 'string' && password.length >= 8 && password.length <= 128;
 
-const createUser = async ({ username, password, nama_lengkap, email, role }) => {
+const createUser = async ({ username, password, nama_lengkap, email, roles }) => {
   const normalizedUsername = username.trim().toLowerCase();
   const passwordHash = await hashPassword(password);
   const id = crypto.randomUUID();
   await dbRun(
     `INSERT INTO pengguna (id_pengguna, username, password_hash, nama_lengkap, email, role)
      VALUES (?, ?, ?, ?, ?, ?)`,
-    [id, normalizedUsername, passwordHash, nama_lengkap.trim(), email.trim().toLowerCase(), role],
+    [id, normalizedUsername, passwordHash, nama_lengkap.trim(), email.trim().toLowerCase(), roles[0]],
+  );
+  for (const role of roles) {
+    await dbRun('INSERT INTO pengguna_role (id_pengguna, id_role) SELECT ?, id_role FROM role WHERE nama_role = ?', [id, role]);
   );
   return dbGet(
     'SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada FROM pengguna WHERE id_pengguna = ?',
@@ -52,6 +55,7 @@ const createUser = async ({ username, password, nama_lengkap, email, role }) => 
 
 const login = async (req, res, next) => {
   const { password } = req.body ?? {};
+  const requestedRole = req.body?.role;
   const identifier = req.body?.identifier ?? req.body?.username;
   if (!(isValidUsername(identifier) || isValidEmail(identifier)) ||
       typeof password !== 'string' || password.length > 128) {
@@ -70,14 +74,20 @@ const login = async (req, res, next) => {
       return sendAuthError(res, 401, 'INVALID_CREDENTIALS', 'Username atau kata sandi salah.');
     }
 
-    const publicUser = toPublicUser(user);
+    const assignedRoles = (await dbAll('SELECT r.nama_role FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ?', [user.id_pengguna])).map((row) => row.nama_role);
+    if (!assignedRoles.length && user.role) assignedRoles.push(user.role);
+    if (!['ADMIN', 'SPG', 'KASIR'].includes(requestedRole) || !assignedRoles.includes(requestedRole)) {
+      return sendAuthError(res, 403, 'ROLE_REQUIRED', 'Pilih role yang terdaftar pada akun untuk aplikasi ini.');
+    }
+    const sessionUser = { ...user, role: requestedRole, roles: assignedRoles };
+    const publicUser = toPublicUser(sessionUser);
     if (user.initial_setup_required) {
       return res.json({
         success: true,
         data: { user: publicUser, requires_initial_setup: true },
       });
     }
-    const token = signSessionToken(user);
+    const token = signSessionToken(sessionUser);
     setSessionCookie(res, token);
     return res.json({
       success: true,
@@ -271,8 +281,9 @@ const validateNewUser = ({ username, password, nama_lengkap, email, role }) => {
   if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
     return { field: 'password', message: 'Kata sandi harus berisi 8–128 karakter.' };
   }
-  if (!['ADMIN', 'SPG', 'KASIR'].includes(role)) {
-    return { field: 'role', message: 'Pilih role Admin, SPG, atau Kasir.' };
+  const roles = Array.isArray(arguments[0]?.roles) ? arguments[0].roles : [role];
+  if (!roles.length || roles.some((item) => !['ADMIN', 'SPG', 'KASIR'].includes(item)) || new Set(roles).size !== roles.length) {
+    return { field: 'roles', message: 'Pilih minimal satu role yang valid.' };
   }
   return null;
 };
@@ -413,7 +424,11 @@ const listUsers = async (_req, res, next) => {
       `SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada
        FROM pengguna ORDER BY dibuat_pada DESC, nama_lengkap COLLATE NOCASE`,
     );
-    res.json({ success: true, data: users.map(toPublicUser) });
+    const data = await Promise.all(users.map(async (user) => {
+      const roles = (await dbAll('SELECT r.nama_role FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ?', [user.id_pengguna])).map((row) => row.nama_role);
+      return toPublicUser({ ...user, roles: roles.length ? roles : [user.role] });
+    }));
+    res.json({ success: true, data });
   } catch (error) {
     next(error);
   }
@@ -434,8 +449,10 @@ const registerUser = async (req, res, next) => {
   }
 
   try {
+    const roles = Array.isArray(input.roles) ? input.roles : [input.role];
     const user = await createUser({
       ...input,
+      roles,
       nama_lengkap: typeof input.nama_lengkap === 'string'
         ? input.nama_lengkap.trim()
         : input.username.trim(),
