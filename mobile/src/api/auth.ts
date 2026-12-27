@@ -4,14 +4,10 @@ import type { ApiEnvelope, User } from './types';
 export async function login(username: string, password: string): Promise<User> {
   const result = await request<ApiEnvelope<{ user: User; access_token: string }>>('/auth/login', {
     method: 'POST',
-    data: { username, password },
+    data: { username, password, role: 'SPG' },
   });
 
   await saveToken(result.data.access_token);
-  if (result.data.user.role !== 'SPG') {
-    await clearToken();
-    throw new Error('Aplikasi ini hanya dapat digunakan oleh akun SPG.');
-  }
 
   return result.data.user;
 }
