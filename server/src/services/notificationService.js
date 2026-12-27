@@ -11,8 +11,8 @@ const createNotification = async ({ category, type, title, message, actorId = nu
        FROM pengguna p
        JOIN pengguna_role pr ON pr.id_pengguna = p.id_pengguna
        JOIN role r ON r.id_role = pr.id_role
-       WHERE p.is_aktif = 1 AND r.nama_role = 'ADMIN' AND (? IS NULL OR p.id_pengguna != ?)`,
-      [actorId, actorId],
+       WHERE p.is_aktif = 1 AND r.nama_role = 'ADMIN'`,
+      [],
     );
     for (const admin of admins) {
       const preference = await dbGet(
