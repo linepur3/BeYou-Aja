@@ -1,4 +1,4 @@
-const { dbGet } = require('../helpers/sqlite3_helpers');
+const { dbGet, dbAll } = require('../helpers/sqlite3_helpers');
 const {
   SESSION_COOKIE,
   parseCookies,
@@ -29,7 +29,7 @@ const requireAuth = async (req, res, next) => {
     if (!user || !user.is_aktif || user.token_version !== payload.ver) {
       return sendAuthError(res, 401, 'UNAUTHENTICATED', 'Sesi tidak valid atau sudah berakhir. Silakan login kembali.');
     }
-    const assignedRoles = (await require('../helpers/sqlite3_helpers').dbAll(
+    const assignedRoles = (await dbAll(
       'SELECT r.nama_role FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ?',
       [user.id_pengguna],
     )).map((row) => row.nama_role);
