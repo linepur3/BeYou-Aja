@@ -1,4 +1,5 @@
 const customerModel = require('../models/customerModel');
+const { createNotification } = require('../services/notificationService');
 
 const editableFields = ['nama_pelanggan', 'no_telepon', 'alamat'];
 
@@ -126,6 +127,7 @@ const createCustomer = async (req, res) => {
 
   try {
     const customer = await customerModel.createCustomer(req.body);
+    await createNotification({ category: 'customers', type: 'customer_created', title: 'Pelanggan baru ditambahkan', message: `Pelanggan ${customer.nama_pelanggan} berhasil ditambahkan.`, actorId: req.authUser.id_pengguna, entityType: 'customer', entityId: customer.id_pelanggan });
     return res.status(201).json({ success: true, data: customer });
   } catch (error) {
     return sendDatabaseError(res, error, 'createCustomer');
