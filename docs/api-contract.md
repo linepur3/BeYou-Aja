@@ -523,7 +523,7 @@ Perubahan atas perilaku ini memerlukan perubahan source code, pengujian integras
 - [x] Semua endpoint: format JSON sukses/error dan HTTP status sesuai dokumentasi.
 - [ ] Web: regression test runtime integrasi Produk, Pelanggan, dan Penjualan pada komputer tim. Source code menunjukkan client API tersedia, tetapi hasil runtime belum dibuktikan oleh pembaruan dokumen ini.
 
-## 11. Autentikasi dan pengguna (branch `feat/web-auth`)
+## 11. Autentikasi dan pengguna
 
 Endpoint data Produk, Pelanggan, dan Penjualan kini memerlukan sesi autentikasi. Web menggunakan cookie JWT `HttpOnly`, `SameSite=Strict`, `Path=/`, dan masa berlaku 8 jam. Client non-browser dapat mengirim JWT melalui `Authorization: Bearer <token>`. Token membawa ID pengguna, role, versi sesi, waktu terbit, dan waktu kedaluwarsa. API memeriksa kembali status aktif dan versi token pada database untuk setiap request.
 
@@ -557,7 +557,7 @@ Endpoint auth dan pengguna:
 
 Akun yang sudah tidak digunakan sebaiknya dinonaktifkan, bukan dihapus permanen, agar relasi transaksi dan audit tetap tersimpan. Admin tidak dapat menonaktifkan akunnya sendiri atau Admin aktif terakhir.
 
-Nama pengguna dipakai sebagai login sekaligus nama tampilan, unik, maksimal 100 karakter, dan menerima spasi maupun simbol yang dapat dicetak. Email pemulihan harus unik dan juga bisa dipakai untuk login. Akun Admin seed lokal wajib menyelesaikan setup pertama kali dengan username, email, dan password baru sebelum dapat masuk ke workspace. Pada development (`NODE_ENV=development`, termasuk default `npm run dev`), permintaan reset menghasilkan tautan lokal pada respons API untuk pengujian dan tidak mengirim email. Pada production, pengiriman email reset dikonfigurasi melalui `GMAIL_APP_PASSWORD` di `server/.env`; email Admin yang memiliki role ADMIN digunakan sebagai alamat pengirim. Tautan reset dikirim ke email pemulihan tiap pengguna, disimpan dalam bentuk hash, berlaku 30 menit, hanya dapat digunakan sekali, dan perubahan password mencabut sesi lama.
+Nama pengguna dipakai sebagai login sekaligus nama tampilan, unik, maksimal 100 karakter, dan menerima spasi maupun simbol yang dapat dicetak. Email pemulihan harus unik dan juga bisa dipakai untuk login. Akun Admin seed lokal wajib menyelesaikan setup pertama kali dengan username, email, dan password baru sebelum dapat masuk ke workspace. Pada development (`NODE_ENV=development`, termasuk `npm run dev`), permintaan reset untuk email akun aktif menghasilkan `data.reset_url` pada response API dan tidak mengirim email. Email yang tidak terdaftar menerima response umum tanpa tautan. Pada production, pengiriman email reset memerlukan `GMAIL_APP_PASSWORD`; `WEB_APP_URL` menentukan origin Web Admin pada tautan reset. Alamat pengirim adalah email akun ADMIN paling awal yang memiliki email pemulihan. Token disimpan dalam bentuk hash, berlaku 30 menit, hanya dapat digunakan sekali, dan perubahan password mencabut sesi lama. UI reset saat ini tersedia pada Web Admin; Mobile dan Desktop belum memiliki formulir reset, tetapi dapat menggunakan endpoint backend yang sama setelah UI ditambahkan.
 
 Response login biasa `POST /api/auth/login`:
 
