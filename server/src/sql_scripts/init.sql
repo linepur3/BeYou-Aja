@@ -15,6 +15,24 @@ CREATE TABLE IF NOT EXISTS pengguna (
 
 CREATE INDEX IF NOT EXISTS idx_pengguna_role ON pengguna(role);
 
+CREATE TABLE IF NOT EXISTS role (
+    id_role TEXT PRIMARY KEY,
+    nama_role TEXT NOT NULL UNIQUE CHECK (nama_role IN ('ADMIN', 'SPG', 'KASIR'))
+);
+
+INSERT OR IGNORE INTO role (id_role, nama_role) VALUES
+    ('ADMIN', 'ADMIN'), ('SPG', 'SPG'), ('KASIR', 'KASIR');
+
+CREATE TABLE IF NOT EXISTS pengguna_role (
+    id_pengguna TEXT NOT NULL,
+    id_role TEXT NOT NULL,
+    PRIMARY KEY (id_pengguna, id_role),
+    FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE,
+    FOREIGN KEY (id_role) REFERENCES role(id_role) ON DELETE RESTRICT
+);
+
+CREATE INDEX IF NOT EXISTS idx_pengguna_role_user ON pengguna_role(id_pengguna);
+
 CREATE TABLE IF NOT EXISTS auth_password_resets (
     id_pengguna TEXT PRIMARY KEY,
     token_hash TEXT NOT NULL,
