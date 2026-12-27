@@ -91,6 +91,7 @@ const login = async (req, res, next) => {
     }
     const token = signSessionToken(sessionUser);
     setSessionCookie(res, token);
+    await createNotification({ category: 'auth', type: 'login_success', title: 'Login berhasil', message: `${user.nama_lengkap} masuk ke Web Admin.`, actorId: user.id_pengguna, entityType: 'user', entityId: user.id_pengguna });
     return res.json({
       success: true,
       data: { user: publicUser, access_token: token, token_type: 'Bearer', expires_in: 28800 },
@@ -399,6 +400,7 @@ const changeOwnPassword = async (req, res, next) => {
     );
     const accessToken = signSessionToken(updatedUser);
     setSessionCookie(res, accessToken);
+    await createNotification({ category: 'auth', type: 'password_changed', title: 'Kata sandi diperbarui', message: `Kata sandi akun ${updatedUser.nama_lengkap} berhasil diubah.`, actorId: updatedUser.id_pengguna, entityType: 'user', entityId: updatedUser.id_pengguna });
     return res.json({ success: true, data: { user: toPublicUser(updatedUser), access_token: accessToken } });
   } catch (error) {
     return next(error);
@@ -511,6 +513,7 @@ const registerUser = async (req, res, next) => {
         ? input.nama_lengkap.trim()
         : input.username.trim(),
     });
+    await createNotification({ category: 'users', type: 'user_created', title: 'Akun pengguna baru', message: `Akun ${user.nama_lengkap} berhasil didaftarkan.`, actorId: req.authUser.id_pengguna, entityType: 'user', entityId: user.id_pengguna });
     res.status(201).json({ success: true, data: toPublicUser(user) });
   } catch (error) {
     if (isEmailConflict(error)) return res.status(409).json({ success: false, error: { code: 'EMAIL_TAKEN', message: 'Email sudah digunakan akun lain.' } });
