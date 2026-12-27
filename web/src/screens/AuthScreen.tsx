@@ -114,9 +114,9 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
           )}
           {error && <p className="auth-error" role="alert">{error}</p>}
           {message && <p className="auth-success" role="status">{message}</p>}
-          {developmentResetUrl && <div className="auth-dev-reset"><a href={developmentResetUrl}>Buka tautan reset lokal</a><button type="button" onClick={() => void navigator.clipboard.writeText(developmentResetUrl)}>Salin tautan</button></div>}
+          {developmentResetUrl && <div className="auth-dev-reset"><a href={developmentResetUrl}>Buka tautan reset lokal</a></div>}
           <button className="auth-submit" type="submit" disabled={submitting || (view === 'reset-password' && !resetToken)}>
-            {submitting ? 'Memproses…' : view === 'login' ? 'Masuk ke workspace' : view === 'initial-setup' ? 'Simpan dan masuk' : view === 'forgot-password' ? 'Kirim tautan verifikasi' : 'Simpan kata sandi baru'}
+            {submitting ? 'Memproses…' : view === 'login' ? 'Masuk' : view === 'initial-setup' ? 'Simpan dan masuk' : view === 'forgot-password' ? 'Kirim tautan verifikasi' : 'Simpan kata sandi baru'}
           </button>
         </form>
 
