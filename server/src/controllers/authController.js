@@ -347,6 +347,7 @@ const updateUserEmail = async (req, res, next) => {
     const result = await dbRun('UPDATE pengguna SET email = ? WHERE id_pengguna = ?', [email.trim().toLowerCase(), req.params.id]);
     if (!result.changes) return sendAuthError(res, 404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
     const user = await dbGet('SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada FROM pengguna WHERE id_pengguna = ?', [req.params.id]);
+    await createNotification({ category: 'users', type: 'user_email_updated', title: 'Email pemulihan diperbarui', message: `Email pemulihan akun ${user.nama_lengkap} telah diubah.`, actorId: req.authUser.id_pengguna, entityType: 'user', entityId: req.params.id });
     return res.json({ success: true, data: toPublicUser(user) });
   } catch (error) {
     if (isEmailConflict(error)) return sendAuthError(res, 409, 'EMAIL_TAKEN', 'Email sudah digunakan akun lain.');
@@ -469,6 +470,7 @@ const updateUserStatus = async (req, res, next) => {
     if (!isActive) await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [user.id_pengguna]);
     await dbRun('COMMIT');
     transactionOpen = false;
+    await createNotification({ category: 'users', type: 'user_status_changed', title: 'Status akun diperbarui', message: `Akun ${user.nama_lengkap} ${isActive ? 'diaktifkan' : 'dinonaktifkan'}.`, actorId: req.authUser.id_pengguna, entityType: 'user', entityId: user.id_pengguna });
     return res.json({ success: true, data: toPublicUser({ ...user, is_aktif: isActive }) });
   } catch (error) {
     if (transactionOpen) await dbRun('ROLLBACK').catch(() => {});
