@@ -270,7 +270,8 @@ const logout = async (req, res, next) => {
   }
 };
 
-const validateNewUser = ({ username, password, nama_lengkap, email, role }) => {
+const validateNewUser = (input) => {
+  const { username, password, nama_lengkap, email, role } = input;
   if (nama_lengkap != null && (typeof nama_lengkap !== 'string' || nama_lengkap.trim().length < 2 || nama_lengkap.trim().length > 100)) {
     return { field: 'nama_lengkap', message: 'Nama lengkap harus berisi 2–100 karakter.' };
   }
@@ -281,7 +282,7 @@ const validateNewUser = ({ username, password, nama_lengkap, email, role }) => {
   if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
     return { field: 'password', message: 'Kata sandi harus berisi 8–128 karakter.' };
   }
-  const roles = Array.isArray(arguments[0]?.roles) ? arguments[0].roles : [role];
+  const roles = Array.isArray(input.roles) ? input.roles : [role];
   if (!roles.length || roles.some((item) => !['ADMIN', 'SPG', 'KASIR'].includes(item)) || new Set(roles).size !== roles.length) {
     return { field: 'roles', message: 'Pilih minimal satu role yang valid.' };
   }
