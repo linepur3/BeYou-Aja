@@ -36,6 +36,10 @@ Pada login pertama, sistem meminta Admin mengatur username, email pemulihan, dan
 
 Akun awal hanya dibuat ketika database belum memiliki pengguna. Jika database sudah berisi akun, kredensial awal di atas tidak otomatis dibuat ulang. Untuk langkah login Admin, pembuatan akun SPG/KASIR, dan pemulihan akun, lihat [Panduan Login](../docs/login-guide.md).
 
+## Role dan sesi aplikasi
+
+Satu akun dapat memiliki satu atau beberapa role melalui relasi `pengguna_role`. Saat login, setiap client harus meminta role aktif yang sesuai: `ADMIN` untuk Web Admin, `SPG` untuk Mobile SPG, atau `KASIR` untuk Desktop Kasir. Satu token sesi hanya mewakili satu role aktif; API memeriksa kembali role tersebut pada setiap request. Detail alur login ada pada [Panduan Login](../docs/login-guide.md) dan [Kontrak API](../docs/api-contract.md).
+
 ## Lupa kata sandi dan konfigurasi email
 
 Endpoint reset kata sandi:
