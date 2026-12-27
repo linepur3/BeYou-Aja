@@ -1,4 +1,5 @@
 const orderModel = require('../models/orderModel');
+const { createNotification } = require('../services/notificationService');
 
 const sendError = (res, status, code, message, details) => res.status(status).json({
   success: false,
@@ -126,6 +127,7 @@ const send = async (req, res) => {
     if (result.type === 'missing_customer') return sendError(res, 400, 'CUSTOMER_REQUIRED', 'Pilih pelanggan sebelum mengirim draft ke kasir.');
     if (result.type === 'empty') return sendError(res, 400, 'EMPTY_DRAFT', 'Tambahkan minimal satu produk sebelum mengirim ke kasir.');
     if (result.type === 'invalid_status') return sendError(res, 409, 'INVALID_STATUS', `Draft berstatus ${result.status} tidak dapat dikirim.`);
+    await createNotification({ category: 'orders', type: 'order_sent', title: 'Pesanan baru menunggu Kasir', message: `Pesanan ${req.params.id} dikirim SPG ke antrean Kasir.`, actorId: req.authUser.id_pengguna, entityType: 'order', entityId: req.params.id });
     return res.json({ success: true, data: result.draft });
   } catch (error) { return databaseError(res, error, 'sendDraft'); }
 };
@@ -135,6 +137,7 @@ const claim = async (req, res) => {
     const result = await orderModel.claimDraft(req.params.id, req.authUser.id_pengguna);
     if (result.type === 'not_found') return sendError(res, 404, 'NOT_FOUND', 'Draft tidak ditemukan.');
     if (result.type === 'invalid_status') return sendError(res, 409, 'ALREADY_CLAIMED', `Draft berstatus ${result.status} dan tidak tersedia untuk diklaim.`);
+    await createNotification({ category: 'orders', type: 'order_claimed', title: 'Pesanan diambil Kasir', message: `Pesanan ${req.params.id} mulai diproses oleh Kasir.`, actorId: req.authUser.id_pengguna, entityType: 'order', entityId: req.params.id });
     return res.json({ success: true, data: result.draft });
   } catch (error) { return databaseError(res, error, 'claimDraft'); }
 };
@@ -145,6 +148,7 @@ const release = async (req, res) => {
     if (result.type === 'not_found') return sendError(res, 404, 'NOT_FOUND', 'Draft tidak ditemukan.');
     if (result.type === 'forbidden') return sendError(res, 403, 'FORBIDDEN', 'Draft sedang diproses oleh kasir lain.');
     if (result.type === 'invalid_status') return sendError(res, 409, 'INVALID_STATUS', 'Draft tidak sedang diproses dan tidak dapat dikembalikan ke antrean.');
+    await createNotification({ category: 'orders', type: 'order_released', title: 'Pesanan dikembalikan ke antrean', message: `Pesanan ${req.params.id} dikembalikan ke antrean Kasir.`, actorId: req.authUser.id_pengguna, entityType: 'order', entityId: req.params.id });
     return res.json({ success: true, data: result.draft });
   } catch (error) { return databaseError(res, error, 'releaseDraft'); }
 };
@@ -201,6 +205,7 @@ const checkout = async (req, res) => {
     if (result.type === 'insufficient_stock') return sendError(res, 409, 'INSUFFICIENT_STOCK', 'Stok terbaru tidak cukup untuk checkout.', result.issues);
     if (result.type === 'price_changed') return sendError(res, 409, 'PRICE_CHANGED', 'Harga berubah. Periksa total terbaru dan minta persetujuan pelanggan.', [{ total_sekarang: result.total_sekarang }]);
     if (result.type === 'invalid_payment') return sendError(res, 400, 'PAYMENT_INVALID', 'Pembayaran non-tunai harus sama dengan total; pembayaran tunai minimal sebesar total.');
+    await createNotification({ category: 'sales', type: 'sale_completed', title: 'Transaksi baru berhasil', message: `Pesanan ${req.params.id} berhasil diselesaikan menjadi transaksi.`, actorId: req.authUser.id_pengguna, entityType: 'sale', entityId: result.sale?.id_penjualan ?? req.params.id });
     return res.status(201).json({ success: true, data: result.sale, detail: result.detail });
   } catch (error) { return databaseError(res, error, 'checkoutDraft'); }
 };
