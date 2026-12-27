@@ -152,8 +152,9 @@ const requestPasswordReset = async (req, res, next) => {
   if (!isValidEmail(email)) return sendAuthError(res, 400, 'INVALID_EMAIL', 'Masukkan alamat email yang valid.');
 
   try {
-    const credentials = await getEmailCredentials();
-    if (!credentials) {
+    const isDevelopment = process.env.NODE_ENV === 'development';
+    const credentials = isDevelopment ? null : await getEmailCredentials();
+    if (!isDevelopment && !credentials) {
       return sendAuthError(
         res,
         503,
@@ -175,11 +176,21 @@ const requestPasswordReset = async (req, res, next) => {
          ON CONFLICT(id_pengguna) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at`,
         [user.id_pengguna, tokenHash, expiresAt],
       );
-      try {
-        await sendPasswordResetEmail(user.email, token, credentials);
-      } catch (error) {
-        await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [user.id_pengguna]);
-        logEmailServiceFailure(error);
+      if (!isDevelopment) {
+        try {
+          await sendPasswordResetEmail(user.email, token, credentials);
+        } catch (error) {
+          await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [user.id_pengguna]);
+          logEmailServiceFailure(error);
+        }
+      } else {
+        const resetUrl = new URL('/', process.env.WEB_APP_URL || 'http://localhost:5173');
+        resetUrl.searchParams.set('reset_token', token);
+        return res.json({
+          success: true,
+          message: 'Mode development: gunakan tautan lokal berikut untuk mengatur ulang kata sandi.',
+          data: { reset_url: resetUrl.toString() },
+        });
       }
     }
     return res.json({
