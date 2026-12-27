@@ -78,9 +78,17 @@ Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada d
 
 Role tersedia pada tabel `role` (`ADMIN`, `SPG`, `KASIR`). Relasi banyak-ke-banyak disimpan pada `pengguna_role` dengan primary key gabungan (`id_pengguna`, `id_role`). Migrasi mengisi relasi dari kolom `pengguna.role` lama sehingga akun yang sudah ada tetap memiliki akses awalnya. Satu akun dapat memiliki satu atau lebih role; sesi JWT memilih satu role aktif sesuai aplikasi yang digunakan.
 
-## Konfigurasi Email
+## Token Reset Kata Sandi
 
-Pengiriman email reset menggunakan `GMAIL_APP_PASSWORD` dari `server/.env`, dengan email Admin paling awal sebagai pengirim. Database lama mungkin masih memiliki tabel `email_service_config`; tabel tersebut tidak lagi digunakan atau dimigrasikan oleh aplikasi, dan tidak dihapus otomatis.
+Tabel `auth_password_resets` menyimpan satu permintaan reset aktif per akun.
+
+| Atribut | Tipe | Aturan |
+|---|---|---|
+| `id_pengguna` | TEXT | PK sekaligus FK ke Pengguna; satu token aktif per akun |
+| `token_hash` | TEXT | SHA-256 dari token acak; token mentah tidak disimpan |
+| `expires_at` | INTEGER | Unix timestamp batas kedaluwarsa (30 menit sejak dibuat) |
+
+Token hanya dapat digunakan sekali. Setelah reset berhasil, baris token dihapus dan `token_version` akun dinaikkan untuk mencabut sesi lama. Pada development, tautan reset lokal dikembalikan oleh API tanpa pengiriman email. Pada production, email dikirim melalui Gmail; kredensial berasal dari `GMAIL_APP_PASSWORD` dan alamat pengirim menggunakan email akun ADMIN paling awal yang memiliki email pemulihan. Database lama mungkin masih memiliki tabel `email_service_config`; tabel tersebut tidak lagi digunakan atau dimigrasikan oleh aplikasi, dan tidak dihapus otomatis.
 
 ## Riwayat Stok
 
@@ -104,7 +112,10 @@ Pengiriman email reset menggunakan `GMAIL_APP_PASSWORD` dari `server/.env`, deng
 - Penghapusan pengguna/produk/penjualan yang direferensikan ditolak (`ON DELETE RESTRICT`); penghapusan pelanggan pada draft/penjualan mengosongkan referensi (`ON DELETE SET NULL`).
 
 ## Indeks
-- `idx_pengguna_role` pada `pengguna(role)`.
+- `idx_pengguna_role` pada `pengguna(role)` untuk kompatibilitas role lama.
+- `idx_pengguna_role_user` pada `pengguna_role(id_pengguna)`.
+- `idx_notifications_user_created` pada penerima dan waktu notifikasi.
+- `idx_notifications_user_unread` pada penerima, status baca, dan waktu notifikasi.
 - `idx_pengguna_email_unique` pada email nonkosong, tanpa membedakan huruf besar/kecil.
 - `idx_riwayat_produk_waktu` pada produk dan waktu riwayat stok.
 - `idx_penjualan_pelanggan` pada `penjualan(id_pelanggan)`.
@@ -130,3 +141,33 @@ Pengiriman email reset menggunakan `GMAIL_APP_PASSWORD` dari `server/.env`, deng
 `penjualan.id_pelanggan` nullable untuk transaksi tanpa pelanggan; `id_kasir` menyimpan kasir checkout; `id_pesanan_sementara` unik dan nullable menghubungkan penjualan dengan draft asal. Keunikan relasi ini mencegah draft dikonversi lebih dari satu kali.
 
 `riwayat_stok` mencatat stok sebelum/sesudah, perubahan, jenis, produk, transaksi, pengguna, dan waktu. Pembuatan penjualan, detail, pengurangan stok, riwayat stok, dan perubahan status draft harus berhasil atau dibatalkan bersama-sama di dalam satu transaksi database.
+
+
+## Notifikasi Admin
+
+Tabel `notifications` menyimpan notifikasi aktivitas untuk akun yang memiliki role ADMIN. Pembuatan notifikasi dipicu oleh aktivitas autentikasi, pengguna, pesanan, penjualan, produk, persediaan, pelanggan, dan sistem.
+
+| Atribut | Tipe | Aturan |
+|---|---|---|
+| `id_notifikasi` | TEXT | PK, UUID |
+| `id_pengguna` | TEXT | FK ke Pengguna penerima; dihapus bersama akun |
+| `category` | TEXT | auth, users, orders, sales, products, stock, customers, atau system |
+| `type` | TEXT | Kode jenis peristiwa |
+| `title` | TEXT | Judul notifikasi |
+| `message` | TEXT | Ringkasan aktivitas |
+| `entity_type` | TEXT | Jenis entitas terkait, opsional |
+| `entity_id` | TEXT | ID entitas terkait, opsional |
+| `actor_id` | TEXT | FK ke Pengguna pelaku; menjadi NULL jika akun pelaku dihapus |
+| `is_read` | INTEGER | 0 belum dibaca, 1 sudah dibaca |
+| `created_at` | TEXT | Waktu pembuatan, default waktu SQLite |
+
+Tabel `notification_preferences` menyimpan preferensi per kategori untuk setiap Admin.
+
+| Atribut | Tipe | Aturan |
+|---|---|---|
+| `id_pengguna` | TEXT | FK ke Pengguna |
+| `category` | TEXT | Kategori notifikasi yang diatur |
+| `enabled` | INTEGER | 1 aktif, 0 nonaktif |
+| Primary key | — | Gabungan `id_pengguna` dan `category` |
+
+Notifikasi yang tersimpan merupakan notifikasi dalam aplikasi Web Admin, bukan push notification ke perangkat Mobile. Endpoint notifikasi saat ini dibatasi untuk role ADMIN.
