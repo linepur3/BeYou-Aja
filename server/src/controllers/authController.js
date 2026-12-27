@@ -311,6 +311,18 @@ const updateUserRoles = async (req, res, next) => {
       transactionOpen = false;
       return sendAuthError(res, 404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
     }
+    const currentRoles = (await dbAll('SELECT r.nama_role FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ?', [req.params.id])).map((row) => row.nama_role);
+    if (currentRoles.includes('ADMIN') && !roles.includes('ADMIN')) {
+      const activeAdmins = await dbGet(`SELECT COUNT(DISTINCT p.id_pengguna) AS total
+        FROM pengguna p JOIN pengguna_role pr ON pr.id_pengguna = p.id_pengguna
+        JOIN role r ON r.id_role = pr.id_role
+        WHERE r.nama_role = 'ADMIN' AND p.is_aktif = 1`);
+      if (activeAdmins.total <= 1) {
+        await dbRun('ROLLBACK');
+        transactionOpen = false;
+        return sendAuthError(res, 409, 'LAST_ACTIVE_ADMIN', 'Role Admin dari Admin aktif terakhir tidak dapat dihapus.');
+      }
+    }
     await dbRun('DELETE FROM pengguna_role WHERE id_pengguna = ?', [req.params.id]);
     for (const role of roles) {
       await dbRun('INSERT INTO pengguna_role (id_pengguna, id_role) SELECT ?, id_role FROM role WHERE nama_role = ?', [req.params.id, role]);
