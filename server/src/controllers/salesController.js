@@ -1,4 +1,5 @@
 const salesModel = require('../models/salesModel');
+const { createNotification } = require('../services/notificationService');
 
 const ALLOWED_PAYMENT_METHODS = ['Tunai', 'QRIS', 'Debit', 'Kredit'];
 const ALLOWED_STATUSES = ['Tertunda', 'Selesai', 'Dibatalkan'];
@@ -151,6 +152,7 @@ const directCheckout = async (req, res) => {
     if (result.type === 'price_changed') return sendError(res, 409, 'PRICE_CHANGED', 'Harga produk berubah. Periksa dan setujui total terbaru sebelum membayar.', [{ total_sekarang: result.total }]);
     if (result.type === 'invalid_payment') return sendError(res, 400, 'PAYMENT_INVALID', 'Pembayaran tunai minimal sebesar total; QRIS dan Debit harus sama dengan total.');
     if (result.type === 'total_overflow') return sendError(res, 400, 'VALIDATION_ERROR', 'Total pesanan melebihi batas nilai yang dapat diproses.');
+    await createNotification({ category: 'sales', type: 'sale_completed', title: 'Transaksi baru berhasil', message: `Transaksi ${result.sale?.no_penjualan ?? result.sale?.id_penjualan ?? 'baru'} berhasil dibuat dari Desktop Kasir.`, actorId: req.authUser.id_pengguna, entityType: 'sale', entityId: result.sale?.id_penjualan ?? null });
     return res.status(201).json({ success: true, data: result.sale });
   } catch (error) {
     if (error.code === 'STOCK_CHANGED') {
@@ -305,6 +307,7 @@ const updateSaleStatus = async (req, res) => {
       );
     }
 
+    await createNotification({ category: 'sales', type: 'sale_status_changed', title: 'Status transaksi berubah', message: `Status transaksi ${result.sale?.no_penjualan ?? req.params.id} diperbarui menjadi ${nextStatus}.`, actorId: req.authUser.id_pengguna, entityType: 'sale', entityId: req.params.id });
     return res.json({ success: true, data: result.sale });
   } catch (error) {
     if (error.code === 'PRODUCT_NOT_FOUND_FOR_RESTORE') {

@@ -5,6 +5,7 @@ import ReportsScreen from "./ReportsScreen";
 import CustomersScreen from "./CustomersScreen";
 import UsersScreen from "./UsersScreen";
 import Icon from "../components/Icon";
+import NotificationCenter from "../components/NotificationCenter";
 import ProductGlyph from "../components/ProductGlyph";
 import StatusFilter from "../components/StatusFilter";
 import ProductDetailScreen from "./ProductDetailScreen";
@@ -603,13 +604,14 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
           <button className={"nav-item" + (screen === "customers" ? " active" : "")} aria-label="Pelanggan" onMouseEnter={(event) => showSidebarTooltip("Pelanggan", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Pelanggan", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("customers")} aria-current={screen === "customers" ? "page" : undefined}><Icon name="users" /><span>Pelanggan</span>{screen === "customers" && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "sales" ? " active" : "")} aria-label="Penjualan" onMouseEnter={(event) => showSidebarTooltip("Penjualan", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Penjualan", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("sales")} aria-current={screen === "sales" ? "page" : undefined}><Icon name="receipt" /><span>Penjualan</span>{screen === "sales" && <span className="nav-indicator" />}</button>
           <button className={"nav-item" + (screen === "reports" ? " active" : "")} aria-label="Laporan Penjualan" onMouseEnter={(event) => showSidebarTooltip("Laporan Penjualan", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Laporan Penjualan", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("reports")} aria-current={screen === "reports" ? "page" : undefined}><Icon name="chart" /><span>Laporan Penjualan</span>{screen === "reports" && <span className="nav-indicator" />}</button>
-          <button className={"nav-item" + (screen === "users" ? " active" : "")} aria-label="Pengguna" onMouseEnter={(event) => showSidebarTooltip("Pengguna", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Pengguna", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("users")} aria-current={screen === "users" ? "page" : undefined}><Icon name="settings" /><span>Pengguna</span>{screen === "users" && <span className="nav-indicator" />}</button>
+          <button className={"nav-item" + (screen === "users" ? " active" : "")} aria-label="Pengguna" onMouseEnter={(event) => showSidebarTooltip("Pengguna", event.currentTarget)} onMouseLeave={() => setSidebarTooltip(null)} onFocus={(event) => showSidebarTooltip("Pengguna", event.currentTarget)} onBlur={() => setSidebarTooltip(null)} type="button" onClick={() => setScreen("users")} aria-current={screen === "users" ? "page" : undefined}><Icon name="user-circle" /><span>Pengguna</span>{screen === "users" && <span className="nav-indicator" />}</button>
         </nav>
 
         <div className="sidebar-bottom">
           <div className="profile">
             <div className="avatar">{user.nama_lengkap.slice(0, 2).toUpperCase()}</div>
             <div className="profile-copy"><strong>{user.nama_lengkap}</strong><span>Admin</span></div>
+            <button className="icon-button profile-logout" type="button" aria-label="Keluar dari akun" title="Keluar dari akun" onClick={onLogout}><Icon name="logout" size={17} /></button>
           </div>
           <p className="sidebar-footnote">Beyou Prestige Apparel</p>
         </div>
@@ -619,12 +621,12 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
       <main className="main-area" id="produk">
         <header className="topbar">
           <button className="icon-button mobile-menu-button" type="button" aria-label={menuOpen ? "Tutup menu" : "Buka menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? "close" : "menu"} size={19} /></button>
-          <div className="breadcrumbs"><span>BeYou</span><Icon name="chevron" size={14} /><strong>{screen === "dashboard" ? "Dashboard" : screen === "customers" ? "Pelanggan" : screen === "sales" ? "Penjualan" : screen === "reports" ? "Laporan Penjualan" : screen === "users" ? "Pengguna" : screen === "product-detail" ? "Detail Produk" : "Pengelolaan Produk"}</strong></div>
+          <div className="breadcrumbs"><strong>{screen === "dashboard" ? "Dashboard" : screen === "customers" ? "Pelanggan" : screen === "sales" ? "Penjualan" : screen === "reports" ? "Laporan Penjualan" : screen === "users" ? "Pengguna" : screen === "product-detail" ? "Detail Produk" : "Pengelolaan Produk"}</strong></div>
           <div className="topbar-actions">
             <span className="today-label">{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</span>
-            <button className="icon-button" type="button" aria-label={screen === "customers" ? "Fokus ke pencarian pelanggan" : "Fokus ke pencarian"} onClick={() => document.getElementById(screen === "customers" ? "customer-search" : screen === "sales" ? "sales-search" : screen === "reports" ? "reports-period" : "product-search")?.focus()}><Icon name="search" size={18} /></button>
-            <button className="icon-button notification-button" type="button" aria-label="Notifikasi" onClick={() => notify("Tidak ada notifikasi baru.")}><Icon name="bell" size={19} /><span /></button>
-            <button className="icon-button topbar-logout" type="button" aria-label="Keluar dari akun" title="Keluar dari akun" onClick={onLogout}><Icon name="logout" size={18} /></button>
+            
+            <NotificationCenter />
+            
           </div>
         </header>
 
@@ -770,14 +772,12 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
               {visibleProducts.map((product) => (
                 <article key={product.id} className={"product-grid-card" + (selectedProductIds.includes(product.id) ? " selected" : "")}>
                   <div className="product-grid-card-top">
-                    <input type="checkbox" aria-label={"Pilih " + product.nama_produk} checked={selectedProductIds.includes(product.id)} onChange={() => setSelectedProductIds((current) => current.includes(product.id)
-                      ? current.filter((id) => id !== product.id)
-                      : [...current, product.id])} />
-                    <button className="product-grid-image" type="button" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk}>
-                      <ProductGlyph category={product.kategori} image={product.gambar_url ?? undefined} />
-                    </button>
-                    <button type="button" role="switch" aria-checked={product.is_aktif} className={"product-status-switch" + (product.is_aktif ? " is-on" : "")} onClick={() => toggleStatus(product)} aria-label={`${product.is_aktif ? "Nonaktifkan" : "Aktifkan"} ${product.nama_produk}`}><span /></button>
+                    <input type="checkbox" aria-label={"Pilih " + product.nama_produk} checked={selectedProductIds.includes(product.id)} onChange={() => setSelectedProductIds((current) => current.includes(product.id) ? current.filter((id) => id !== product.id) : [...current, product.id])} />
+                    <button type="button" role="switch" aria-checked={product.is_aktif} className={"product-status-switch" + (product.is_aktif ? " is-on" : "")} onClick={() => toggleStatus(product)} aria-label={product.is_aktif ? "Nonaktifkan " + product.nama_produk : "Aktifkan " + product.nama_produk}><span /></button>
                   </div>
+                  <button className="product-grid-image" type="button" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk}>
+                    <ProductGlyph category={product.kategori} image={product.gambar_url ?? undefined} />
+                  </button>
                   <button className="product-grid-name" type="button" onClick={() => openProductDetail(product)}>{product.nama_produk}</button>
                   <span className="product-grid-sku">{product.sku}</span>
                   <div className="product-grid-details">

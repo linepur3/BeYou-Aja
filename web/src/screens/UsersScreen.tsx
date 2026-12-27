@@ -4,7 +4,7 @@ import {
   updateOwnEmail,
   type AuthUser,
 } from '../api/authApi';
-import { getUsers, registerUser, updateUserPassword, updateUserEmail, updateUserStatus, type ManagedUser } from '../api/usersApi';
+import { getUsers, registerUser, updateUserPassword, updateUserEmail, updateUserStatus, updateUserRoles, type ManagedUser } from '../api/usersApi';
 import ModalDialog from '../components/ModalDialog';
 import PasswordInput from '../components/PasswordInput';
 import StatusFilter from '../components/StatusFilter';
@@ -28,7 +28,7 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<ManagedUser['role'] | ''>('');
+  const [roles, setRoles] = useState<ManagedUser['role'][]>([]);
   const [accountTarget, setAccountTarget] = useState<ManagedUser | null>(null);
   const [accountEmail, setAccountEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -36,6 +36,10 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [accountError, setAccountError] = useState('');
   const [savingAccount, setSavingAccount] = useState(false);
+  const [roleTarget, setRoleTarget] = useState<ManagedUser | null>(null);
+  const [roleSelection, setRoleSelection] = useState<ManagedUser['role'][]>([]);
+  const [roleError, setRoleError] = useState('');
+  const [savingRoles, setSavingRoles] = useState(false);
   const [statusTarget, setStatusTarget] = useState<ManagedUser | null>(null);
   const [statusError, setStatusError] = useState('');
   const [savingStatus, setSavingStatus] = useState(false);
@@ -90,8 +94,8 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
     event.preventDefault();
     setFormError('');
     setNotice('');
-    if (!role) {
-      setFormError('Pilih role akun sebelum mendaftarkan pengguna.');
+    if (roles.length === 0) {
+      setFormError('Pilih minimal satu role akun sebelum mendaftarkan pengguna.');
       return;
     }
     const cleanUsername = username.trim();
@@ -109,13 +113,13 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
         username: cleanUsername,
         email: email.trim().toLowerCase(),
         password,
-        role,
+        roles,
       });
       setUsers((current) => [user, ...current]);
       setUsername('');
       setEmail('');
       setPassword('');
-      setRole('');
+      setRoles([]);
       setNotice('Akun berhasil didaftarkan.');
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Akun gagal didaftarkan.');
@@ -221,6 +225,25 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
     setAccountError('');
   }
 
+  const saveRoles = async () => {
+    if (!roleTarget || roleSelection.length === 0) {
+      setRoleError('Pilih minimal satu role.');
+      return;
+    }
+    setSavingRoles(true);
+    setRoleError('');
+    try {
+      const updated = await updateUserRoles(roleTarget.id_pengguna, roleSelection);
+      setUsers((current) => current.map((user) => user.id_pengguna === updated.id_pengguna ? updated : user));
+      setNotice(`Role akun ${updated.nama_lengkap} berhasil diperbarui. Sesi lama dicabut.`);
+      setRoleTarget(null);
+    } catch (error) {
+      setRoleError(error instanceof Error ? error.message : 'Role akun gagal diperbarui.');
+    } finally {
+      setSavingRoles(false);
+    }
+  };
+
   const saveStatus = async () => {
     if (!statusTarget) return;
     const nextStatus = !statusTarget.is_aktif;
@@ -264,7 +287,7 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
         <form className="users-form" onSubmit={submit}>
           <label className="form-field"><span>Nama pengguna <b>*</b></span><input autoComplete="username" autoCapitalize="words" autoCorrect="off" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} maxLength={100} required /></label>
           <label className="form-field"><span>Email pemulihan <b>*</b></span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required /></label>
-          <label className="form-field"><span>Role <b>*</b></span><select value={role} onChange={(event) => setRole(event.target.value as ManagedUser['role'] | '')} required><option value="" disabled>Pilih role akun</option><option value="ADMIN">Admin</option><option value="SPG">SPG</option><option value="KASIR">Kasir</option></select></label>
+          <fieldset className="form-field users-role-field"><legend>Role akun <b>*</b></legend><div className="users-role-options">{(['ADMIN', 'SPG', 'KASIR'] as const).map((item) => <label key={item}><input type="checkbox" checked={roles.includes(item)} onChange={(event) => setRoles((current) => event.target.checked ? [...current, item] : current.filter((value) => value !== item))} />{roleLabels[item]}</label>)}</div></fieldset>
           <label className="form-field"><span>Kata sandi <b>*</b></span><PasswordInput autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} maxLength={128} required /></label>
           {formError && <p className="form-error users-form-message" role="alert">{formError}</p>}
           <div className="users-form-actions"><button className="primary-button" type="submit" disabled={saving}>{saving ? 'Mendaftarkan…' : 'Daftarkan pengguna'}</button></div>
@@ -290,10 +313,11 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
               <tbody>{visibleUsers.map((user) => <tr key={user.id_pengguna}>
                 <td><strong>{user.nama_lengkap}</strong></td>
                 <td>{user.email || '—'}</td>
-                <td><span className="user-role-pill">{roleLabels[user.role]}</span></td>
+                <td><div className="user-role-list">{(user.roles ?? [user.role]).map((item) => <span className="user-role-pill" key={item}>{roleLabels[item]}</span>)}</div></td>
                 <td><span className={'user-active-pill' + (user.is_aktif ? ' is-active' : ' is-inactive')}>{user.is_aktif ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td><div className="users-row-actions">
                   <button className="outline-button" type="button" onClick={() => openAccountEditor(user)}>Atur akun</button>
+                  <button className="outline-button" type="button" onClick={() => { setRoleTarget(user); setRoleSelection(user.roles ?? [user.role]); setRoleError(''); }}>Atur role</button>
                   {user.id_pengguna !== currentUserId && <button className={user.is_aktif ? 'users-deactivate-button' : 'outline-button'} type="button" onClick={() => { setStatusTarget(user); setStatusError(''); }}>{user.is_aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>}
                 </div></td>
               </tr>)}</tbody>
@@ -327,6 +351,16 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
               <button className="primary-button" type="submit" disabled={savingAccount || !accountHasChanges}>{savingAccount ? 'Menyimpan…' : 'Simpan perubahan'}</button>
             </div>
           </form>
+        </section>
+      </ModalDialog>}
+
+      {roleTarget && <ModalDialog labelledBy="account-roles-title" onClose={() => !savingRoles && setRoleTarget(null)} closeDisabled={savingRoles}>
+        <section className="product-modal users-account-modal">
+          <div className="modal-header"><div><div className="eyebrow">HAK AKSES</div><h2 id="account-roles-title">Atur role akun</h2><p>{roleTarget.nama_lengkap}</p></div><button className="icon-button modal-close" type="button" onClick={() => setRoleTarget(null)} disabled={savingRoles}>×</button></div>
+          <div className="users-role-editor">{(['ADMIN', 'SPG', 'KASIR'] as const).map((item) => <label key={item}><input type="checkbox" checked={roleSelection.includes(item)} onChange={(event) => setRoleSelection((current) => event.target.checked ? [...current, item] : current.filter((value) => value !== item))} />{roleLabels[item]}</label>)}</div>
+          <p className="account-helper">Satu akun dapat memiliki lebih dari satu role. Perubahan akan mencabut sesi lama pada aplikasi terkait.</p>
+          {roleError && <p className="form-error" role="alert">{roleError}</p>}
+          <div className="modal-footer"><button className="outline-button" type="button" onClick={() => setRoleTarget(null)} disabled={savingRoles}>Batal</button><button className="primary-button" type="button" onClick={() => void saveRoles()} disabled={savingRoles}>{savingRoles ? 'Menyimpan…' : 'Simpan role'}</button></div>
         </section>
       </ModalDialog>}
 

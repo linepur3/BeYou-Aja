@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { dbAll, dbGet, dbRun } = require('../helpers/sqlite3_helpers');
+const { createNotification } = require('../services/notificationService');
 const {
   DUMMY_PASSWORD_HASH,
   hashPassword,
@@ -35,23 +36,28 @@ const isValidCredentials = (username, password) =>
   isValidUsername(username) &&
   typeof password === 'string' && password.length >= 8 && password.length <= 128;
 
-const createUser = async ({ username, password, nama_lengkap, email, role }) => {
+const createUser = async ({ username, password, nama_lengkap, email, roles }) => {
   const normalizedUsername = username.trim().toLowerCase();
   const passwordHash = await hashPassword(password);
   const id = crypto.randomUUID();
   await dbRun(
     `INSERT INTO pengguna (id_pengguna, username, password_hash, nama_lengkap, email, role)
      VALUES (?, ?, ?, ?, ?, ?)`,
-    [id, normalizedUsername, passwordHash, nama_lengkap.trim(), email.trim().toLowerCase(), role],
+    [id, normalizedUsername, passwordHash, nama_lengkap.trim(), email.trim().toLowerCase(), roles[0]],
   );
-  return dbGet(
+  for (const role of roles) {
+    await dbRun('INSERT INTO pengguna_role (id_pengguna, id_role) SELECT ?, id_role FROM role WHERE nama_role = ?', [id, role]);
+  }
+  const user = await dbGet(
     'SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada FROM pengguna WHERE id_pengguna = ?',
     [id],
   );
+  return toPublicUser({ ...user, roles });
 };
 
 const login = async (req, res, next) => {
   const { password } = req.body ?? {};
+  let requestedRole = req.body?.role;
   const identifier = req.body?.identifier ?? req.body?.username;
   if (!(isValidUsername(identifier) || isValidEmail(identifier)) ||
       typeof password !== 'string' || password.length > 128) {
@@ -70,15 +76,23 @@ const login = async (req, res, next) => {
       return sendAuthError(res, 401, 'INVALID_CREDENTIALS', 'Username atau kata sandi salah.');
     }
 
-    const publicUser = toPublicUser(user);
+    const assignedRoles = (await dbAll('SELECT r.nama_role FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ?', [user.id_pengguna])).map((row) => row.nama_role);
+    if (!assignedRoles.length && user.role) assignedRoles.push(user.role);
+    if (!requestedRole && assignedRoles.length === 1) requestedRole = assignedRoles[0];
+    if (!['ADMIN', 'SPG', 'KASIR'].includes(requestedRole) || !assignedRoles.includes(requestedRole)) {
+      return sendAuthError(res, 403, 'ROLE_REQUIRED', 'Pilih role yang terdaftar pada akun untuk aplikasi ini.');
+    }
+    const sessionUser = { ...user, role: requestedRole, roles: assignedRoles };
+    const publicUser = toPublicUser(sessionUser);
     if (user.initial_setup_required) {
       return res.json({
         success: true,
         data: { user: publicUser, requires_initial_setup: true },
       });
     }
-    const token = signSessionToken(user);
+    const token = signSessionToken(sessionUser);
     setSessionCookie(res, token);
+    await createNotification({ category: 'auth', type: 'login_success', title: 'Login berhasil', message: `${user.nama_lengkap} berhasil login melalui aplikasi ${requestedRole === 'ADMIN' ? 'Web Admin' : requestedRole === 'SPG' ? 'Mobile SPG' : 'Desktop Kasir'}.`, actorId: user.id_pengguna, entityType: 'user', entityId: user.id_pengguna });
     return res.json({
       success: true,
       data: { user: publicUser, access_token: token, token_type: 'Bearer', expires_in: 28800 },
@@ -152,8 +166,9 @@ const requestPasswordReset = async (req, res, next) => {
   if (!isValidEmail(email)) return sendAuthError(res, 400, 'INVALID_EMAIL', 'Masukkan alamat email yang valid.');
 
   try {
-    const credentials = await getEmailCredentials();
-    if (!credentials) {
+    const isDevelopment = process.env.NODE_ENV === 'development';
+    const credentials = isDevelopment ? null : await getEmailCredentials();
+    if (!isDevelopment && !credentials) {
       return sendAuthError(
         res,
         503,
@@ -175,11 +190,21 @@ const requestPasswordReset = async (req, res, next) => {
          ON CONFLICT(id_pengguna) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at`,
         [user.id_pengguna, tokenHash, expiresAt],
       );
-      try {
-        await sendPasswordResetEmail(user.email, token, credentials);
-      } catch (error) {
-        await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [user.id_pengguna]);
-        logEmailServiceFailure(error);
+      if (!isDevelopment) {
+        try {
+          await sendPasswordResetEmail(user.email, token, credentials);
+        } catch (error) {
+          await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [user.id_pengguna]);
+          logEmailServiceFailure(error);
+        }
+      } else {
+        const resetUrl = new URL('/', process.env.WEB_APP_URL || 'http://localhost:5173');
+        resetUrl.searchParams.set('reset_token', token);
+        return res.json({
+          success: true,
+          message: 'Mode development: gunakan tautan lokal berikut untuk mengatur ulang kata sandi.',
+          data: { reset_url: resetUrl.toString() },
+        });
       }
     }
     return res.json({
@@ -249,7 +274,8 @@ const logout = async (req, res, next) => {
   }
 };
 
-const validateNewUser = ({ username, password, nama_lengkap, email, role }) => {
+const validateNewUser = (input) => {
+  const { username, password, nama_lengkap, email, role } = input;
   if (nama_lengkap != null && (typeof nama_lengkap !== 'string' || nama_lengkap.trim().length < 2 || nama_lengkap.trim().length > 100)) {
     return { field: 'nama_lengkap', message: 'Nama lengkap harus berisi 2–100 karakter.' };
   }
@@ -260,10 +286,59 @@ const validateNewUser = ({ username, password, nama_lengkap, email, role }) => {
   if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
     return { field: 'password', message: 'Kata sandi harus berisi 8–128 karakter.' };
   }
-  if (!['ADMIN', 'SPG', 'KASIR'].includes(role)) {
-    return { field: 'role', message: 'Pilih role Admin, SPG, atau Kasir.' };
+  const roles = Array.isArray(input.roles) ? input.roles : [role];
+  if (!roles.length || roles.some((item) => !['ADMIN', 'SPG', 'KASIR'].includes(item)) || new Set(roles).size !== roles.length) {
+    return { field: 'roles', message: 'Pilih minimal satu role yang valid.' };
   }
   return null;
+};
+
+const updateUserRoles = async (req, res, next) => {
+  const roles = req.body?.roles;
+  if (!Array.isArray(roles) || roles.length === 0 ||
+      roles.some((role) => !['ADMIN', 'SPG', 'KASIR'].includes(role)) ||
+      new Set(roles).size !== roles.length) {
+    return sendAuthError(res, 400, 'INVALID_ROLES', 'Pilih minimal satu role yang valid.');
+  }
+  if (req.params.id === req.authUser.id_pengguna && !roles.includes('ADMIN')) {
+    return sendAuthError(res, 409, 'CANNOT_REMOVE_OWN_ADMIN', 'Admin tidak dapat menghapus role Admin dari akunnya sendiri.');
+  }
+  let transactionOpen = false;
+  try {
+    await dbRun('BEGIN IMMEDIATE');
+    transactionOpen = true;
+    const target = await dbGet('SELECT id_pengguna FROM pengguna WHERE id_pengguna = ?', [req.params.id]);
+    if (!target) {
+      await dbRun('ROLLBACK');
+      transactionOpen = false;
+      return sendAuthError(res, 404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
+    }
+    const currentRoles = (await dbAll('SELECT r.nama_role FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ?', [req.params.id])).map((row) => row.nama_role);
+    if (currentRoles.includes('ADMIN') && !roles.includes('ADMIN')) {
+      const activeAdmins = await dbGet(`SELECT COUNT(DISTINCT p.id_pengguna) AS total
+        FROM pengguna p JOIN pengguna_role pr ON pr.id_pengguna = p.id_pengguna
+        JOIN role r ON r.id_role = pr.id_role
+        WHERE r.nama_role = 'ADMIN' AND p.is_aktif = 1`);
+      if (activeAdmins.total <= 1) {
+        await dbRun('ROLLBACK');
+        transactionOpen = false;
+        return sendAuthError(res, 409, 'LAST_ACTIVE_ADMIN', 'Role Admin dari Admin aktif terakhir tidak dapat dihapus.');
+      }
+    }
+    await dbRun('DELETE FROM pengguna_role WHERE id_pengguna = ?', [req.params.id]);
+    for (const role of roles) {
+      await dbRun('INSERT INTO pengguna_role (id_pengguna, id_role) SELECT ?, id_role FROM role WHERE nama_role = ?', [req.params.id, role]);
+    }
+    await dbRun('UPDATE pengguna SET role = ?, token_version = token_version + 1 WHERE id_pengguna = ?', [roles[0], req.params.id]);
+    await dbRun('COMMIT');
+    transactionOpen = false;
+    const user = await dbGet('SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada FROM pengguna WHERE id_pengguna = ?', [req.params.id]);
+    await createNotification({ category: 'users', type: 'user_roles_updated', title: 'Role pengguna diperbarui', message: `Hak akses akun ${user.nama_lengkap} telah diubah.`, actorId: req.authUser.id_pengguna, entityType: 'user', entityId: req.params.id });
+    return res.json({ success: true, data: toPublicUser({ ...user, roles }) });
+  } catch (error) {
+    if (transactionOpen) await dbRun('ROLLBACK').catch(() => {});
+    return next(error);
+  }
 };
 
 const updateUserEmail = async (req, res, next) => {
@@ -273,6 +348,7 @@ const updateUserEmail = async (req, res, next) => {
     const result = await dbRun('UPDATE pengguna SET email = ? WHERE id_pengguna = ?', [email.trim().toLowerCase(), req.params.id]);
     if (!result.changes) return sendAuthError(res, 404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
     const user = await dbGet('SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada FROM pengguna WHERE id_pengguna = ?', [req.params.id]);
+    await createNotification({ category: 'users', type: 'user_email_updated', title: 'Email pemulihan diperbarui', message: `Email pemulihan akun ${user.nama_lengkap} telah diubah.`, actorId: req.authUser.id_pengguna, entityType: 'user', entityId: req.params.id });
     return res.json({ success: true, data: toPublicUser(user) });
   } catch (error) {
     if (isEmailConflict(error)) return sendAuthError(res, 409, 'EMAIL_TAKEN', 'Email sudah digunakan akun lain.');
@@ -327,6 +403,7 @@ const changeOwnPassword = async (req, res, next) => {
     );
     const accessToken = signSessionToken(updatedUser);
     setSessionCookie(res, accessToken);
+    await createNotification({ category: 'auth', type: 'password_changed', title: 'Kata sandi diperbarui', message: `Kata sandi akun ${updatedUser.nama_lengkap} berhasil diubah.`, actorId: updatedUser.id_pengguna, entityType: 'user', entityId: updatedUser.id_pengguna });
     return res.json({ success: true, data: { user: toPublicUser(updatedUser), access_token: accessToken } });
   } catch (error) {
     return next(error);
@@ -348,6 +425,7 @@ const adminUpdateUserPassword = async (req, res, next) => {
       [passwordHash, req.params.id],
     );
     if (!result.changes) return sendAuthError(res, 404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
+    await createNotification({ category: 'users', type: 'user_password_reset', title: 'Kata sandi pengguna diatur ulang', message: `Admin mengatur ulang kata sandi akun ${req.params.id}.`, actorId: req.authUser.id_pengguna, entityType: 'user', entityId: req.params.id });
     return res.json({ success: true, message: 'Kata sandi akun berhasil diatur ulang. Sesi lama telah dicabut.' });
   } catch (error) {
     return next(error);
@@ -376,8 +454,12 @@ const updateUserStatus = async (req, res, next) => {
       transactionOpen = false;
       return res.json({ success: true, data: toPublicUser(user) });
     }
-    if (!isActive && user.role === 'ADMIN') {
-      const activeAdmins = await dbGet('SELECT COUNT(*) AS total FROM pengguna WHERE role = ? AND is_aktif = 1', ['ADMIN']);
+    const targetHasAdminRole = await dbGet(`SELECT 1 AS found FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ? AND r.nama_role = 'ADMIN'`, [user.id_pengguna]);
+    if (!isActive && targetHasAdminRole) {
+      const activeAdmins = await dbGet(`SELECT COUNT(DISTINCT p.id_pengguna) AS total
+        FROM pengguna p JOIN pengguna_role pr ON pr.id_pengguna = p.id_pengguna
+        JOIN role r ON r.id_role = pr.id_role
+        WHERE r.nama_role = 'ADMIN' AND p.is_aktif = 1`);
       if (activeAdmins.total <= 1) {
         await dbRun('ROLLBACK');
         transactionOpen = false;
@@ -389,6 +471,7 @@ const updateUserStatus = async (req, res, next) => {
     if (!isActive) await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [user.id_pengguna]);
     await dbRun('COMMIT');
     transactionOpen = false;
+    await createNotification({ category: 'users', type: 'user_status_changed', title: 'Status akun diperbarui', message: `Akun ${user.nama_lengkap} ${isActive ? 'diaktifkan' : 'dinonaktifkan'}.`, actorId: req.authUser.id_pengguna, entityType: 'user', entityId: user.id_pengguna });
     return res.json({ success: true, data: toPublicUser({ ...user, is_aktif: isActive }) });
   } catch (error) {
     if (transactionOpen) await dbRun('ROLLBACK').catch(() => {});
@@ -402,7 +485,11 @@ const listUsers = async (_req, res, next) => {
       `SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada
        FROM pengguna ORDER BY dibuat_pada DESC, nama_lengkap COLLATE NOCASE`,
     );
-    res.json({ success: true, data: users.map(toPublicUser) });
+    const data = await Promise.all(users.map(async (user) => {
+      const roles = (await dbAll('SELECT r.nama_role FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ?', [user.id_pengguna])).map((row) => row.nama_role);
+      return toPublicUser({ ...user, roles: roles.length ? roles : [user.role] });
+    }));
+    res.json({ success: true, data });
   } catch (error) {
     next(error);
   }
@@ -423,12 +510,15 @@ const registerUser = async (req, res, next) => {
   }
 
   try {
+    const roles = Array.isArray(input.roles) ? input.roles : [input.role];
     const user = await createUser({
       ...input,
+      roles,
       nama_lengkap: typeof input.nama_lengkap === 'string'
         ? input.nama_lengkap.trim()
         : input.username.trim(),
     });
+    await createNotification({ category: 'users', type: 'user_created', title: 'Akun pengguna baru', message: `Akun ${user.nama_lengkap} berhasil didaftarkan.`, actorId: req.authUser.id_pengguna, entityType: 'user', entityId: user.id_pengguna });
     res.status(201).json({ success: true, data: toPublicUser(user) });
   } catch (error) {
     if (isEmailConflict(error)) return res.status(409).json({ success: false, error: { code: 'EMAIL_TAKEN', message: 'Email sudah digunakan akun lain.' } });
@@ -449,6 +539,7 @@ module.exports = {
   listUsers,
   registerUser,
   updateUserEmail,
+  updateUserRoles,
   updateOwnEmail,
   changeOwnPassword,
   adminUpdateUserPassword,

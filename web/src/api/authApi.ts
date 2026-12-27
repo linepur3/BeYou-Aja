@@ -8,6 +8,7 @@ export type AuthUser = {
   email?: string | null;
   nama_lengkap: string;
   role: 'ADMIN' | 'SPG' | 'KASIR';
+  roles?: Array<'ADMIN' | 'SPG' | 'KASIR'>;
   is_aktif: boolean;
 };
 
@@ -30,7 +31,7 @@ export const getCurrentUser = async (): Promise<AuthUser | null> => {
 export const login = async (identifier: string, password: string): Promise<LoginResponse> => {
   const response = await request<ApiResponse<LoginResponse>>('/auth/login', {
     method: 'POST',
-    data: { identifier, password },
+    data: { identifier, password, role: 'ADMIN' },
   });
   return response.data;
 };
@@ -48,8 +49,12 @@ export const completeInitialSetup = async (
   return response.data.user;
 };
 
-export const requestPasswordReset = async (email: string): Promise<void> => {
-  await request('/auth/password/reset/request', { method: 'POST', data: { email } });
+export const requestPasswordReset = async (email: string): Promise<{ reset_url?: string }> => {
+  const response = await request<{ success: true; data?: { reset_url?: string } }>('/auth/password/reset/request', {
+    method: 'POST',
+    data: { email },
+  });
+  return response.data ?? {};
 };
 
 export const resetPassword = async (token: string, password: string): Promise<void> => {

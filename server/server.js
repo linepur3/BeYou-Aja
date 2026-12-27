@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
+if (!process.env.NODE_ENV) process.env.NODE_ENV = 'development';
 
 const ensureLocalJwtSecret = () => {
   const secretPath = path.resolve(__dirname, '.local-auth-secret');
@@ -36,6 +37,7 @@ const customerRoutes = require('./src/routes/customerRoutes');
 const salesRoutes = require('./src/routes/salesRoutes');
 const orderRoutes = require('./src/routes/orderRoutes');
 const inventoryRoutes = require('./src/routes/inventoryRoutes');
+const notificationRoutes = require('./src/routes/notificationRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -123,6 +125,7 @@ app.use('/api/persediaan', inventoryRoutes);
 app.use('/api/pelanggan', customerRoutes);
 app.use('/api/penjualan', salesRoutes);
 app.use('/api/pesanan-sementara', orderRoutes);
+app.use('/api/notifikasi', notificationRoutes);
 
 /* 404 */
 app.use((req, res) => {

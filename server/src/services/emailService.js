@@ -14,9 +14,11 @@ const createTransporter = (credentials) => nodemailer.createTransport({
 
 const getAdminSenderEmail = async () => {
   const admin = await dbGet(
-    `SELECT email FROM pengguna
-     WHERE role = 'ADMIN' AND email IS NOT NULL AND trim(email) != ''
-     ORDER BY dibuat_pada ASC, id_pengguna ASC LIMIT 1`,
+    `SELECT p.email FROM pengguna p
+     JOIN pengguna_role pr ON pr.id_pengguna = p.id_pengguna
+     JOIN role r ON r.id_role = pr.id_role
+     WHERE r.nama_role = 'ADMIN' AND p.email IS NOT NULL AND trim(p.email) != ''
+     ORDER BY p.dibuat_pada ASC, p.id_pengguna ASC LIMIT 1`,
   );
   return admin?.email?.trim().toLowerCase() ?? '';
 };

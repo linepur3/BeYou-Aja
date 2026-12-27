@@ -6,6 +6,7 @@ export type ManagedUser = {
   email: string | null;
   nama_lengkap: string;
   role: 'ADMIN' | 'SPG' | 'KASIR';
+  roles?: Array<'ADMIN' | 'SPG' | 'KASIR'>;
   is_aktif: boolean;
   dibuat_pada?: string;
 };
@@ -21,11 +22,19 @@ export const registerUser = async (input: {
   username: string;
   email: string;
   password: string;
-  role: ManagedUser['role'];
+  roles: ManagedUser['role'][];
 }): Promise<ManagedUser> => {
   const response = await request<ApiResponse<ManagedUser>>('/pengguna', {
     method: 'POST',
     data: input,
+  });
+  return response.data;
+};
+
+export const updateUserRoles = async (id: string, roles: ManagedUser['role'][]): Promise<ManagedUser> => {
+  const response = await request<ApiResponse<ManagedUser>>(`/pengguna/${encodeURIComponent(id)}/roles`, {
+    method: 'PATCH',
+    data: { roles },
   });
   return response.data;
 };

@@ -30,10 +30,9 @@ internal sealed class ApiClient : IDisposable
 
     public async Task<UserDto> LoginAsync(string username, string password)
     {
-        var data = await SendAsync("auth/login", HttpMethod.Post, new { username, password }, includeToken: false);
+        var data = await SendAsync("auth/login", HttpMethod.Post, new { username, password, role = "KASIR" }, includeToken: false);
         var session = JsonSerializer.Deserialize<LoginDto>(data.GetRawText(), _json)
             ?? throw new InvalidOperationException("Respons login tidak dapat dibaca.");
-        if (session.User.Role != "KASIR") throw new InvalidOperationException("Aplikasi Desktop hanya dapat digunakan oleh akun KASIR.");
         Token = session.AccessToken;
         return session.User;
     }

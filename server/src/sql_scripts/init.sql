@@ -15,6 +15,24 @@ CREATE TABLE IF NOT EXISTS pengguna (
 
 CREATE INDEX IF NOT EXISTS idx_pengguna_role ON pengguna(role);
 
+CREATE TABLE IF NOT EXISTS role (
+    id_role TEXT PRIMARY KEY,
+    nama_role TEXT NOT NULL UNIQUE CHECK (nama_role IN ('ADMIN', 'SPG', 'KASIR'))
+);
+
+INSERT OR IGNORE INTO role (id_role, nama_role) VALUES
+    ('ADMIN', 'ADMIN'), ('SPG', 'SPG'), ('KASIR', 'KASIR');
+
+CREATE TABLE IF NOT EXISTS pengguna_role (
+    id_pengguna TEXT NOT NULL,
+    id_role TEXT NOT NULL,
+    PRIMARY KEY (id_pengguna, id_role),
+    FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE,
+    FOREIGN KEY (id_role) REFERENCES role(id_role) ON DELETE RESTRICT
+);
+
+CREATE INDEX IF NOT EXISTS idx_pengguna_role_user ON pengguna_role(id_pengguna);
+
 CREATE TABLE IF NOT EXISTS auth_password_resets (
     id_pengguna TEXT PRIMARY KEY,
     token_hash TEXT NOT NULL,
@@ -139,3 +157,30 @@ CREATE INDEX IF NOT EXISTS idx_penjualan_kasir ON penjualan(id_kasir);
 CREATE INDEX IF NOT EXISTS idx_detail_penjualan ON penjualan_detail(id_penjualan);
 CREATE INDEX IF NOT EXISTS idx_detail_produk ON penjualan_detail(id_produk);
 CREATE INDEX IF NOT EXISTS idx_riwayat_produk_waktu ON riwayat_stok(id_produk, waktu DESC);
+
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id_notifikasi TEXT PRIMARY KEY,
+    id_pengguna TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('auth', 'users', 'orders', 'sales', 'products', 'stock', 'customers', 'system')),
+    type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    entity_type TEXT,
+    entity_id TEXT,
+    actor_id TEXT,
+    is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE,
+    FOREIGN KEY (actor_id) REFERENCES pengguna(id_pengguna) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(id_pengguna, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications(id_pengguna, is_read, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS notification_preferences (
+    id_pengguna TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('auth', 'users', 'orders', 'sales', 'products', 'stock', 'customers', 'system')),
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    PRIMARY KEY (id_pengguna, category),
+    FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE
+);
