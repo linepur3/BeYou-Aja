@@ -1,4 +1,5 @@
 const productModel = require('../models/productModel');
+const { createNotification } = require('../services/notificationService');
 
 const requiredTextFields = [
   'sku',
@@ -159,6 +160,7 @@ const createProduct = async (req, res) => {
 
   try {
     const product = await productModel.createProduct(req.body);
+    await createNotification({ category: 'products', type: 'product_created', title: 'Produk baru ditambahkan', message: `Produk ${product.nama_produk} berhasil ditambahkan.`, actorId: req.authUser.id_pengguna, entityType: 'product', entityId: product.id_produk });
     res.status(201).json({ success: true, data: product });
   } catch (error) {
     sendDatabaseError(res, error, 'createProduct');
@@ -181,6 +183,7 @@ const updateProduct = async (req, res) => {
     if (!product) {
       return sendError(res, 404, 'NOT_FOUND', 'Produk tidak ditemukan.');
     }
+    await createNotification({ category: 'products', type: 'product_updated', title: 'Data produk diperbarui', message: `Informasi produk ${product.nama_produk} telah diperbarui.`, actorId: req.authUser.id_pengguna, entityType: 'product', entityId: product.id_produk });
     res.json({ success: true, data: product });
   } catch (error) {
     sendDatabaseError(res, error, 'updateProduct');
@@ -202,6 +205,7 @@ const updateProductStatus = async (req, res) => {
     if (!product) {
       return sendError(res, 404, 'NOT_FOUND', 'Produk tidak ditemukan.');
     }
+    await createNotification({ category: 'products', type: 'product_status_changed', title: 'Status produk berubah', message: `Status produk ${product.nama_produk} diperbarui.`, actorId: req.authUser.id_pengguna, entityType: 'product', entityId: product.id_produk });
     res.json({ success: true, data: product });
   } catch (error) {
     sendDatabaseError(res, error, 'updateProductStatus');
