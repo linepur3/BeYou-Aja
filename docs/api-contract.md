@@ -540,23 +540,24 @@ Endpoint auth dan pengguna:
 
 | Method | Endpoint | Akses | Perilaku |
 |---|---|---|---|
-| POST | `/api/auth/login` | Publik | Memverifikasi nama pengguna atau email bersama password; akun Admin awal mengembalikan `requires_initial_setup: true` tanpa sesi hingga setup selesai |
+| POST | `/api/auth/login` | Publik | Memverifikasi username/email, password, dan role aplikasi (`ADMIN`, `SPG`, `KASIR`); token dibatasi pada satu role aktif. Akun satu-role dapat login tanpa parameter role untuk kompatibilitas; akun multi-role wajib mengirimkannya |
 | POST | `/api/auth/initial-setup` | Publik, sekali saja | Memverifikasi password Admin awal dan menetapkan username, email pemulihan, dan password baru; kemudian memasang sesi |
-| POST | `/api/auth/password/reset/request` | Publik | Mengirim tautan reset melalui Gmail untuk email terdaftar; respons tidak membocorkan keberadaan email |
+| POST | `/api/auth/password/reset/request` | Publik | Development mengembalikan tautan reset lokal untuk email terdaftar tanpa mengirim email; production mengirim tautan melalui provider email dan tidak mengembalikan token |
 | POST | `/api/auth/password/reset` | Publik | Mengganti password menggunakan token reset yang valid dan belum kedaluwarsa |
 | GET | `/api/auth/me` | Sesi aktif | Mengembalikan user dari sesi saat ini |
 | POST | `/api/auth/logout` | Sesi aktif | Mencabut versi token akun saat ini dan menghapus cookie sesi |
 | PATCH | `/api/auth/email` | Sesi aktif | Mengatur atau memperbarui email pemulihan akun sendiri |
 | PATCH | `/api/auth/password/change` | Sesi aktif | Memverifikasi kata sandi saat ini, menyimpan hash kata sandi baru, mencabut token lama, dan mengembalikan token sesi baru |
 | GET | `/api/pengguna` | ADMIN | Mengembalikan daftar akun tanpa hash password |
-| POST | `/api/pengguna` | ADMIN | Mendaftarkan akun `ADMIN`, `SPG`, atau `KASIR`; nama pengguna juga menjadi nama tampilan |
+| POST | `/api/pengguna` | ADMIN | Mendaftarkan akun dengan `roles` berupa satu atau lebih dari `ADMIN`, `SPG`, `KASIR`; email tetap unik per akun |
 | PATCH | `/api/pengguna/:id/email` | ADMIN | Mengatur atau memperbarui email akun lain |
+| PATCH | `/api/pengguna/:id/roles` | ADMIN | Mengganti satu atau lebih role akun; sesi lama dicabut |
 | PATCH | `/api/pengguna/:id/password` | ADMIN | Mengatur kata sandi sementara akun lain; sesi lama pengguna dicabut |
 | PATCH | `/api/pengguna/:id/status` | ADMIN | Mengaktifkan atau menonaktifkan akun; perubahan status mencabut sesi dan akun nonaktif tidak dapat login |
 
 Akun yang sudah tidak digunakan sebaiknya dinonaktifkan, bukan dihapus permanen, agar relasi transaksi dan audit tetap tersimpan. Admin tidak dapat menonaktifkan akunnya sendiri atau Admin aktif terakhir.
 
-Nama pengguna dipakai sebagai login sekaligus nama tampilan, unik, maksimal 100 karakter, dan menerima spasi maupun simbol yang dapat dicetak. Email pemulihan harus unik dan juga bisa dipakai untuk login. Akun Admin seed lokal wajib menyelesaikan setup pertama kali dengan username, email, dan password baru sebelum dapat masuk ke workspace. Pengiriman email reset dikonfigurasi melalui `GMAIL_APP_PASSWORD` di `server/.env`; email Admin paling awal digunakan sebagai alamat pengirim. Tautan reset dikirim ke email pemulihan tiap pengguna, disimpan dalam bentuk hash, berlaku 30 menit, hanya dapat digunakan sekali, dan perubahan password mencabut sesi lama.
+Nama pengguna dipakai sebagai login sekaligus nama tampilan, unik, maksimal 100 karakter, dan menerima spasi maupun simbol yang dapat dicetak. Email pemulihan harus unik dan juga bisa dipakai untuk login. Akun Admin seed lokal wajib menyelesaikan setup pertama kali dengan username, email, dan password baru sebelum dapat masuk ke workspace. Pada development (`NODE_ENV=development`, termasuk default `npm run dev`), permintaan reset menghasilkan tautan lokal pada respons API untuk pengujian dan tidak mengirim email. Pada production, pengiriman email reset dikonfigurasi melalui `GMAIL_APP_PASSWORD` di `server/.env`; email Admin yang memiliki role ADMIN digunakan sebagai alamat pengirim. Tautan reset dikirim ke email pemulihan tiap pengguna, disimpan dalam bentuk hash, berlaku 30 menit, hanya dapat digunakan sekali, dan perubahan password mencabut sesi lama.
 
 Response login biasa `POST /api/auth/login`:
 
