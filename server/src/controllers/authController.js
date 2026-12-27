@@ -290,6 +290,41 @@ const validateNewUser = (input) => {
   return null;
 };
 
+const updateUserRoles = async (req, res, next) => {
+  const roles = req.body?.roles;
+  if (!Array.isArray(roles) || roles.length === 0 ||
+      roles.some((role) => !['ADMIN', 'SPG', 'KASIR'].includes(role)) ||
+      new Set(roles).size !== roles.length) {
+    return sendAuthError(res, 400, 'INVALID_ROLES', 'Pilih minimal satu role yang valid.');
+  }
+  if (req.params.id === req.authUser.id_pengguna && !roles.includes('ADMIN')) {
+    return sendAuthError(res, 409, 'CANNOT_REMOVE_OWN_ADMIN', 'Admin tidak dapat menghapus role Admin dari akunnya sendiri.');
+  }
+  let transactionOpen = false;
+  try {
+    await dbRun('BEGIN IMMEDIATE');
+    transactionOpen = true;
+    const target = await dbGet('SELECT id_pengguna FROM pengguna WHERE id_pengguna = ?', [req.params.id]);
+    if (!target) {
+      await dbRun('ROLLBACK');
+      transactionOpen = false;
+      return sendAuthError(res, 404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
+    }
+    await dbRun('DELETE FROM pengguna_role WHERE id_pengguna = ?', [req.params.id]);
+    for (const role of roles) {
+      await dbRun('INSERT INTO pengguna_role (id_pengguna, id_role) SELECT ?, id_role FROM role WHERE nama_role = ?', [req.params.id, role]);
+    }
+    await dbRun('UPDATE pengguna SET role = ?, token_version = token_version + 1 WHERE id_pengguna = ?', [roles[0], req.params.id]);
+    await dbRun('COMMIT');
+    transactionOpen = false;
+    const user = await dbGet('SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada FROM pengguna WHERE id_pengguna = ?', [req.params.id]);
+    return res.json({ success: true, data: toPublicUser({ ...user, roles }) });
+  } catch (error) {
+    if (transactionOpen) await dbRun('ROLLBACK').catch(() => {});
+    return next(error);
+  }
+};
+
 const updateUserEmail = async (req, res, next) => {
   const email = req.body?.email;
   if (!isValidEmail(email)) return sendAuthError(res, 400, 'INVALID_EMAIL', 'Masukkan alamat email yang valid.');
@@ -482,6 +517,7 @@ module.exports = {
   listUsers,
   registerUser,
   updateUserEmail,
+  updateUserRoles,
   updateOwnEmail,
   changeOwnPassword,
   adminUpdateUserPassword,
