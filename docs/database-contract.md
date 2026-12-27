@@ -68,11 +68,15 @@ Dokumen ini mencatat schema SQLite yang digunakan server. Sumber schema berada d
 | `password_hash` | TEXT | Hash `scrypt` dengan salt acak; password asli tidak disimpan |
 | `nama_lengkap` | TEXT | Wajib |
 | `email` | TEXT | Opsional untuk akun lama; unik tanpa membedakan huruf besar/kecil bila diisi |
-| `role` | TEXT | Wajib: `ADMIN`, `SPG`, atau `KASIR` |
+| `role` | TEXT | Role utama/kompatibilitas lama; assignment aktif disimpan pada `pengguna_role` |
 | `is_aktif` | INTEGER | 1 aktif atau 0 nonaktif; default 1 |
 | `initial_setup_required` | INTEGER | 1 jika akun Admin seed wajib menyelesaikan setup pertama; selain itu 0 |
 | `token_version` | INTEGER | Versi sesi JWT untuk pencabutan token saat logout; default 0 |
 | `dibuat_pada` | TEXT | Waktu pembuatan otomatis dari SQLite |
+
+## Role Pengguna
+
+Role tersedia pada tabel `role` (`ADMIN`, `SPG`, `KASIR`). Relasi banyak-ke-banyak disimpan pada `pengguna_role` dengan primary key gabungan (`id_pengguna`, `id_role`). Migrasi mengisi relasi dari kolom `pengguna.role` lama sehingga akun yang sudah ada tetap memiliki akses awalnya. Satu akun dapat memiliki satu atau lebih role; sesi JWT memilih satu role aktif sesuai aplikasi yang digunakan.
 
 ## Konfigurasi Email
 
