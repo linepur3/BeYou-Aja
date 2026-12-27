@@ -5,6 +5,7 @@ import ReportsScreen from "./ReportsScreen";
 import CustomersScreen from "./CustomersScreen";
 import UsersScreen from "./UsersScreen";
 import Icon from "../components/Icon";
+import NotificationCenter from "../components/NotificationCenter";
 import ProductGlyph from "../components/ProductGlyph";
 import StatusFilter from "../components/StatusFilter";
 import ProductDetailScreen from "./ProductDetailScreen";
@@ -624,7 +625,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
           <div className="topbar-actions">
             <span className="today-label">{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</span>
             
-            <button className="icon-button notification-button" type="button" aria-label="Notifikasi" onClick={() => notify("Tidak ada notifikasi baru.")}><Icon name="bell" size={19} /><span /></button>
+            <NotificationCenter />
             
           </div>
         </header>
