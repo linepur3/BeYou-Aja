@@ -36,15 +36,24 @@ Pada login pertama, sistem meminta Admin mengatur username, email pemulihan, dan
 
 Akun awal hanya dibuat ketika database belum memiliki pengguna. Jika database sudah berisi akun, kredensial awal di atas tidak otomatis dibuat ulang. Untuk langkah login Admin, pembuatan akun SPG/KASIR, dan pemulihan akun, lihat [Panduan Login](../docs/login-guide.md).
 
-## Konfigurasi email reset password (opsional)
+## Lupa kata sandi dan konfigurasi email
 
-Server tetap dapat dijalankan tanpa konfigurasi email. Jika fitur lupa password melalui email ingin digunakan, buat file `server/.env` secara manual dan isi:
+Endpoint reset kata sandi:
+- POST /api/auth/password/reset/request
+- POST /api/auth/password/reset
+
+**Development lokal** (NODE_ENV=development, termasuk npm run dev): server tidak mengirim email. Jika email cocok dengan akun aktif, API mengembalikan data.reset_url untuk dibuka di browser lokal. Tautan memakai WEB_APP_URL jika diatur, atau default http://localhost:5173. Token berlaku 30 menit dan hanya dapat digunakan sekali.
+
+**Production:** server mengirim tautan melalui Gmail. Siapkan environment berikut pada server (jangan commit nilainya):
 
 ```env
-GMAIL_APP_PASSWORD=isi_app_password_gmail
+GMAIL_APP_PASSWORD=app_password_gmail_16_karakter
+WEB_APP_URL=https://alamat-web-admin-anda
 ```
 
-Gunakan Gmail App Password, bukan password login Gmail. App Password memerlukan Verifikasi 2 Langkah pada akun Google. Email reset dikirim dari akun Gmail yang dikonfigurasi ke email pemulihan milik pengguna. Jangan commit `.env`, App Password, atau kredensial rahasia ke Git.
+GMAIL_APP_PASSWORD adalah App Password Gmail 16 karakter, bukan password login Gmail. Akun Gmail pengirim adalah email akun ADMIN paling awal yang memiliki email. Pastikan akun tersebut dapat digunakan untuk mengirim email. WEB_APP_URL harus menunjuk ke origin Web Admin yang dapat diakses pengguna penerima.
+
+Saat ini UI lupa/reset kata sandi tersedia di Web Admin. Mobile SPG dan Desktop Kasir belum memiliki UI lupa/reset kata sandi; keduanya dapat memakai endpoint API yang sama setelah UI client ditambahkan. Token reset tidak boleh dikembalikan pada response production.
 
 ## Secret autentikasi dan database
 
@@ -80,5 +89,6 @@ server/
 | Pelanggan | `/api/pelanggan` |
 | Penjualan | `/api/penjualan` |
 | Draft pesanan | `/api/pesanan-sementara` |
+| Notifikasi Admin | `/api/notifikasi` |
 
 Detail endpoint tersedia pada [kontrak API](../docs/api-contract.md), sedangkan struktur database tersedia pada [kontrak database](../docs/database-contract.md).
