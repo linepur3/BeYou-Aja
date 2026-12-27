@@ -55,7 +55,7 @@ const createUser = async ({ username, password, nama_lengkap, email, roles }) =>
 
 const login = async (req, res, next) => {
   const { password } = req.body ?? {};
-  const requestedRole = req.body?.role;
+  let requestedRole = req.body?.role;
   const identifier = req.body?.identifier ?? req.body?.username;
   if (!(isValidUsername(identifier) || isValidEmail(identifier)) ||
       typeof password !== 'string' || password.length > 128) {
@@ -76,6 +76,7 @@ const login = async (req, res, next) => {
 
     const assignedRoles = (await dbAll('SELECT r.nama_role FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ?', [user.id_pengguna])).map((row) => row.nama_role);
     if (!assignedRoles.length && user.role) assignedRoles.push(user.role);
+    if (!requestedRole && assignedRoles.length === 1) requestedRole = assignedRoles[0];
     if (!['ADMIN', 'SPG', 'KASIR'].includes(requestedRole) || !assignedRoles.includes(requestedRole)) {
       return sendAuthError(res, 403, 'ROLE_REQUIRED', 'Pilih role yang terdaftar pada akun untuk aplikasi ini.');
     }
@@ -400,7 +401,10 @@ const updateUserStatus = async (req, res, next) => {
       return res.json({ success: true, data: toPublicUser(user) });
     }
     if (!isActive && user.role === 'ADMIN') {
-      const activeAdmins = await dbGet('SELECT COUNT(*) AS total FROM pengguna WHERE role = ? AND is_aktif = 1', ['ADMIN']);
+      const activeAdmins = await dbGet(`SELECT COUNT(DISTINCT p.id_pengguna) AS total
+        FROM pengguna p JOIN pengguna_role pr ON pr.id_pengguna = p.id_pengguna
+        JOIN role r ON r.id_role = pr.id_role
+        WHERE r.nama_role = 'ADMIN' AND p.is_aktif = 1`);
       if (activeAdmins.total <= 1) {
         await dbRun('ROLLBACK');
         transactionOpen = false;
