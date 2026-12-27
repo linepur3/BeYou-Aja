@@ -28,7 +28,7 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<ManagedUser['role'] | ''>('');
+  const [roles, setRoles] = useState<ManagedUser['role'][]>([]);
   const [accountTarget, setAccountTarget] = useState<ManagedUser | null>(null);
   const [accountEmail, setAccountEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -90,8 +90,8 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
     event.preventDefault();
     setFormError('');
     setNotice('');
-    if (!role) {
-      setFormError('Pilih role akun sebelum mendaftarkan pengguna.');
+    if (roles.length === 0) {
+      setFormError('Pilih minimal satu role akun sebelum mendaftarkan pengguna.');
       return;
     }
     const cleanUsername = username.trim();
@@ -109,13 +109,13 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
         username: cleanUsername,
         email: email.trim().toLowerCase(),
         password,
-        role,
+        roles,
       });
       setUsers((current) => [user, ...current]);
       setUsername('');
       setEmail('');
       setPassword('');
-      setRole('');
+      setRoles([]);
       setNotice('Akun berhasil didaftarkan.');
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Akun gagal didaftarkan.');
@@ -264,7 +264,7 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
         <form className="users-form" onSubmit={submit}>
           <label className="form-field"><span>Nama pengguna <b>*</b></span><input autoComplete="username" autoCapitalize="words" autoCorrect="off" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} maxLength={100} required /></label>
           <label className="form-field"><span>Email pemulihan <b>*</b></span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required /></label>
-          <label className="form-field"><span>Role <b>*</b></span><select value={role} onChange={(event) => setRole(event.target.value as ManagedUser['role'] | '')} required><option value="" disabled>Pilih role akun</option><option value="ADMIN">Admin</option><option value="SPG">SPG</option><option value="KASIR">Kasir</option></select></label>
+          <fieldset className="form-field users-role-field"><legend>Role akun <b>*</b></legend>{(['ADMIN', 'SPG', 'KASIR'] as const).map((item) => <label key={item}><input type="checkbox" checked={roles.includes(item)} onChange={(event) => setRoles((current) => event.target.checked ? [...current, item] : current.filter((value) => value !== item))} />{roleLabels[item]}</label>)}</fieldset>
           <label className="form-field"><span>Kata sandi <b>*</b></span><PasswordInput autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} maxLength={128} required /></label>
           {formError && <p className="form-error users-form-message" role="alert">{formError}</p>}
           <div className="users-form-actions"><button className="primary-button" type="submit" disabled={saving}>{saving ? 'Mendaftarkan…' : 'Daftarkan pengguna'}</button></div>
@@ -290,7 +290,7 @@ export default function UsersScreen({ currentUserId, onUserUpdated }: {
               <tbody>{visibleUsers.map((user) => <tr key={user.id_pengguna}>
                 <td><strong>{user.nama_lengkap}</strong></td>
                 <td>{user.email || '—'}</td>
-                <td><span className="user-role-pill">{roleLabels[user.role]}</span></td>
+                <td><div className="user-role-list">{(user.roles ?? [user.role]).map((item) => <span className="user-role-pill" key={item}>{roleLabels[item]}</span>)}</div></td>
                 <td><span className={'user-active-pill' + (user.is_aktif ? ' is-active' : ' is-inactive')}>{user.is_aktif ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td><div className="users-row-actions">
                   <button className="outline-button" type="button" onClick={() => openAccountEditor(user)}>Atur akun</button>
