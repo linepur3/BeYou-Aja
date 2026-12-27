@@ -8,6 +8,7 @@ export type AuthUser = {
   email?: string | null;
   nama_lengkap: string;
   role: 'ADMIN' | 'SPG' | 'KASIR';
+  roles?: Array<'ADMIN' | 'SPG' | 'KASIR'>;
   is_aktif: boolean;
 };
 
@@ -30,7 +31,7 @@ export const getCurrentUser = async (): Promise<AuthUser | null> => {
 export const login = async (identifier: string, password: string): Promise<LoginResponse> => {
   const response = await request<ApiResponse<LoginResponse>>('/auth/login', {
     method: 'POST',
-    data: { identifier, password },
+    data: { identifier, password, role: 'ADMIN' },
   });
   return response.data;
 };
