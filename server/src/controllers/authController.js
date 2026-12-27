@@ -435,7 +435,8 @@ const updateUserStatus = async (req, res, next) => {
       transactionOpen = false;
       return res.json({ success: true, data: toPublicUser(user) });
     }
-    if (!isActive && user.role === 'ADMIN') {
+    const targetHasAdminRole = await dbGet(`SELECT 1 AS found FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ? AND r.nama_role = 'ADMIN'`, [user.id_pengguna]);
+    if (!isActive && targetHasAdminRole) {
       const activeAdmins = await dbGet(`SELECT COUNT(DISTINCT p.id_pengguna) AS total
         FROM pengguna p JOIN pengguna_role pr ON pr.id_pengguna = p.id_pengguna
         JOIN role r ON r.id_role = pr.id_role
