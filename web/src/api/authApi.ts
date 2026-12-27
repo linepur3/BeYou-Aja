@@ -48,8 +48,12 @@ export const completeInitialSetup = async (
   return response.data.user;
 };
 
-export const requestPasswordReset = async (email: string): Promise<void> => {
-  await request('/auth/password/reset/request', { method: 'POST', data: { email } });
+export const requestPasswordReset = async (email: string): Promise<{ reset_url?: string }> => {
+  const response = await request<{ success: true; data?: { reset_url?: string } }>('/auth/password/reset/request', {
+    method: 'POST',
+    data: { email },
+  });
+  return response.data ?? {};
 };
 
 export const resetPassword = async (token: string, password: string): Promise<void> => {
