@@ -6492,6 +6492,23 @@ td {
   line-height: 1.45;
 }
 
+.users-role-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.users-role-editor label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #526477;
+  font-size: 13px;
+}
+
+.users-role-editor input { accent-color: #2563a8; }
+
 .users-role-field {
   display: flex;
   flex-wrap: wrap;
