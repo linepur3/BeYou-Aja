@@ -333,6 +333,7 @@ const updateUserRoles = async (req, res, next) => {
     await dbRun('COMMIT');
     transactionOpen = false;
     const user = await dbGet('SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada FROM pengguna WHERE id_pengguna = ?', [req.params.id]);
+    await createNotification({ category: 'users', type: 'user_roles_updated', title: 'Role pengguna diperbarui', message: `Hak akses akun ${user.nama_lengkap} telah diubah.`, actorId: req.authUser.id_pengguna, entityType: 'user', entityId: req.params.id });
     return res.json({ success: true, data: toPublicUser({ ...user, roles }) });
   } catch (error) {
     if (transactionOpen) await dbRun('ROLLBACK').catch(() => {});
