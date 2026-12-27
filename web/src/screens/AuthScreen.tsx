@@ -97,6 +97,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
               <label className="auth-field"><span>Username atau email</span><input autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={identifier} onChange={(event) => setIdentifier(event.target.value)} maxLength={254} required /></label>
               <label className="auth-field"><span>Kata sandi</span><PasswordInput autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} maxLength={128} required /></label>
               <div className="auth-login-links"><button className="auth-switch" type="button" onClick={() => switchView('forgot-password')}>Lupa kata sandi?</button></div>
+              <div className="auth-login-links"><button className="auth-switch" type="button" onClick={() => switchView('forgot-password')}>Lupa kata sandi?</button></div>
             </>
           )}
           {view === 'initial-setup' && (
@@ -114,6 +115,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
           )}
           {error && <p className="auth-error" role="alert">{error}</p>}
           {message && <p className="auth-success" role="status">{message}</p>}
+          {developmentResetUrl && <div className="auth-dev-reset"><a href={developmentResetUrl}>Buka tautan reset lokal</a><button type="button" onClick={() => void navigator.clipboard.writeText(developmentResetUrl)}>Salin tautan</button></div>}
           {developmentResetUrl && <div className="auth-dev-reset"><a href={developmentResetUrl}>Buka tautan reset lokal</a><button type="button" onClick={() => void navigator.clipboard.writeText(developmentResetUrl)}>Salin tautan</button></div>}
           <button className="auth-submit" type="submit" disabled={submitting || (view === 'reset-password' && !resetToken)}>
             {submitting ? 'Memproses…' : view === 'login' ? 'Masuk ke workspace' : view === 'initial-setup' ? 'Simpan dan masuk' : view === 'forgot-password' ? 'Kirim tautan verifikasi' : 'Simpan kata sandi baru'}
