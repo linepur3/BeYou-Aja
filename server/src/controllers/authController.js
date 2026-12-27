@@ -92,7 +92,7 @@ const login = async (req, res, next) => {
     }
     const token = signSessionToken(sessionUser);
     setSessionCookie(res, token);
-    await createNotification({ category: 'auth', type: 'login_success', title: 'Login berhasil', message: `${user.nama_lengkap} masuk ke Web Admin.`, actorId: user.id_pengguna, entityType: 'user', entityId: user.id_pengguna });
+    await createNotification({ category: 'auth', type: 'login_success', title: 'Login berhasil', message: `${user.nama_lengkap} berhasil login melalui aplikasi ${requestedRole === 'ADMIN' ? 'Web Admin' : requestedRole === 'SPG' ? 'Mobile SPG' : 'Desktop Kasir'}.`, actorId: user.id_pengguna, entityType: 'user', entityId: user.id_pengguna });
     return res.json({
       success: true,
       data: { user: publicUser, access_token: token, token_type: 'Bearer', expires_in: 28800 },
