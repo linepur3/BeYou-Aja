@@ -6492,6 +6492,35 @@ td {
   line-height: 1.45;
 }
 
+.users-role-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.users-role-field legend {
+  width: 100%;
+  margin-bottom: 7px;
+  color: #34435a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.users-role-field label,
+.user-role-list {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.users-role-field label { font-size: 12px; color: #526477; }
+.users-role-field input { accent-color: #2563a8; }
+.user-role-list { flex-wrap: wrap; }
+
 .user-role-pill,
 .user-active-pill {
   display: inline-flex;
