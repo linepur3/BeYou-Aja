@@ -771,14 +771,12 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }: { user
               {visibleProducts.map((product) => (
                 <article key={product.id} className={"product-grid-card" + (selectedProductIds.includes(product.id) ? " selected" : "")}>
                   <div className="product-grid-card-top">
-                    <input type="checkbox" aria-label={"Pilih " + product.nama_produk} checked={selectedProductIds.includes(product.id)} onChange={() => setSelectedProductIds((current) => current.includes(product.id)
-                      ? current.filter((id) => id !== product.id)
-                      : [...current, product.id])} />
-                    <button className="product-grid-image" type="button" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk}>
-                      <ProductGlyph category={product.kategori} image={product.gambar_url ?? undefined} />
-                    </button>
-                    <button type="button" role="switch" aria-checked={product.is_aktif} className={"product-status-switch" + (product.is_aktif ? " is-on" : "")} onClick={() => toggleStatus(product)} aria-label={`${product.is_aktif ? "Nonaktifkan" : "Aktifkan"} ${product.nama_produk}`}><span /></button>
+                    <input type="checkbox" aria-label={"Pilih " + product.nama_produk} checked={selectedProductIds.includes(product.id)} onChange={() => setSelectedProductIds((current) => current.includes(product.id) ? current.filter((id) => id !== product.id) : [...current, product.id])} />
+                    <button type="button" role="switch" aria-checked={product.is_aktif} className={"product-status-switch" + (product.is_aktif ? " is-on" : "")} onClick={() => toggleStatus(product)} aria-label={product.is_aktif ? "Nonaktifkan " + product.nama_produk : "Aktifkan " + product.nama_produk}><span /></button>
                   </div>
+                  <button className="product-grid-image" type="button" onClick={() => openProductDetail(product)} aria-label={"Lihat detail " + product.nama_produk}>
+                    <ProductGlyph category={product.kategori} image={product.gambar_url ?? undefined} />
+                  </button>
                   <button className="product-grid-name" type="button" onClick={() => openProductDetail(product)}>{product.nama_produk}</button>
                   <span className="product-grid-sku">{product.sku}</span>
                   <div className="product-grid-details">
