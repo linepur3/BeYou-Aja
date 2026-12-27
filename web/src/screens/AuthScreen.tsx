@@ -21,6 +21,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [developmentResetUrl, setDevelopmentResetUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -41,8 +42,9 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
         const user = await completeInitialSetup(originalPassword, username.trim(), email.trim(), newPassword);
         onAuthenticated(user);
       } else if (view === 'forgot-password') {
-        await requestPasswordReset(email.trim());
-        setMessage('Jika email terdaftar, tautan verifikasi untuk mengatur ulang kata sandi akan segera dikirim.');
+        const result = await requestPasswordReset(email.trim());
+        setDevelopmentResetUrl(result.reset_url ?? '');
+        setMessage(result.reset_url ? 'Mode development aktif. Tautan reset lokal siap digunakan.' : 'Jika email terdaftar, tautan verifikasi untuk mengatur ulang kata sandi akan segera dikirim.');
       } else {
         await resetPassword(resetToken, newPassword);
         window.history.replaceState({}, '', window.location.pathname);
@@ -61,6 +63,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
   const switchView = (nextView: AuthView) => {
     setError('');
     setMessage('');
+    setDevelopmentResetUrl('');
     setView(nextView);
   };
 
@@ -93,6 +96,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
             <>
               <label className="auth-field"><span>Username atau email</span><input autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={identifier} onChange={(event) => setIdentifier(event.target.value)} maxLength={254} required /></label>
               <label className="auth-field"><span>Kata sandi</span><PasswordInput autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} maxLength={128} required /></label>
+              <div className="auth-login-links"><button className="auth-switch" type="button" onClick={() => switchView('forgot-password')}>Lupa kata sandi?</button></div>
             </>
           )}
           {view === 'initial-setup' && (
@@ -110,11 +114,12 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
           )}
           {error && <p className="auth-error" role="alert">{error}</p>}
           {message && <p className="auth-success" role="status">{message}</p>}
+          {developmentResetUrl && <div className="auth-dev-reset"><a href={developmentResetUrl}>Buka tautan reset lokal</a><button type="button" onClick={() => void navigator.clipboard.writeText(developmentResetUrl)}>Salin tautan</button></div>}
           <button className="auth-submit" type="submit" disabled={submitting || (view === 'reset-password' && !resetToken)}>
             {submitting ? 'Memproses…' : view === 'login' ? 'Masuk ke workspace' : view === 'initial-setup' ? 'Simpan dan masuk' : view === 'forgot-password' ? 'Kirim tautan verifikasi' : 'Simpan kata sandi baru'}
           </button>
         </form>
-        {view === 'login' && <button className="auth-switch" type="button" onClick={() => switchView('forgot-password')}>Lupa kata sandi?</button>}
+
         {view === 'forgot-password' && <button className="auth-switch" type="button" onClick={() => switchView('login')}>Kembali ke login</button>}
         {view === 'reset-password' && !resetToken && <p className="auth-error" role="alert">Tautan reset tidak valid. Minta tautan baru dari halaman login.</p>}
       </section>
