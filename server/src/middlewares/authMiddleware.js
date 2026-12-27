@@ -29,8 +29,16 @@ const requireAuth = async (req, res, next) => {
     if (!user || !user.is_aktif || user.token_version !== payload.ver) {
       return sendAuthError(res, 401, 'UNAUTHENTICATED', 'Sesi tidak valid atau sudah berakhir. Silakan login kembali.');
     }
-    req.user = toPublicUser(user);
-    req.authUser = user;
+    const assignedRoles = (await require('../helpers/sqlite3_helpers').dbAll(
+      'SELECT r.nama_role FROM pengguna_role pr JOIN role r ON r.id_role = pr.id_role WHERE pr.id_pengguna = ?',
+      [user.id_pengguna],
+    )).map((row) => row.nama_role);
+    const activeRole = payload.role;
+    if (!assignedRoles.includes(activeRole)) {
+      return sendAuthError(res, 401, 'UNAUTHENTICATED', 'Role sesi tidak lagi terdaftar pada akun ini.');
+    }
+    req.user = toPublicUser({ ...user, role: activeRole, roles: assignedRoles });
+    req.authUser = { ...user, role: activeRole, roles: assignedRoles };
     next();
   } catch (error) {
     next(error);
