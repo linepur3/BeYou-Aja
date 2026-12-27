@@ -1,4 +1,5 @@
 const productModel = require('../models/productModel');
+const { createNotification } = require('../services/notificationService');
 
 const adjust = async (req, res, next) => {
   const { stok_baru, keterangan } = req.body ?? {};
@@ -9,6 +10,7 @@ const adjust = async (req, res, next) => {
     const result = await productModel.adjustStock(req.params.id, stok_baru, req.authUser.id_pengguna, keterangan?.trim());
     if (!result) return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Produk tidak ditemukan.' } });
     if (result.unchanged) return res.status(400).json({ success: false, error: { code: 'NO_CHANGE', message: 'Stok baru sama dengan stok saat ini.' } });
+    await createNotification({ category: 'stock', type: 'stock_adjusted', title: 'Stok produk disesuaikan', message: `Stok produk ${result.product.nama_produk} telah diubah.`, actorId: req.authUser.id_pengguna, entityType: 'product', entityId: req.params.id });
     return res.json({ success: true, data: result.product });
   } catch (error) { return next(error); }
 };
