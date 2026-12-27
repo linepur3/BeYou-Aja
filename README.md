@@ -249,7 +249,7 @@ Lihat [Panduan Login dan Akun Pengguna](docs/login-guide.md) untuk langkah lengk
 ## 📁 Project Structure
 
 ```text
-BeYou-Aja---PBAD/
+BeYou-Aja/
 ├── server/       # REST API, autentikasi, dan SQLite
 ├── web/          # Web Admin (React + TypeScript)
 ├── mobile/       # Mobile SPG (React Native + Expo)
@@ -272,11 +272,6 @@ BeYou-Aja---PBAD/
 | **Jeffrey Kosasi** | Mobile SPG, API Pelanggan, integrasi autentikasi Mobile |
 | **Calvin Louis** | Desktop Kasir, API Penjualan, database, autentikasi API |
 
-## 🔒 Security Notes
-
-- Jangan gunakan password awal Admin untuk deployment atau penggunaan online.
-- Ganti kredensial Admin pada login pertama.
-- Jangan commit file `.env`, database lokal, secret autentikasi, atau kredensial pribadi.
 ## 🔑 Autentikasi dan Pemulihan Kata Sandi
 
 Satu akun dapat memiliki lebih dari satu role. Saat login, aplikasi mengirim role yang akan digunakan pada sesi tersebut: ADMIN untuk Web Admin, SPG untuk Mobile SPG, atau KASIR untuk Desktop Kasir. API memeriksa hak akses berdasarkan role aktif.
@@ -295,7 +290,7 @@ API menyimpan notifikasi aktivitas untuk akun yang memiliki role ADMIN. Web Admi
 
 - Jangan gunakan password awal Admin untuk deployment atau penggunaan online.
 - Ganti kredensial Admin pada login pertama.
-- Jangan commit file .env, database lokal, secret autentikasi, atau kredensial pribadi.
+- Jangan commit file `.env`, database lokal, secret autentikasi, atau kredensial pribadi.
 - Jangan mengembalikan token reset pada response production.
 - Atur WEB_APP_URL agar tautan reset email mengarah ke Web Admin production.
 
