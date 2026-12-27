@@ -7237,4 +7237,6 @@ table th {
 /* Role checkboxes start directly under the legend, aligned to the left edge. */
 .users-role-field{display:block;min-width:0}
 .users-role-field legend{display:block;margin-bottom:10px}
-.users-role-options{width:100%;justify-content:flex-start;margin:0;padding:0}
+.users-role-options{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:18px;width:100%;margin:0;padding:0}
+.users-role-options>label{display:inline-flex;flex:0 0 auto;align-items:center;gap:7px;color:#526477;font-size:12px;white-space:nowrap}
+.users-role-options input{accent-color:#2563a8}
