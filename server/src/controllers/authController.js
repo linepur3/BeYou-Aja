@@ -46,11 +46,12 @@ const createUser = async ({ username, password, nama_lengkap, email, roles }) =>
   );
   for (const role of roles) {
     await dbRun('INSERT INTO pengguna_role (id_pengguna, id_role) SELECT ?, id_role FROM role WHERE nama_role = ?', [id, role]);
-  );
-  return dbGet(
+  }
+  const user = await dbGet(
     'SELECT id_pengguna, username, nama_lengkap, email, role, is_aktif, dibuat_pada FROM pengguna WHERE id_pengguna = ?',
     [id],
   );
+  return toPublicUser({ ...user, roles });
 };
 
 const login = async (req, res, next) => {
