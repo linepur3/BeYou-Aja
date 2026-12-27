@@ -149,6 +149,7 @@ const toPublicUser = (user) => ({
   ...(user.email ? { email: user.email } : {}),
   nama_lengkap: user.nama_lengkap,
   role: user.role,
+  ...(user.roles ? { roles: user.roles } : {}),
   is_aktif: Boolean(user.is_aktif),
   ...(user.dibuat_pada ? { dibuat_pada: user.dibuat_pada } : {}),
 });
