@@ -174,6 +174,11 @@ const initializeDatabase = async () => {
   await exec(initSQL);
   await migrateUserEmailSchema();
 
+  // Backfill legacy single-role accounts into the new many-to-many relation.
+  await run(`INSERT OR IGNORE INTO pengguna_role (id_pengguna, id_role)
+    SELECT p.id_pengguna, r.id_role
+    FROM pengguna p JOIN role r ON r.nama_role = p.role`);
+
   await run('PRAGMA foreign_keys = ON');
   const afterMigration = await get('PRAGMA foreign_keys');
   if (afterMigration.foreign_keys !== 1) {
