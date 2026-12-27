@@ -7194,3 +7194,5 @@ table th {
   justify-content: flex-end;
   margin-top: 4px;
 }
+
+.users-role-options{display:flex;flex-wrap:wrap;align-items:center;gap:18px}.users-role-options label{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.profile-logout{flex:0 0 auto;margin-left:auto}@media(max-width:800px){.profile-logout{display:none}}@media(min-width:801px){.sidebar-collapsed .profile-logout{display:none}}.product-grid-card{gap:11px;padding:14px}.product-grid-card-top{align-items:center}.product-grid-image{display:block;width:100%;height:188px;overflow:hidden;border-radius:9px;background:#f2f3f4}.product-grid-image .product-glyph{width:100%;height:100%;border-radius:inherit;background:#f2f3f4}.product-grid-image .product-glyph img{width:100%;height:100%;object-fit:contain;padding:8px}@media(max-width:520px){.product-grid-image{height:210px}}
