@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Text } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Text } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import {
   addDraftItem,
@@ -13,6 +13,8 @@ import {
   getProducts,
   getToken,
   login,
+  requestPasswordReset,
+  resetPassword,
   logout,
   me,
   onTokenExpired,
@@ -26,9 +28,25 @@ import {
   type User,
 } from './src/api';
 import LoginScreen from './src/screens/LoginScreen';
+import PasswordRecoveryScreen from './src/screens/PasswordRecoveryScreen';
 import WorkspaceScreen from './src/screens/WorkspaceScreen';
 import type { WorkspaceTab } from './src/types';
 import { styles } from './src/theme/styles';
+
+
+function explainDraftError(message: string, fallback: string) {
+  const value = (message || '').toLocaleLowerCase('id-ID');
+  if (/tidak aktif|nonaktif|dinonaktifkan|produk aktif/i.test(value)) {
+    return `Produk pada draft tidak bisa diproses karena statusnya sudah dinonaktifkan di Web Admin. Periksa daftar produk di draft, hapus produk yang tidak aktif, lalu tambahkan produk pengganti yang masih aktif. Detail server: ${message}`;
+  }
+  if (/stok|persediaan|quantity|qty/i.test(value)) {
+    return `Stok produk tidak mencukupi. Buka detail draft, periksa produk yang jumlahnya melebihi stok tersedia, lalu kurangi jumlahnya atau hapus produk tersebut. Detail: ${message}`;
+  }
+  if (/pelanggan/i.test(value)) {
+    return 'Draft belum dapat diproses karena data pelanggan tidak valid atau belum dipilih. Pilih kembali pelanggan pada detail draft.';
+  }
+  return message?.trim() || fallback;
+}
 
 export default function App() {
   return <SafeAreaProvider initialMetrics={initialWindowMetrics}><AppContent /></SafeAreaProvider>;
@@ -43,6 +61,7 @@ function AppContent() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [selectedDraft, setSelectedDraft] = useState<Draft | null>(null);
   const [productDetail, setProductDetail] = useState<Product | null>(null);
+  const [pendingCart, setPendingCart] = useState<Product[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [loginPending, setLoginPending] = useState(false);
@@ -50,6 +69,11 @@ function AppContent() {
   const [error, setError] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [authView, setAuthView] = useState<'login' | 'forgot' | 'reset'>('login');
+  const [resetToken, setResetToken] = useState('');
+  const [recoveryPending, setRecoveryPending] = useState(false);
+  const [recoveryError, setRecoveryError] = useState('');
+  const [recoveryNotice, setRecoveryNotice] = useState('');
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [newCustomerName, setNewCustomerName] = useState('');
   const [newCustomerPhone, setNewCustomerPhone] = useState('');
@@ -58,21 +82,38 @@ function AppContent() {
   const [draftNote, setDraftNote] = useState('');
 
   useEffect(() => {
-    let active = true;
-    onTokenExpired(() => {
-      setUser(null);
-      setSelectedDraft(null);
-      setError('Sesi berakhir. Silakan login lagi.');
-    });
+    const handleUrl = (url: string | null) => {
+      if (!url) return;
+      try {
+        const match = url.match(/[?&](?:reset_token|token)=([^&#]+)/);
+        const token = match ? decodeURIComponent(match[1]) : null;
+        if (token) { setResetToken(token); setAuthView('reset'); setRecoveryError(''); setRecoveryNotice(''); }
+      } catch { /* Ignore unrelated deep links. */ }
+    };
+    void Linking.getInitialURL().then(handleUrl);
+    const subscription = Linking.addEventListener('url', ({ url }) => handleUrl(url));
+    return () => subscription.remove();
+  }, []);
 
+  useEffect(() => {
+    let active = true;
     getToken()
       .then((token) => token ? me() : null)
       .then((sessionUser) => {
         if (!active) return;
-        if (sessionUser?.role === 'SPG') setUser(sessionUser);
-        else if (sessionUser) void clearToken();
+        if (sessionUser?.role === 'SPG') {
+          setUser(sessionUser);
+          onTokenExpired(() => {
+            setUser(null);
+            setSelectedDraft(null);
+            setError('Sesi berakhir. Silakan login lagi.');
+          });
+        } else if (sessionUser) {
+          void clearToken();
+          setError('Akun ini tidak memiliki akses ke aplikasi SPG. Silakan hubungi Admin.');
+        }
       })
-      .catch(() => undefined)
+      .catch(async () => { await clearToken().catch(() => undefined); })
       .finally(() => {
         if (active) setCheckingSession(false);
       });
@@ -131,15 +172,44 @@ function AppContent() {
       setUser(session);
       setPassword('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Login gagal.');
+      const message = cause instanceof Error ? cause.message : 'Login gagal.';
+      setError(/role|peran|akses aplikasi|tidak memiliki akses/i.test(message)
+        ? 'Akun ini belum memiliki akses sebagai SPG. Hubungi Admin untuk mengaktifkan role SPG pada akun Anda.'
+        : message);
     } finally {
       setLoginPending(false);
     }
   };
 
+  const handleRequestPasswordReset = async (email: string) => {
+    setRecoveryPending(true); setRecoveryError(''); setRecoveryNotice('');
+    try {
+      const result = await requestPasswordReset(email);
+      if (result.reset_url) {
+        const match = result.reset_url.match(/[?&](?:reset_token|token)=([^&#]+)/);
+        const token = match ? decodeURIComponent(match[1]) : null;
+        if (token) { setResetToken(token); setAuthView('reset'); setRecoveryNotice('Mode development: tautan reset berhasil dibuat. Silakan buat kata sandi baru.'); }
+        else setRecoveryNotice('Jika email terdaftar, tautan reset akan dikirim ke email tersebut.');
+      } else setRecoveryNotice('Jika email terdaftar, tautan reset akan dikirim ke email tersebut. Periksa kotak masuk dan folder spam.');
+    } catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : 'Permintaan reset gagal.'); }
+    finally { setRecoveryPending(false); }
+  };
+
+  const handleResetPassword = async (newPassword: string) => {
+    if (!resetToken) { setRecoveryError('Token reset tidak tersedia. Minta tautan baru.'); return; }
+    setRecoveryPending(true); setRecoveryError(''); setRecoveryNotice('');
+    try {
+      await resetPassword(resetToken, newPassword);
+      setResetToken(''); setAuthView('login'); setPassword('');
+      setError(''); setRecoveryNotice('Kata sandi berhasil diubah. Silakan login dengan kata sandi baru.');
+      Alert.alert('Kata sandi diperbarui', 'Silakan login menggunakan kata sandi baru.');
+    } catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : 'Reset kata sandi gagal.'); }
+    finally { setRecoveryPending(false); }
+  };
+
   const addProductToDraft = async (product: Product) => {
     if (product.stok < 1 || !product.is_aktif) return;
-    const draft = selectedDraft?.status === 'DRAFT' && selectedDraft.id_pelanggan
+    const draft = selectedDraft && ['DRAFT', 'MENUNGGU_KASIR'].includes(selectedDraft.status) && selectedDraft.id_pelanggan
       ? selectedDraft
       : drafts.find((item) => item.status === 'DRAFT' && item.id_pelanggan) ?? null;
     if (!draft) {
@@ -149,6 +219,8 @@ function AppContent() {
       return;
     }
 
+    const existingQty = draft.detail.find((line) => line.id_produk === product.id_produk)?.qty ?? 0;
+    if (existingQty + 1 > product.stok) { Alert.alert('Stok tidak mencukupi', `Stok ${product.nama_produk} hanya ${product.stok}; draft sudah berisi ${existingQty}.`); return; }
     setActionId(product.id_produk);
     setError('');
     try {
@@ -163,12 +235,45 @@ function AppContent() {
     }
   };
 
+  const proceedCart = async (items: Product[]) => {
+    if (!items.length) return;
+    const targetDraft = selectedDraft && ['DRAFT', 'MENUNGGU_KASIR'].includes(selectedDraft.status) && selectedDraft.id_pelanggan
+      ? selectedDraft
+      : drafts.find((draft) => draft.status === 'DRAFT' && draft.id_pelanggan) ?? null;
+    if (!targetDraft) {
+      setPendingCart(items);
+      setActiveTab('Draft');
+      setSelectedDraft(null);
+      setError('Keranjang siap. Pilih pelanggan dan buat draft untuk melanjutkan.');
+      return;
+    }
+    setActionId('cart'); setError('');
+    try {
+      let updated = await getDraft(targetDraft.id_pesanan_sementara);
+      for (const product of items) {
+        const currentQty = updated.detail.find((line) => line.id_produk === product.id_produk)?.qty ?? 0;
+        const requestedQty = items.filter((entry) => entry.id_produk === product.id_produk).length;
+        if (currentQty + requestedQty > product.stok) throw new Error(`Stok ${product.nama_produk} tidak cukup. Tersedia ${product.stok}, sudah ada ${currentQty} di draft.`);
+      }
+      for (const product of items) updated = await addDraftItem(updated.id_pesanan_sementara, product.id_produk);
+      setSelectedDraft(updated); setActiveTab('Draft'); await loadWorkspace();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Keranjang gagal dipindahkan ke draft.');
+    } finally { setActionId(null); }
+  };
+
   const startNewDraft = async (customer: Customer) => {
     setActionId('draft');
     setError('');
     try {
-      const draft = await createDraft(customer.id_pelanggan);
-      setSelectedDraft(null);
+      for (const product of pendingCart) {
+        const requestedQty = pendingCart.filter((entry) => entry.id_produk === product.id_produk).length;
+        if (requestedQty > product.stok) throw new Error(`Stok ${product.nama_produk} tidak mencukupi. Stok tersedia ${product.stok} pcs.`);
+      }
+      let draft = await createDraft(customer.id_pelanggan);
+      for (const product of pendingCart) draft = await addDraftItem(draft.id_pesanan_sementara, product.id_produk);
+      setPendingCart([]);
+      setSelectedDraft(draft);
       setActiveTab('Draft');
       setDrafts((current) => [draft, ...current.filter((item) => item.id_pesanan_sementara !== draft.id_pesanan_sementara)]);
       await loadWorkspace();
@@ -179,6 +284,9 @@ function AppContent() {
 
   const changeQuantity = async (lineId: string, quantity: number) => {
     if (!selectedDraft) return;
+    const line = selectedDraft.detail.find((item) => item.id_detail_sementara === lineId);
+    const product = line ? products.find((item) => item.id_produk === line.id_produk) : undefined;
+    if (product && quantity > product.stok) { Alert.alert('Stok tidak mencukupi', `Stok tersedia untuk ${product.nama_produk} hanya ${product.stok} pcs.`); return; }
     setActionId(lineId);
     setError('');
     try {
@@ -263,10 +371,22 @@ function AppContent() {
   };
 
   const saveDraftNote = () => {
-    if (!selectedDraft || draftNote === (selectedDraft.catatan ?? '')) return;
-    void updateDraft(selectedDraft.id_pesanan_sementara, { catatan: draftNote || null })
-      .then(setSelectedDraft)
-      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Catatan gagal disimpan.'));
+    if (!selectedDraft) return;
+    void updateDraft(selectedDraft.id_pesanan_sementara, {
+      id_pelanggan: selectedDraft.id_pelanggan,
+      catatan: draftNote || null,
+    })
+      .then((updated) => {
+        setDrafts((current) => [updated, ...current.filter((item) => item.id_pesanan_sementara !== updated.id_pesanan_sementara)]);
+        setSelectedDraft(null);
+        setError('');
+        Alert.alert('Draft tersimpan', 'Draft berhasil disimpan dan sudah kembali ke daftar draft.');
+      })
+      .catch((cause) => {
+        const raw = cause instanceof Error ? cause.message : '';
+        const message = explainDraftError(raw, 'Draft gagal disimpan.');
+        setError(message); Alert.alert('Gagal menyimpan draft', message);
+      });
   };
 
   const submitDraft = async () => {
@@ -287,11 +407,13 @@ function AppContent() {
         await updateDraft(selectedDraft.id_pesanan_sementara, { catatan: draftNote || null });
       }
       const sentDraft = await sendDraft(selectedDraft.id_pesanan_sementara);
-      setSelectedDraft(sentDraft);
+      setDrafts((current) => [sentDraft, ...current.filter((item) => item.id_pesanan_sementara !== sentDraft.id_pesanan_sementara)]);
+      setSelectedDraft(null);
       await loadWorkspace();
-      Alert.alert('Draft dikirim', 'Kasir dapat melihat draft ini di antrean pembayaran. Pembayaran dilakukan di Desktop Kasir.');
+      Alert.alert('Draft dikirim', 'Draft berhasil dikirim dan kembali ditampilkan pada daftar. Kasir dapat melanjutkan proses di Desktop Kasir.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Draft gagal dikirim.');
+      const raw = cause instanceof Error ? cause.message : '';
+      setError(explainDraftError(raw, 'Draft gagal dikirim. Periksa kembali produk, stok, dan data pelanggan.'));
     } finally {
       setActionId(null);
     }
@@ -353,17 +475,19 @@ function AppContent() {
   }
 
   if (!user) {
-    return (
-      <LoginScreen
-        username={username}
-        password={password}
-        error={error}
-        pending={loginPending}
-        onUsernameChange={setUsername}
-        onPasswordChange={setPassword}
-        onSubmit={() => void handleLogin()}
-      />
-    );
+    if (authView !== 'login') return <PasswordRecoveryScreen
+      mode={authView} token={resetToken} pending={recoveryPending}
+      error={recoveryError} notice={recoveryNotice}
+      onBack={() => { setAuthView('login'); setRecoveryError(''); setRecoveryNotice(''); }}
+      onRequest={(email) => void handleRequestPasswordReset(email)}
+      onReset={(newPassword) => void handleResetPassword(newPassword)}
+    />;
+    return <LoginScreen
+      username={username} password={password} error={error} pending={loginPending}
+      onUsernameChange={setUsername} onPasswordChange={setPassword}
+      onSubmit={() => void handleLogin()}
+      onForgotPassword={() => { setAuthView('forgot'); setRecoveryError(''); setRecoveryNotice(''); }}
+    />;
   }
 
   return (
@@ -394,6 +518,7 @@ function AppContent() {
       onSearchChange={setSearch}
       onOpenProduct={setProductDetail}
       onAddProduct={(product) => void addProductToDraft(product)}
+      onProceedCart={(items) => void proceedCart(items)}
       onChooseCustomer={(customer) => void chooseCustomer(customer)}
       onCreateDraft={(customer) => void startNewDraft(customer)}
       onOpenCustomerModal={setCustomerModalOpen}

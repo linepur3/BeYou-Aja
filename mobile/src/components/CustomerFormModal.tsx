@@ -1,4 +1,5 @@
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { getIndonesianPhoneError } from '../utils/phone';
 import AppButton from './AppButton';
 import { styles } from '../theme/styles';
 
@@ -41,19 +42,22 @@ export default function CustomerFormModal({
           </View>
           <Text style={styles.label}>Nama lengkap *</Text>
           <TextInput accessibilityLabel="Nama pelanggan" value={name} onChangeText={onNameChange} style={styles.input} placeholder="Nama pelanggan" />
-          <Text style={[styles.label, styles.passwordLabel]}>Nomor telepon</Text>
+          <Text style={[styles.label, styles.passwordLabel]}>Nomor telepon <Text style={{ color: '#c4473a' }}>*</Text></Text>
           <TextInput
             accessibilityLabel="Nomor telepon pelanggan"
             value={phone}
-            onChangeText={(value) => onPhoneChange(value.replace(/\D/g, ''))}
+            onChangeText={(value) => onPhoneChange(value.replace(/[^0-9+]/g, '').slice(0, 16))}
             keyboardType="phone-pad"
             style={styles.input}
-            placeholder="08…"
+            placeholder="08xxxxxxxxxx / +628xxxxxxxxxx"
           />
           <Text style={[styles.label, styles.passwordLabel]}>Alamat</Text>
           <TextInput accessibilityLabel="Alamat pelanggan" value={address} onChangeText={onAddressChange} style={styles.input} placeholder="Alamat pelanggan (opsional)" />
           {!editableDraft && <Text style={styles.muted}>Pelanggan akan dibuat dan bisa dipilih di draft baru.</Text>}
-          <AppButton title={saving ? 'Menyimpan…' : 'Simpan pelanggan'} onPress={onSave} disabled={saving || !name.trim()} />
+          <AppButton title={saving ? 'Menyimpan…' : 'Simpan pelanggan'} onPress={() => {
+            const phoneError = getIndonesianPhoneError(phone); if (phoneError) { Alert.alert('Periksa nomor telepon', phoneError); return; }
+            Alert.alert('Simpan pelanggan?', 'Pastikan nama, nomor telepon, dan alamat sudah benar.', [{ text: 'Periksa kembali', style: 'cancel' }, { text: 'Ya, simpan', onPress: onSave }]);
+          }} disabled={saving || !name.trim() || !phone.trim()} />
         </View>
       </View>
     </Modal>

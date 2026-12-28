@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import type { User } from '../api';
 import { changeOwnPassword, updateOwnEmail } from '../api';
 import PasswordVisibilityIcon from '../components/PasswordVisibilityIcon';
@@ -15,6 +15,8 @@ export default function AccountSettingsScreen({ user, loading, onReload, onUserU
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [emailExpanded, setEmailExpanded] = useState(false);
+  const [passwordExpanded, setPasswordExpanded] = useState(false);
 
   const saveEmail = async () => {
     setBusy(true); setError(''); setSuccess('');
@@ -68,7 +70,7 @@ export default function AccountSettingsScreen({ user, loading, onReload, onUserU
             onPress={onToggle}
             style={{ position: 'absolute', right: 4, width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}
           >
-            <PasswordVisibilityIcon hidden={visible} />
+            <PasswordVisibilityIcon hidden={!visible} />
           </Pressable>
         )}
       </View>
@@ -82,24 +84,36 @@ export default function AccountSettingsScreen({ user, loading, onReload, onUserU
     >
       <Text style={{ color: '#202820', fontSize: 23, fontWeight: '700', marginBottom: 4 }}>Pengaturan Akun</Text>
       <Text style={{ color: '#79827c', fontSize: 13, marginBottom: 18 }}>{user.nama_lengkap} · {user.username}</Text>
-      <View style={{ padding: 16, borderRadius: 14, borderWidth: 1, borderColor: '#e6e8df', backgroundColor: '#fff', marginBottom: 15 }}>
-        <Text style={{ fontSize: 17, color: '#202820', fontWeight: '700', marginBottom: 6 }}>Email pemulihan</Text>
+      <Pressable onPress={() => setEmailExpanded((value) => !value)} style={{ padding: 15, borderRadius: 14, borderWidth: 1, borderColor: '#e6e8df', backgroundColor: '#fff', marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flex: 1, paddingRight: 10 }}>
+          <Text style={{ fontSize: 16, color: '#202820', fontWeight: '700' }}>Email pemulihan</Text>
+          <Text numberOfLines={1} style={{ color: '#79827c', fontSize: 13, marginTop: 4 }}>{user.email || 'Belum ada email pemulihan'}</Text>
+        </View>
+        <Text style={{ color: '#176b78', fontSize: 22, fontWeight: '500' }}>{emailExpanded ? '−' : '+'}</Text>
+      </Pressable>
+      {emailExpanded && <View style={{ padding: 16, borderRadius: 14, borderWidth: 1, borderColor: '#e6e8df', backgroundColor: '#fff', marginBottom: 14 }}>
         <Text style={{ color: '#79827c', fontSize: 12, lineHeight: 18, marginBottom: 14 }}>Email ini digunakan untuk menerima tautan verifikasi saat Anda meminta reset kata sandi.</Text>
         {field('Email', email, setEmail, false, 'email-address')}
-        <Pressable disabled={busy} onPress={() => void saveEmail()} style={{ backgroundColor: '#245c50', borderRadius: 10, paddingVertical: 12, alignItems: 'center', opacity: busy ? 0.6 : 1 }}>
+        <Pressable disabled={busy} onPress={() => Alert.alert('Perbarui email pemulihan?', 'Email ini akan digunakan untuk proses pemulihan kata sandi.', [{ text: 'Batal', style: 'cancel' }, { text: 'Ya, simpan', onPress: () => void saveEmail() }])} style={{ backgroundColor: '#245c50', borderRadius: 10, paddingVertical: 12, alignItems: 'center', opacity: busy ? 0.6 : 1 }}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Menyimpan…' : 'Simpan email'}</Text>
         </Pressable>
-      </View>
-      <View style={{ padding: 16, borderRadius: 14, borderWidth: 1, borderColor: '#e6e8df', backgroundColor: '#fff' }}>
-        <Text style={{ fontSize: 17, color: '#202820', fontWeight: '700', marginBottom: 6 }}>Ubah kata sandi</Text>
+      </View>}
+      <Pressable onPress={() => setPasswordExpanded((value) => !value)} style={{ padding: 15, borderRadius: 14, borderWidth: 1, borderColor: '#e6e8df', backgroundColor: '#fff', marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flex: 1, paddingRight: 10 }}>
+          <Text style={{ fontSize: 16, color: '#202820', fontWeight: '700' }}>Ubah kata sandi</Text>
+          <Text style={{ color: '#79827c', fontSize: 12, marginTop: 4 }}>Perbarui kata sandi akun Anda</Text>
+        </View>
+        <Text style={{ color: '#176b78', fontSize: 22, fontWeight: '500' }}>{passwordExpanded ? '−' : '+'}</Text>
+      </Pressable>
+      {passwordExpanded && <View style={{ padding: 16, borderRadius: 14, borderWidth: 1, borderColor: '#e6e8df', backgroundColor: '#fff', marginBottom: 14 }}>
         <Text style={{ color: '#79827c', fontSize: 12, lineHeight: 18, marginBottom: 14 }}>Kata sandi baru harus terdiri dari 8–128 karakter.</Text>
         {field('Kata sandi saat ini', currentPassword, setCurrentPassword, true, 'default', visiblePasswords.current, () => setVisiblePasswords((current) => ({ ...current, current: !current.current })))}
         {field('Kata sandi baru', newPassword, setNewPassword, true, 'default', visiblePasswords.new, () => setVisiblePasswords((current) => ({ ...current, new: !current.new })))}
         {field('Konfirmasi kata sandi baru', confirmPassword, setConfirmPassword, true, 'default', visiblePasswords.confirm, () => setVisiblePasswords((current) => ({ ...current, confirm: !current.confirm })))}
-        <Pressable disabled={busy} onPress={() => void savePassword()} style={{ backgroundColor: '#245c50', borderRadius: 10, paddingVertical: 12, alignItems: 'center', opacity: busy ? 0.6 : 1 }}>
+        <Pressable disabled={busy} onPress={() => Alert.alert('Ubah kata sandi?', 'Pastikan kata sandi baru sudah benar. Sesi lama akan diperbarui setelah berhasil.', [{ text: 'Batal', style: 'cancel' }, { text: 'Ya, ubah', onPress: () => void savePassword() }])} style={{ backgroundColor: '#245c50', borderRadius: 10, paddingVertical: 12, alignItems: 'center', opacity: busy ? 0.6 : 1 }}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Memperbarui…' : 'Ubah kata sandi'}</Text>
         </Pressable>
-      </View>
+      </View>}
       {!!error && <Text accessibilityRole="alert" style={{ color: '#a14031', fontSize: 13, marginTop: 14 }}>{error}</Text>}
       {!!success && <Text accessibilityRole="alert" style={{ color: '#28734f', fontSize: 13, marginTop: 14 }}>{success}</Text>}
     </ScrollView>

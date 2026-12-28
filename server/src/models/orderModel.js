@@ -81,7 +81,8 @@ const findDrafts = async ({ role, userId, status }) => {
   );
   const totals = new Map();
   for (const line of lines) {
-    const total = totals.get(line.id_pesanan_sementara) ?? { draft: 0, current: 0, issues: 0 };
+    const total = totals.get(line.id_pesanan_sementara) ?? { draft: 0, current: 0, issues: 0, items: 0 };
+    total.items += 1;
     total.draft += line.qty * line.harga_satuan_draft;
     total.current += line.qty * line.harga_jual;
     if (!line.is_aktif || line.stok < line.qty) total.issues += 1;
@@ -89,6 +90,7 @@ const findDrafts = async ({ role, userId, status }) => {
   }
   return rows.map((row) => ({
     ...row,
+    jumlah_produk: totals.get(row.id_pesanan_sementara)?.items ?? 0,
     total_draft: totals.get(row.id_pesanan_sementara)?.draft ?? 0,
     total_sekarang: totals.get(row.id_pesanan_sementara)?.current ?? 0,
     jumlah_masalah_validasi: totals.get(row.id_pesanan_sementara)?.issues ?? 0,
@@ -101,7 +103,7 @@ const ensureDraftEditable = async (id, actor) => {
   if (actor.role !== 'ADMIN' && (actor.role !== 'SPG' || draft.id_pengguna_spg !== actor.id)) {
     return { type: 'forbidden' };
   }
-  if (draft.status !== 'DRAFT') return { type: 'invalid_status', status: draft.status };
+  if (!['DRAFT', 'MENUNGGU_KASIR'].includes(draft.status)) return { type: 'invalid_status', status: draft.status };
   return { type: 'ok', draft };
 };
 
@@ -166,22 +168,24 @@ const updateDraft = async (id, body, actor) => {
   fields.push("diubah_pada = datetime('now')");
   return dbRun(
     `UPDATE pesanan_sementara SET ${fields.join(', ')}
-     WHERE id_pesanan_sementara = ? AND status = 'DRAFT'
+     WHERE id_pesanan_sementara = ? AND status IN ('DRAFT', 'MENUNGGU_KASIR')
        AND (? = 'ADMIN' OR id_pengguna_spg = ?)`,
     [...values, id, actor.role, actor.id],
   );
 };
 
 const addDraftItem = async (id, { id_produk: productId, qty }, actor) => {
-  const product = await dbGet('SELECT harga_jual, is_aktif FROM produk WHERE id_produk = ?', [productId]);
+  const product = await dbGet('SELECT harga_jual, stok, is_aktif FROM produk WHERE id_produk = ?', [productId]);
   if (!product) return { type: 'product_not_found' };
   if (!product.is_aktif) return { type: 'product_inactive' };
+  const existing = await dbGet('SELECT qty FROM pesanan_sementara_detail WHERE id_pesanan_sementara = ? AND id_produk = ?', [id, productId]);
+  if ((existing?.qty ?? 0) + qty > product.stok) return { type: 'insufficient_stock', available: product.stok, current: existing?.qty ?? 0 };
   const result = await dbRun(
     `INSERT INTO pesanan_sementara_detail
      (id_detail_sementara, id_pesanan_sementara, id_produk, qty, harga_satuan_draft)
      SELECT ?, ?, ?, ?, ? WHERE EXISTS (
        SELECT 1 FROM pesanan_sementara
-       WHERE id_pesanan_sementara = ? AND status = 'DRAFT'
+       WHERE id_pesanan_sementara = ? AND status IN ('DRAFT', 'MENUNGGU_KASIR')
          AND (? = 'ADMIN' OR id_pengguna_spg = ?)
      )
      ON CONFLICT(id_pesanan_sementara, id_produk) DO UPDATE SET qty = qty + excluded.qty`,
@@ -193,11 +197,14 @@ const addDraftItem = async (id, { id_produk: productId, qty }, actor) => {
 };
 
 const updateDraftItem = async (id, detailId, qty, actor) => {
+  const line = await dbGet(`SELECT d.id_produk, d.qty AS current_qty, p.stok FROM pesanan_sementara_detail d JOIN produk p ON p.id_produk = d.id_produk WHERE d.id_detail_sementara = ? AND d.id_pesanan_sementara = ?`, [detailId, id]);
+  if (!line) return null;
+  if (qty > line.stok) throw Object.assign(new Error('INSUFFICIENT_STOCK'), { code: 'INSUFFICIENT_STOCK', available: line.stok });
   const result = await dbRun(
     `UPDATE pesanan_sementara_detail SET qty = ?
      WHERE id_detail_sementara = ? AND id_pesanan_sementara = ? AND EXISTS (
        SELECT 1 FROM pesanan_sementara
-       WHERE id_pesanan_sementara = ? AND status = 'DRAFT'
+       WHERE id_pesanan_sementara = ? AND status IN ('DRAFT', 'MENUNGGU_KASIR')
          AND (? = 'ADMIN' OR id_pengguna_spg = ?)
      )`,
     [qty, detailId, id, id, actor.role, actor.id],
@@ -211,7 +218,7 @@ const deleteDraftItem = async (id, detailId, actor) => {
   const result = await dbRun(
     `DELETE FROM pesanan_sementara_detail WHERE id_detail_sementara = ? AND id_pesanan_sementara = ? AND EXISTS (
        SELECT 1 FROM pesanan_sementara
-       WHERE id_pesanan_sementara = ? AND status = 'DRAFT'
+       WHERE id_pesanan_sementara = ? AND status IN ('DRAFT', 'MENUNGGU_KASIR')
          AND (? = 'ADMIN' OR id_pengguna_spg = ?)
      )`,
     [detailId, id, id, actor.role, actor.id],
@@ -230,6 +237,8 @@ const sendDraft = async (id) => {
     if (!draft.id_pelanggan) { await dbRun('ROLLBACK'); return { type: 'missing_customer' }; }
     const count = await dbGet('SELECT COUNT(*) AS count FROM pesanan_sementara_detail WHERE id_pesanan_sementara = ?', [id]);
     if (count.count < 1) { await dbRun('ROLLBACK'); return { type: 'empty' }; }
+    const stockIssue = await dbGet(`SELECT p.nama_produk, p.stok, d.qty FROM pesanan_sementara_detail d JOIN produk p ON p.id_produk = d.id_produk WHERE d.id_pesanan_sementara = ? AND (p.is_aktif = 0 OR p.stok < d.qty) LIMIT 1`, [id]);
+    if (stockIssue) { await dbRun('ROLLBACK'); return { type: 'insufficient_stock', product: stockIssue.nama_produk, available: stockIssue.stok, requested: stockIssue.qty }; }
     await dbRun("UPDATE pesanan_sementara SET status = 'MENUNGGU_KASIR', diubah_pada = datetime('now') WHERE id_pesanan_sementara = ?", [id]);
     await dbRun('COMMIT');
   } catch (error) {
