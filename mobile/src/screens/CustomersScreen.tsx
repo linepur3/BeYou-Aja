@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import type { Customer } from '../api';
 import { updateCustomer } from '../api';
 import AppButton from '../components/AppButton';
 import { styles } from '../theme/styles';
+import { getIndonesianPhoneError } from '../utils/phone';
 
 type Props = {
   customers: Customer[];
@@ -42,6 +43,12 @@ export default function CustomersScreen({ customers, loading, onReload, onNewCus
   };
 
   const saveChanges = async () => {
+    if (!selected || !name.trim()) return;
+    const phoneError = getIndonesianPhoneError(phone); if (phoneError) { Alert.alert('Periksa nomor telepon', phoneError); return; }
+    Alert.alert('Simpan perubahan?', 'Perubahan data pelanggan akan disimpan dan digunakan pada transaksi berikutnya.', [{ text: 'Batal', style: 'cancel' }, { text: 'Ya, simpan', onPress: () => void persistChanges() }]);
+  };
+
+  const persistChanges = async () => {
     if (!selected || !name.trim()) return;
     setSaving(true);
     setError('');
@@ -145,13 +152,13 @@ export default function CustomersScreen({ customers, loading, onReload, onNewCus
                 <Text style={styles.label}>Nama lengkap *</Text>
                 <TextInput value={name} onChangeText={setName} style={styles.input} placeholder="Nama pelanggan" />
 
-                <Text style={[styles.label, styles.passwordLabel]}>Nomor telepon</Text>
+                <Text style={[styles.label, styles.passwordLabel]}>Nomor telepon <Text style={{ color: '#c4473a' }}>*</Text></Text>
                 <TextInput
                   value={phone}
-                  onChangeText={setPhone}
+                  onChangeText={(value) => setPhone(value.replace(/[^0-9+]/g, '').slice(0, 16))}
                   keyboardType="phone-pad"
                   style={styles.input}
-                  placeholder="08…"
+                  placeholder="08xxxxxxxxxx / +628xxxxxxxxxx"
                 />
 
                 <Text style={[styles.label, styles.passwordLabel]}>Alamat</Text>

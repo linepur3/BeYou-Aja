@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import type { Customer, Draft, Product } from '../api';
 import AppButton from '../components/AppButton';
+import LineIcon from '../components/LineIcon';
 import { draftStatusLabels, formatMoney } from '../utils/format';
 import { styles } from '../theme/styles';
 
@@ -75,7 +76,9 @@ export default function DraftScreen({
     ));
   }, [products, productSearch]);
 
-  const editable = selectedDraft?.status === 'DRAFT';
+  const editable = selectedDraft ? ['DRAFT', 'MENUNGGU_KASIR'].includes(selectedDraft.status) : false;
+  const inactiveDraftLines = selectedDraft?.detail.filter((line) => !products.some((product) => product.id_produk === line.id_produk && product.is_aktif)) ?? [];
+  const insufficientDraftLines = selectedDraft?.detail.filter((line) => line.qty > line.stok) ?? [];
   const total = selectedDraft?.detail.reduce(
     (sum, line) => sum + line.qty * line.harga_satuan_draft,
     0,
@@ -150,6 +153,14 @@ export default function DraftScreen({
           </View>
 
           {!selectedDraft.detail.length && <Text style={styles.empty}>Belum ada produk di draft ini.</Text>}
+          {!!inactiveDraftLines.length && <View style={{ backgroundColor: '#fff0ed', borderWidth: 1, borderColor: '#f2d0c8', borderRadius: 11, padding: 12, marginTop: 10 }}>
+            <Text style={{ color: '#87392f', fontSize: 13, fontWeight: '800', marginBottom: 4 }}>Produk tidak tersedia</Text>
+            <Text style={{ color: '#8f473d', fontSize: 12, lineHeight: 17 }}>Produk berikut sudah tidak aktif atau tidak tersedia di katalog: {inactiveDraftLines.map((line) => line.nama_produk).join(', ')}. Hapus produk tersebut dari draft, lalu tambahkan produk aktif pengganti.</Text>
+          </View>}
+          {!!insufficientDraftLines.length && <View style={{ backgroundColor: '#fff7e8', borderWidth: 1, borderColor: '#f0dfb8', borderRadius: 11, padding: 12, marginTop: 9 }}>
+            <Text style={{ color: '#80551d', fontSize: 13, fontWeight: '800', marginBottom: 4 }}>Stok tidak mencukupi</Text>
+            {insufficientDraftLines.map((line) => <Text key={line.id_detail_sementara} style={{ color: '#80551d', fontSize: 12, lineHeight: 17 }}>{line.nama_produk}: stok tersedia {line.stok}, jumlah di draft {line.qty}. Kurangi jumlah atau hapus produk ini.</Text>)}
+          </View>}
           {selectedDraft.detail.map((line) => (
             <View key={line.id_detail_sementara} style={styles.draftLine}>
               <View style={styles.productInfo}>
@@ -207,7 +218,6 @@ export default function DraftScreen({
                 accessibilityLabel="Catatan untuk Kasir"
                 value={draftNote}
                 onChangeText={onChangeNote}
-                onEndEditing={onSaveNote}
                 multiline
                 placeholder="Catatan pilihan pelanggan atau informasi lain…"
                 style={styles.noteInput}
@@ -227,11 +237,17 @@ export default function DraftScreen({
             Harga dan ketersediaan akan divalidasi ulang oleh Kasir. Draft belum mengurangi stok.
           </Text>
 
-          {editable && (
+          {editable && selectedDraft.status === 'MENUNGGU_KASIR' && (
+            <AppButton title="Simpan perubahan" onPress={onSaveNote} disabled={loading || !!actionId} secondary />
+          )}
+          {editable && selectedDraft.status === 'DRAFT' && (
+            <AppButton title="Simpan draft" onPress={onSaveNote} disabled={loading || !!actionId} secondary />
+          )}
+          {editable && selectedDraft.status === 'DRAFT' && (
             <AppButton
               title={actionId === 'send' ? 'Mengirim…' : 'Kirim ke Kasir'}
-              onPress={onSubmit}
-              disabled={loading || actionId === 'send' || !selectedDraft.id_pelanggan || !selectedDraft.detail.length}
+              onPress={() => Alert.alert('Kirim draft ke Kasir?', 'Setelah dikirim, draft masuk antrean Kasir. Kamu masih bisa memperbarui selama belum mulai diproses.', [{ text: 'Periksa lagi', style: 'cancel' }, { text: 'Kirim ke Kasir', onPress: onSubmit }])}
+              disabled={loading || actionId === 'send' || !selectedDraft.id_pelanggan || !selectedDraft.detail.length || selectedDraft.detail.some((line) => line.qty > line.stok) || inactiveDraftLines.length > 0}
             />
           )}
           {selectedDraft.status === 'DIKONVERSI' && (
@@ -260,7 +276,7 @@ export default function DraftScreen({
         >
           {drafts.length === 0 && (
             <View style={styles.emptyPanel}>
-              <Text style={styles.emptyIcon}>□</Text>
+              <LineIcon name="clipboard-edit" size={34} color="#789096" />
               <Text style={styles.subheading}>Belum ada draft</Text>
               <Text style={styles.muted}>Buat draft dengan memilih pelanggan terlebih dahulu.</Text>
             </View>
@@ -402,41 +418,19 @@ function DraftRow({
   return (
     <View style={styles.otherDraft}>
       <Pressable onPress={onPress} style={styles.draftRowContent} accessibilityRole="button">
-        <View style={styles.productInfo}>
-          <Text style={styles.productName}>{draft.nama_pelanggan || 'Tanpa pelanggan'}</Text>
-          <Text style={styles.productMeta}>
-            #{draft.id_pesanan_sementara.slice(0, 8).toUpperCase()}
-            {showCount ? ` · ${draft.detail?.length ?? 0} produk` : ''}
-          </Text>
+        <View style={styles.draftRowMain}>
+          <Text style={styles.draftRowCustomer} numberOfLines={1}>{draft.nama_pelanggan || 'Tanpa pelanggan'}</Text>
+          <Text style={styles.draftRowMeta}>#{draft.id_pesanan_sementara.slice(0, 8).toUpperCase()}{showCount ? ` · ${draft.jumlah_produk ?? draft.detail?.length ?? 0} produk` : ''}</Text>
         </View>
-        <Text style={styles.status}>{draftStatusLabels[draft.status] || draft.status}</Text>
+        <View style={styles.draftRowRight}>
+          <Text style={styles.status}>{draftStatusLabels[draft.status] || draft.status}</Text>
+          <View style={styles.draftRowActions}>
+            {['DRAFT', 'MENUNGGU_KASIR'].includes(draft.status) && <Pressable onPress={onPress} style={styles.draftEditButton} accessibilityRole="button" accessibilityLabel="Edit draft"><LineIcon name="edit" size={17} color="#176b78" /></Pressable>}
+            {onDelete && ['DRAFT', 'MENUNGGU_KASIR', 'DIPROSES_KASIR', 'DIBATALKAN'].includes(draft.status) && <Pressable onPress={onDelete} disabled={busy} style={[styles.draftDeleteButton, busy && styles.draftDeleteButtonDisabled]} accessibilityRole="button" accessibilityLabel={deleting ? 'Menghapus draft' : 'Hapus draft'}><LineIcon name="trash" size={17} color="#a14031" /></Pressable>}
+          </View>
+        </View>
       </Pressable>
-      {onDelete && ['DRAFT', 'MENUNGGU_KASIR', 'DIPROSES_KASIR', 'DIBATALKAN'].includes(draft.status) && (
-        <Pressable
-          onPress={onDelete}
-          disabled={busy}
-          style={[styles.draftDeleteButton, busy && styles.draftDeleteButtonDisabled]}
-          accessibilityRole="button"
-          accessibilityLabel={deleting ? 'Menghapus draft' : 'Hapus draft'}
-          accessibilityHint="Menghapus draft ini secara permanen"
-        >
-          <TrashIcon />
-        </Pressable>
-      )}
     </View>
   );
 }
 
-function TrashIcon() {
-  return (
-    <View style={styles.trashIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={styles.trashHandle} />
-      <View style={styles.trashLid} />
-      <View style={styles.trashBody}>
-        <View style={styles.trashRib} />
-        <View style={styles.trashRib} />
-        <View style={styles.trashRib} />
-      </View>
-    </View>
-  );
-}

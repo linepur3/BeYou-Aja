@@ -13,6 +13,7 @@ type LoginScreenProps = {
   onUsernameChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSubmit: () => void;
+  onForgotPassword: () => void;
 };
 
 export default function LoginScreen({
@@ -23,6 +24,7 @@ export default function LoginScreen({
   onUsernameChange,
   onPasswordChange,
   onSubmit,
+  onForgotPassword,
 }: LoginScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
   return (
@@ -61,11 +63,12 @@ export default function LoginScreen({
                 onSubmitEditing={onSubmit}
               />
               <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? 'Sembunyikan password' : 'Lihat password'} onPress={() => setShowPassword((shown) => !shown)} style={styles.passwordVisibilityButton}>
-                <PasswordVisibilityIcon hidden={showPassword} />
+                <PasswordVisibilityIcon hidden={!showPassword} />
               </Pressable>
             </View>
 
             {!!error && <Text style={styles.errorText} accessibilityRole="alert">{error}</Text>}
+            <Pressable onPress={onForgotPassword} style={styles.forgotLink} accessibilityRole="button"><Text style={styles.forgotText}>Lupa kata sandi?</Text></Pressable>
             <AppButton
               title={pending ? 'Menghubungkan…' : 'Masuk'}
               onPress={onSubmit}

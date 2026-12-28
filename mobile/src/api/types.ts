@@ -47,6 +47,8 @@ export type Draft = {
   catatan: string | null;
   status: string;
   detail: DraftLine[];
+  /** Jumlah baris produk pada daftar draft; endpoint daftar tidak memuat detail penuh. */
+  jumlah_produk?: number;
   total_draft: number;
   dibuat_pada: string;
   alasan_batal?: string | null;

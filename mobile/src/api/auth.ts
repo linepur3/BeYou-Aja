@@ -42,3 +42,17 @@ export async function changeOwnPassword(current_password: string, new_password: 
   await saveToken(result.data.access_token);
   return result.data.user;
 }
+
+export async function requestPasswordReset(email: string): Promise<{ reset_url?: string; message?: string }> {
+  const result = await request<{ success: boolean; data?: { reset_url?: string }; message?: string }>(
+    '/auth/password/reset/request', { method: 'POST', data: { email } },
+  );
+  return { ...(result.data ?? {}), ...(result.message ? { message: result.message } : {}) };
+}
+
+export async function resetPassword(token: string, password: string): Promise<void> {
+  await request<{ success: boolean; message?: string }>('/auth/password/reset', {
+    method: 'POST',
+    data: { token, password },
+  });
+}

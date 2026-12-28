@@ -18,7 +18,7 @@ export default function ProductImage({ category, uri, containerStyle, imageStyle
       {showImage ? (
         <Image
           source={{ uri }}
-          resizeMode="cover"
+          resizeMode="contain"
           style={[styles.productImage, imageStyle]}
           onError={() => setFailedUri(uri)}
           accessibilityLabel={`Gambar ${category}`}
