@@ -6371,6 +6371,27 @@ td {
   text-decoration: underline;
 }
 
+.auth-otp-input {
+  text-align: center;
+  letter-spacing: .38em;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-secondary-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.auth-secondary-actions .auth-switch {
+  width: auto;
+  margin-top: 0;
+}
+
 .auth-footer {
   margin: 24px 0 0;
   color: #475569;

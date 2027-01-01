@@ -49,16 +49,30 @@ export const completeInitialSetup = async (
   return response.data.user;
 };
 
-export const requestPasswordReset = async (email: string): Promise<{ reset_url?: string }> => {
-  const response = await request<{ success: true; data?: { reset_url?: string } }>('/auth/password/reset/request', {
-    method: 'POST',
-    data: { email },
-  });
-  return response.data ?? {};
+export type PasswordResetRequestResult = {
+  reset_url?: string;
+  dev_otp?: string;
+  message?: string;
 };
 
-export const resetPassword = async (token: string, password: string): Promise<void> => {
-  await request('/auth/password/reset', { method: 'POST', data: { token, password } });
+export const requestPasswordReset = async (email: string): Promise<PasswordResetRequestResult> => {
+  const response = await request<{ success: true; message?: string; data?: { reset_url?: string; dev_otp?: string } }>(
+    '/auth/password/reset/request',
+    {
+      method: 'POST',
+      data: { email },
+    },
+  );
+  return {
+    ...(response.data ?? {}),
+    ...(response.message ? { message: response.message } : {}),
+  };
+};
+
+export const resetPassword = async (
+  payload: { token: string; password: string } | { email: string; otp: string; password: string },
+): Promise<void> => {
+  await request('/auth/password/reset', { method: 'POST', data: payload });
 };
 
 export const updateOwnEmail = async (email: string): Promise<AuthUser> => {

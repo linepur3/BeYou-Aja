@@ -10,24 +10,52 @@ import PasswordInput from '../components/PasswordInput';
 
 type AuthView = 'login' | 'initial-setup' | 'forgot-password' | 'reset-password';
 
+const extractResetToken = (url?: string): string => {
+  if (!url) return '';
+  try {
+    return new URL(url, window.location.origin).searchParams.get('reset_token') ?? '';
+  } catch {
+    const match = url.match(/[?&]reset_token=([^&#]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+};
+
 export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: AuthUser) => void }) {
-  const resetToken = new URLSearchParams(window.location.search).get('reset_token') ?? '';
-  const [view, setView] = useState<AuthView>(resetToken ? 'reset-password' : 'login');
+  const initialToken = new URLSearchParams(window.location.search).get('reset_token') ?? '';
+  const [resetToken, setResetToken] = useState(initialToken);
+  const [view, setView] = useState<AuthView>(initialToken ? 'reset-password' : 'login');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [originalPassword, setOriginalPassword] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [developmentResetUrl, setDevelopmentResetUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
     setMessage('');
+
+    if (view === 'reset-password') {
+      if (!resetToken && !/^\d{6}$/.test(otp.trim())) {
+        setError('Masukkan 6 digit kode OTP dari email Anda.');
+        return;
+      }
+      if (newPassword.length < 8 || newPassword.length > 128) {
+        setError('Kata sandi baru harus berisi 8–128 karakter.');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        setError('Konfirmasi kata sandi tidak sama.');
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       if (view === 'login') {
@@ -42,16 +70,33 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
         const user = await completeInitialSetup(originalPassword, username.trim(), email.trim(), newPassword);
         onAuthenticated(user);
       } else if (view === 'forgot-password') {
-        const result = await requestPasswordReset(email.trim());
-        setDevelopmentResetUrl(result.reset_url ?? '');
-        setMessage(result.reset_url ? 'Mode development aktif. Tautan reset lokal siap digunakan.' : 'Jika email terdaftar, tautan verifikasi untuk mengatur ulang kata sandi akan segera dikirim.');
+        const trimmedEmail = email.trim();
+        const result = await requestPasswordReset(trimmedEmail);
+        const devToken = extractResetToken(result.reset_url);
+        setOtp(result.dev_otp ?? '');
+        setResetToken(devToken);
+        setNewPassword('');
+        setConfirmPassword('');
+        setView('reset-password');
+        setMessage(
+          devToken
+            ? 'Mode development: tautan reset lokal aktif. Silakan buat kata sandi baru.'
+            : 'Jika email terdaftar, kode OTP 6 digit telah dikirim ke Gmail Anda. Periksa kotak masuk atau folder spam.',
+        );
       } else {
-        await resetPassword(resetToken, newPassword);
+        if (resetToken) {
+          await resetPassword({ token: resetToken, password: newPassword });
+        } else {
+          await resetPassword({ email: email.trim(), otp: otp.trim(), password: newPassword });
+        }
         window.history.replaceState({}, '', window.location.pathname);
-        setMessage('Kata sandi berhasil diatur ulang. Silakan masuk dengan kata sandi baru.');
+        setResetToken('');
+        setOtp('');
         setPassword('');
         setNewPassword('');
+        setConfirmPassword('');
         setView('login');
+        setMessage('Kata sandi berhasil diatur ulang. Silakan masuk dengan kata sandi baru.');
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Permintaan gagal. Silakan coba lagi.');
@@ -60,10 +105,39 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
     }
   };
 
+  const handleResendOtp = async () => {
+    if (submitting || !email.trim()) return;
+    setError('');
+    setMessage('');
+    setSubmitting(true);
+    try {
+      const result = await requestPasswordReset(email.trim());
+      const devToken = extractResetToken(result.reset_url);
+      setOtp(result.dev_otp ?? '');
+      setResetToken(devToken);
+      setMessage('Kode verifikasi baru telah dikirim. Periksa kotak masuk Gmail Anda.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Gagal mengirim ulang kode.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const switchView = (nextView: AuthView) => {
     setError('');
     setMessage('');
-    setDevelopmentResetUrl('');
+    if (nextView === 'login') {
+      if (window.location.search.includes('reset_token')) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+      setResetToken('');
+      setOtp('');
+      setNewPassword('');
+      setConfirmPassword('');
+    }
+    if (nextView === 'forgot-password' && !email && identifier.includes('@')) {
+      setEmail(identifier.trim());
+    }
     setView(nextView);
   };
 
@@ -72,14 +146,16 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
     : view === 'forgot-password'
       ? 'Lupa kata sandi?'
       : view === 'reset-password'
-        ? 'Buat kata sandi baru'
+        ? 'Verifikasi & kata sandi baru'
         : 'Selamat datang kembali';
   const description = view === 'initial-setup'
     ? 'Sebelum masuk ke workspace, buat username, email pemulihan, dan kata sandi baru.'
     : view === 'forgot-password'
-      ? 'Masukkan email akun Anda untuk mendapatkan tautan pengaturan ulang kata sandi.'
+      ? 'Masukkan email akun Anda. Kami akan mengirim kode OTP 6 digit dan tautan reset ke Gmail Anda.'
       : view === 'reset-password'
-        ? 'Masukkan kata sandi baru untuk akun Anda.'
+        ? resetToken
+          ? 'Masukkan kata sandi baru untuk mengamankan akun Anda.'
+          : `Masukkan kode OTP 6 digit yang dikirim ke ${email.trim() || 'email Anda'} beserta kata sandi baru.`
         : 'Masuk menggunakan akun Admin BeYou.';
 
   return (
@@ -107,21 +183,45 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
             </>
           )}
           {view === 'forgot-password' && (
-            <label className="auth-field"><span>Email akun</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required /></label>
+            <label className="auth-field"><span>Email akun</span><input type="email" autoComplete="email" placeholder="nama@email.com" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required /></label>
           )}
           {view === 'reset-password' && (
-            <label className="auth-field"><span>Kata sandi baru</span><PasswordInput autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} maxLength={128} required /></label>
+            <>
+              {!resetToken && (
+                <label className="auth-field">
+                  <span>Kode OTP (6 digit)</span>
+                  <input
+                    className="auth-otp-input"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    value={otp}
+                    onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                    maxLength={6}
+                    required
+                  />
+                </label>
+              )}
+              <label className="auth-field"><span>Kata sandi baru</span><PasswordInput autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} maxLength={128} required /></label>
+              <label className="auth-field"><span>Konfirmasi kata sandi baru</span><PasswordInput autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} maxLength={128} required /></label>
+            </>
           )}
           {error && <p className="auth-error" role="alert">{error}</p>}
           {message && <p className="auth-success" role="status">{message}</p>}
-          {developmentResetUrl && <div className="auth-dev-reset"><a href={developmentResetUrl}>Buka tautan reset lokal</a></div>}
-          <button className="auth-submit" type="submit" disabled={submitting || (view === 'reset-password' && !resetToken)}>
-            {submitting ? 'Memproses…' : view === 'login' ? 'Masuk' : view === 'initial-setup' ? 'Simpan dan masuk' : view === 'forgot-password' ? 'Kirim tautan verifikasi' : 'Simpan kata sandi baru'}
+          <button className="auth-submit" type="submit" disabled={submitting}>
+            {submitting ? 'Memproses…' : view === 'login' ? 'Masuk' : view === 'initial-setup' ? 'Simpan dan masuk' : view === 'forgot-password' ? 'Kirim kode verifikasi' : 'Simpan kata sandi baru'}
           </button>
         </form>
 
-        {view === 'forgot-password' && <button className="auth-switch" type="button" onClick={() => switchView('login')}>Kembali ke login</button>}
-        {view === 'reset-password' && !resetToken && <p className="auth-error" role="alert">Tautan reset tidak valid. Minta tautan baru dari halaman login.</p>}
+        {view === 'reset-password' && !resetToken && (
+          <div className="auth-secondary-actions">
+            <button className="auth-switch" type="button" onClick={() => void handleResendOtp()} disabled={submitting}>Kirim ulang kode</button>
+            <button className="auth-switch" type="button" onClick={() => switchView('login')}>Kembali ke login</button>
+          </div>
+        )}
+        {(view === 'forgot-password' || (view === 'reset-password' && !!resetToken)) && (
+          <button className="auth-switch" type="button" onClick={() => switchView('login')}>Kembali ke login</button>
+        )}
       </section>
     </main>
   );
