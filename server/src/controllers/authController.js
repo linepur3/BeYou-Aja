@@ -17,6 +17,8 @@ const {
 } = require('../services/emailService');
 
 const RESET_TOKEN_TTL_SECONDS = 30 * 60;
+const MAX_RESET_OTP_ATTEMPTS = 5;
+const hashResetOtp = (userId, otp) => crypto.createHash('sha256').update(`${userId}:${otp}`).digest('hex');
 const logEmailServiceFailure = (error) => console.error('[Password reset email] Delivery failed', {
   code: error.code ?? 'UNKNOWN',
   responseCode: error.responseCode ?? null,
@@ -167,7 +169,7 @@ const requestPasswordReset = async (req, res, next) => {
 
   try {
     const isDevelopment = process.env.NODE_ENV === 'development';
-    const credentials = isDevelopment ? null : await getEmailCredentials();
+    const credentials = await getEmailCredentials();
     if (!isDevelopment && !credentials) {
       return sendAuthError(
         res,
@@ -183,16 +185,22 @@ const requestPasswordReset = async (req, res, next) => {
     if (user) {
       const token = crypto.randomBytes(32).toString('hex');
       const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      const otp = String(crypto.randomInt(100000, 1000000));
+      const otpHash = hashResetOtp(user.id_pengguna, otp);
       const expiresAt = Math.floor(Date.now() / 1000) + RESET_TOKEN_TTL_SECONDS;
       await dbRun(
-        `INSERT INTO auth_password_resets (id_pengguna, token_hash, expires_at)
-         VALUES (?, ?, ?)
-         ON CONFLICT(id_pengguna) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at`,
-        [user.id_pengguna, tokenHash, expiresAt],
+        `INSERT INTO auth_password_resets (id_pengguna, token_hash, otp_hash, otp_attempts, expires_at)
+         VALUES (?, ?, ?, 0, ?)
+         ON CONFLICT(id_pengguna) DO UPDATE SET
+           token_hash = excluded.token_hash,
+           otp_hash = excluded.otp_hash,
+           otp_attempts = 0,
+           expires_at = excluded.expires_at`,
+        [user.id_pengguna, tokenHash, otpHash, expiresAt],
       );
-      if (!isDevelopment) {
+      if (credentials) {
         try {
-          await sendPasswordResetEmail(user.email, token, credentials);
+          await sendPasswordResetEmail(user.email, token, credentials, otp);
         } catch (error) {
           await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [user.id_pengguna]);
           logEmailServiceFailure(error);
@@ -202,14 +210,14 @@ const requestPasswordReset = async (req, res, next) => {
         resetUrl.searchParams.set('reset_token', token);
         return res.json({
           success: true,
-          message: 'Mode development: gunakan tautan lokal berikut untuk mengatur ulang kata sandi.',
-          data: { reset_url: resetUrl.toString() },
+          message: 'Mode development: gunakan tautan atau kode lokal berikut untuk mengatur ulang kata sandi.',
+          data: { reset_url: resetUrl.toString(), dev_otp: otp },
         });
       }
     }
     return res.json({
       success: true,
-      message: 'Jika email terdaftar, tautan verifikasi untuk mengatur ulang kata sandi akan segera dikirim.',
+      message: 'Jika email terdaftar, kode OTP dan tautan verifikasi untuk mengatur ulang kata sandi akan segera dikirim.',
     });
   } catch (error) {
     return next(error);
@@ -217,30 +225,71 @@ const requestPasswordReset = async (req, res, next) => {
 };
 
 const resetPassword = async (req, res, next) => {
-  const token = req.body?.token;
+  const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
   const password = req.body?.password;
-  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token) ||
+
+  const isTokenMode = /^[a-f0-9]{64}$/.test(token);
+  const isOtpMode = !isTokenMode && isValidEmail(email) && /^\d{6}$/.test(otp);
+
+  if ((!isTokenMode && !isOtpMode) ||
       typeof password !== 'string' || password.length < 8 || password.length > 128) {
-    return sendAuthError(res, 400, 'VALIDATION_ERROR', 'Tautan atau kata sandi baru tidak valid.');
+    return sendAuthError(res, 400, 'VALIDATION_ERROR', 'Kode verifikasi atau kata sandi baru tidak valid.');
   }
 
   let transactionOpen = false;
   try {
     await dbRun('BEGIN IMMEDIATE');
     transactionOpen = true;
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    const reset = await dbGet(
-      `SELECT r.id_pengguna, r.expires_at, u.password_hash
-       FROM auth_password_resets r
-       JOIN pengguna u ON u.id_pengguna = r.id_pengguna
-       WHERE r.token_hash = ? AND u.is_aktif = 1`,
-      [tokenHash],
-    );
-    if (!reset || reset.expires_at <= Math.floor(Date.now() / 1000)) {
-      await dbRun('ROLLBACK');
-      transactionOpen = false;
-      return sendAuthError(res, 400, 'RESET_LINK_INVALID', 'Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru.');
+    const now = Math.floor(Date.now() / 1000);
+    let reset;
+
+    if (isTokenMode) {
+      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      reset = await dbGet(
+        `SELECT r.id_pengguna, r.expires_at, u.password_hash
+         FROM auth_password_resets r
+         JOIN pengguna u ON u.id_pengguna = r.id_pengguna
+         WHERE r.token_hash = ? AND u.is_aktif = 1`,
+        [tokenHash],
+      );
+      if (!reset || reset.expires_at <= now) {
+        await dbRun('ROLLBACK');
+        transactionOpen = false;
+        return sendAuthError(res, 400, 'RESET_LINK_INVALID', 'Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru.');
+      }
+    } else {
+      reset = await dbGet(
+        `SELECT r.id_pengguna, r.otp_hash, r.otp_attempts, r.expires_at, u.password_hash
+         FROM auth_password_resets r
+         JOIN pengguna u ON u.id_pengguna = r.id_pengguna
+         WHERE u.email = ? COLLATE NOCASE AND u.is_aktif = 1`,
+        [email],
+      );
+      if (!reset || !reset.otp_hash || reset.expires_at <= now) {
+        await dbRun('ROLLBACK');
+        transactionOpen = false;
+        return sendAuthError(res, 400, 'RESET_OTP_INVALID', 'Kode OTP tidak valid atau sudah kedaluwarsa. Minta kode baru.');
+      }
+      const candidateHash = Buffer.from(hashResetOtp(reset.id_pengguna, otp), 'hex');
+      const expectedHash = Buffer.from(reset.otp_hash, 'hex');
+      const otpMatches = candidateHash.length === expectedHash.length && crypto.timingSafeEqual(candidateHash, expectedHash);
+      if (!otpMatches) {
+        const nextAttempts = (reset.otp_attempts ?? 0) + 1;
+        if (nextAttempts >= MAX_RESET_OTP_ATTEMPTS) {
+          await dbRun('DELETE FROM auth_password_resets WHERE id_pengguna = ?', [reset.id_pengguna]);
+          await dbRun('COMMIT');
+          transactionOpen = false;
+          return sendAuthError(res, 400, 'RESET_OTP_LOCKED', 'Terlalu banyak percobaan kode OTP. Silakan minta kode baru.');
+        }
+        await dbRun('UPDATE auth_password_resets SET otp_attempts = ? WHERE id_pengguna = ?', [nextAttempts, reset.id_pengguna]);
+        await dbRun('COMMIT');
+        transactionOpen = false;
+        return sendAuthError(res, 400, 'RESET_OTP_INVALID', 'Kode OTP tidak sesuai. Periksa kembali email Anda.');
+      }
     }
+
     if (await verifyPassword(password, reset.password_hash)) {
       await dbRun('ROLLBACK');
       transactionOpen = false;

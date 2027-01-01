@@ -36,6 +36,8 @@ CREATE INDEX IF NOT EXISTS idx_pengguna_role_user ON pengguna_role(id_pengguna);
 CREATE TABLE IF NOT EXISTS auth_password_resets (
     id_pengguna TEXT PRIMARY KEY,
     token_hash TEXT NOT NULL,
+    otp_hash TEXT,
+    otp_attempts INTEGER NOT NULL DEFAULT 0,
     expires_at INTEGER NOT NULL,
     FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE
 );

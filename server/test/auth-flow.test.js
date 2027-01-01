@@ -40,9 +40,10 @@ test('Admin awal wajib setup sekali sebelum login normal', { timeout: 30000 }, a
   fs.mkdirSync(mailerStub, { recursive: true });
   fs.writeFileSync(
     path.join(mailerStub, 'index.js'),
-    `const fs = require('node:fs');\nmodule.exports = { createTransport: (options) => ({ sendMail: async (message) => { if (fs.existsSync(process.env.TEST_FAIL_MAIL_PATH)) { const error = new Error('test SMTP failure'); error.code = 'EAUTH'; error.responseCode = 535; error.command = 'AUTH PLAIN'; throw error; } fs.writeFileSync(process.env.TEST_VERIFIED_USER_PATH, options.auth.user); fs.writeFileSync(process.env.TEST_VERIFIED_PASSWORD_PATH, options.auth.pass); const url = new URL(message.text.slice(message.text.lastIndexOf('http'))); fs.writeFileSync(process.env.TEST_RESET_TOKEN_PATH, url.searchParams.get('reset_token')); fs.writeFileSync(process.env.TEST_RESET_FROM_PATH, message.from); } }) };\n`,
+    `const fs = require('node:fs');\nmodule.exports = { createTransport: (options) => ({ sendMail: async (message) => { if (fs.existsSync(process.env.TEST_FAIL_MAIL_PATH)) { const error = new Error('test SMTP failure'); error.code = 'EAUTH'; error.responseCode = 535; error.command = 'AUTH PLAIN'; throw error; } fs.writeFileSync(process.env.TEST_VERIFIED_USER_PATH, options.auth.user); fs.writeFileSync(process.env.TEST_VERIFIED_PASSWORD_PATH, options.auth.pass); const url = new URL(message.text.slice(message.text.lastIndexOf('http'))); fs.writeFileSync(process.env.TEST_RESET_TOKEN_PATH, url.searchParams.get('reset_token')); const otpMatch = message.text.match(/\\b(\\d{6})\\b/); if (otpMatch) fs.writeFileSync(process.env.TEST_RESET_OTP_PATH, otpMatch[1]); fs.writeFileSync(process.env.TEST_RESET_FROM_PATH, message.from); } }) };\n`,
   );
   const resetTokenPath = path.join(tempDir, 'reset-token.txt');
+  const resetOtpPath = path.join(tempDir, 'reset-otp.txt');
   const resetFromPath = path.join(tempDir, 'reset-from.txt');
   const failMailPath = path.join(tempDir, 'fail-mail');
   const verifiedUserPath = path.join(tempDir, 'verified-user.txt');
@@ -69,6 +70,7 @@ test('Admin awal wajib setup sekali sebelum login normal', { timeout: 30000 }, a
       TEST_VERIFIED_USER_PATH: verifiedUserPath,
       TEST_VERIFIED_PASSWORD_PATH: verifiedPasswordPath,
       TEST_RESET_TOKEN_PATH: resetTokenPath,
+      TEST_RESET_OTP_PATH: resetOtpPath,
       TEST_RESET_FROM_PATH: resetFromPath,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -452,6 +454,45 @@ test('Admin awal wajib setup sekali sebelum login normal', { timeout: 30000 }, a
       body: JSON.stringify({ identifier: 'admin-beyou', password: 'PasswordReset123!' }),
     });
     assert.equal(resetLogin.status, 200);
+
+    // OTP-based password reset flow (used across Web, Mobile, and Desktop)
+    const otpResetReq = await fetch(`${baseUrl}/api/auth/password/reset/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@example.com' }),
+    });
+    assert.equal(otpResetReq.status, 200);
+    const receivedOtp = fs.readFileSync(resetOtpPath, 'utf8');
+    assert.match(receivedOtp, /^\d{6}$/);
+
+    const wrongOtp = await fetch(`${baseUrl}/api/auth/password/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'admin@example.com',
+        otp: receivedOtp === '000000' ? '111111' : '000000',
+        password: 'PasswordOtp123!',
+      }),
+    });
+    assert.equal(wrongOtp.status, 400);
+
+    const otpResetDone = await fetch(`${baseUrl}/api/auth/password/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'admin@example.com',
+        otp: receivedOtp,
+        password: 'PasswordOtp123!',
+      }),
+    });
+    assert.equal(otpResetDone.status, 200);
+
+    const otpLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'admin-beyou', password: 'PasswordOtp123!' }),
+    });
+    assert.equal(otpLogin.status, 200);
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       child.kill();

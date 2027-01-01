@@ -43,16 +43,31 @@ const getEmailCredentials = async () => {
   };
 };
 
-const sendPasswordResetEmail = async (email, token, credentials) => {
+const sendPasswordResetEmail = async (email, token, credentials, otp = null) => {
   const resetUrl = new URL('/', process.env.WEB_APP_URL || 'http://localhost:5173');
   resetUrl.searchParams.set('reset_token', token);
-  await createTransporter(credentials).sendMail({
+  const isLocalUrl = ['localhost', '127.0.0.1'].includes(resetUrl.hostname);
+  const otpLineText = otp ? `Kode OTP verifikasi (berlaku 30 menit): ${otp}\n\n` : '';
+  const otpBlockHtml = otp
+    ? `<p>Gunakan kode OTP berikut di aplikasi Web Admin, Mobile SPG, atau Desktop Kasir (berlaku 30 menit):</p><p style="font-size:28px;font-weight:700;letter-spacing:6px;color:#235043;margin:12px 0;">${otp}</p>`
+    : '';
+  const webLinkHtml = isLocalUrl
+    ? `<p>Jika Anda tidak meminta reset, abaikan email ini.</p>`
+    : `<p>Atau klik tautan berikut untuk mengatur ulang kata sandi lewat Web (berlaku 30 menit):</p><p><a href="${resetUrl.toString()}">Atur ulang kata sandi</a></p><p>Jika Anda tidak meminta reset, abaikan email ini.</p>`;
+
+  const info = await createTransporter(credentials).sendMail({
     from: credentials.sender_email,
     to: [email],
-    subject: 'Atur ulang kata sandi BeYou',
-    text: `Buka tautan berikut untuk mengatur ulang kata sandi BeYou (berlaku 30 menit): ${resetUrl.toString()}`,
-    html: `<p>Gunakan tautan berikut untuk mengatur ulang kata sandi BeYou. Tautan berlaku selama 30 menit.</p><p><a href="${resetUrl.toString()}">Atur ulang kata sandi</a></p><p>Jika Anda tidak meminta reset, abaikan email ini.</p>`,
+    subject: 'Kode Verifikasi Atur Ulang Kata Sandi BeYou',
+    text: `${otpLineText}Atau buka tautan berikut untuk mengatur ulang kata sandi BeYou (berlaku 30 menit): ${resetUrl.toString()}`,
+    html: `${otpBlockHtml}${webLinkHtml}`,
   });
+
+  if (Array.isArray(info?.rejected) && info.rejected.length > 0) {
+    const error = new Error('Alamat email penerima ditolak oleh server SMTP.');
+    error.code = 'EMAIL_REJECTED';
+    throw error;
+  }
 };
 
 module.exports = {

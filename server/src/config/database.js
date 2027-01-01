@@ -107,6 +107,14 @@ const migrateUserEmailSchema = async () => {
   }
   await run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_pengguna_email_unique
     ON pengguna(email COLLATE NOCASE) WHERE email IS NOT NULL AND length(trim(email)) > 0`);
+
+  const resetColumns = await all('PRAGMA table_info(auth_password_resets)');
+  if (resetColumns.length && !resetColumns.some((column) => column.name === 'otp_hash')) {
+    await run('ALTER TABLE auth_password_resets ADD COLUMN otp_hash TEXT');
+  }
+  if (resetColumns.length && !resetColumns.some((column) => column.name === 'otp_attempts')) {
+    await run('ALTER TABLE auth_password_resets ADD COLUMN otp_attempts INTEGER NOT NULL DEFAULT 0');
+  }
 };
 
 const seedLocalAdmin = async () => {
