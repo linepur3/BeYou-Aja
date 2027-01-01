@@ -282,6 +282,40 @@ Fitur lupa kata sandi saat ini memiliki dua perilaku:
 
 Untuk deployment, template konfigurasi tersedia di `server/.env.example`. Salin menjadi `server/.env`, ubah `NODE_ENV=production`, isi `GMAIL_APP_PASSWORD` dengan App Password Gmail 16 karakter, dan isi `WEB_APP_URL` dengan origin Web Admin yang digunakan. Jangan commit file `server/.env` atau nilai App Password.
 
+### Panduan membuat Gmail App Password
+
+1. Pastikan akun Gmail pengirim sudah mengaktifkan **Verifikasi 2 Langkah** di Google Account.
+2. Buka Google Account -> **Security** / **Keamanan** -> **2-Step Verification** / **Verifikasi 2 Langkah**.
+3. Cari **App passwords** / **Sandi aplikasi**.
+4. Pilih nama aplikasi, misalnya `BeYou Server`, lalu klik **Create** / **Buat**.
+5. Google akan menampilkan password 16 karakter. Copy tanpa spasi ke variabel `GMAIL_APP_PASSWORD` pada `server/.env`.
+6. Jangan gunakan password login Gmail biasa. Jangan menyimpan App Password di kode atau commit Git.
+
+Contoh:
+
+```env
+NODE_ENV=production
+GMAIL_APP_PASSWORD=abcdefghijklmnop
+WEB_APP_URL=https://alamat-web-admin-anda
+```
+
+Pengirim email yang dipakai adalah email akun **ADMIN pertama yang aktif** pada database. Pastikan email tersebut benar dan aktif menerima email. Setelah mengubah `server/.env`, restart server Node.js agar konfigurasi baru dibaca.
+
+### Cara menerima dan memeriksa kode verifikasi
+
+1. Buka halaman lupa kata sandi dan masukkan email pemulihan akun.
+2. Pesan berisi **kode OTP 6 digit** dan tautan reset dikirim ke alamat email pemulihan tersebut.
+3. Masukkan kode OTP pada formulir reset. Kode berlaku **30 menit**, dapat digunakan sekali, dan akan terkunci setelah lima percobaan salah.
+4. Jika email tidak muncul:
+   - Tunggu beberapa menit karena pengiriman dapat tertunda.
+   - Cek folder **Spam/Junk** dan folder **Promosi/Social**.
+   - Cari subjek **`Kode Verifikasi Atur Ulang Kata Sandi BeYou`**.
+   - Pastikan alamat email pemulihan pada akun sudah benar.
+   - Tambahkan email pengirim ke daftar kontak jika pesan masuk ke Spam.
+   - Minta kode baru jika kode lama sudah kedaluwarsa atau terlalu sering salah.
+
+Di mode development, server tidak mengirim email. API mengembalikan `reset_url` dan `dev_otp` pada response untuk pengujian lokal. Nilai tersebut tidak boleh dikembalikan pada deployment production.
+
 Formulir lupa/reset kata sandi saat ini tersedia pada Web Admin. API reset terpusat dapat digunakan Mobile SPG dan Desktop Kasir setelah UI pada kedua platform ditambahkan. UI reset Mobile dan Desktop belum tersedia.
 
 ## 🔔 Notifikasi

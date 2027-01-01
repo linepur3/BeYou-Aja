@@ -66,6 +66,27 @@ WEB_APP_URL=https://alamat-web-admin-anda
 
 GMAIL_APP_PASSWORD adalah App Password Gmail 16 karakter, bukan password login Gmail. Akun Gmail pengirim adalah email akun ADMIN paling awal yang memiliki email. Pastikan akun tersebut dapat digunakan untuk mengirim email. WEB_APP_URL harus menunjuk ke origin Web Admin yang dapat diakses pengguna penerima.
 
+### Membuat Gmail App Password
+
+1. Aktifkan **Verifikasi 2 Langkah** pada akun Gmail pengirim.
+2. Buka Google Account -> **Keamanan** -> **Verifikasi 2 Langkah** -> **Sandi aplikasi**.
+3. Buat Sandi aplikasi baru untuk nama aplikasi `BeYou Server`.
+4. Copy password 16 karakter ke `GMAIL_APP_PASSWORD`. Password ini bukan password login Gmail biasa.
+5. Jangan commit nilai rahasia pada `server/.env`, dan restart server setelah variabel diperbarui.
+
+Email pengirim diambil dari email akun ADMIN aktif paling awal. Pastikan akun tersebut memiliki email pemulihan yang benar.
+
+### Memeriksa kode OTP
+
+Pesan berisi kode OTP 6 digit dan tautan reset dikirim ke email pemulihan pengguna. Kode berlaku 30 menit dan dapat digunakan sekali. Setelah lima percobaan salah, minta kode baru.
+
+Jika email tidak diterima:
+- Tunggu beberapa menit lalu periksa folder inbox kembali.
+- Cek folder **Spam/Junk**, **Promosi**, dan **Social**.
+- Cari subjek **`Kode Verifikasi Atur Ulang Kata Sandi BeYou`**.
+- Pastikan alamat email pemulihan pengguna sudah benar.
+- Pastikan alamat email Admin pengirim sudah benar dan Gmail menerima Sandi aplikasi tersebut.
+
 Saat ini UI lupa/reset kata sandi tersedia di Web Admin. Mobile SPG dan Desktop Kasir belum memiliki UI lupa/reset kata sandi; keduanya dapat memakai endpoint API yang sama setelah UI client ditambahkan. Token reset tidak boleh dikembalikan pada response production.
 
 ## Secret autentikasi dan database
