@@ -12,7 +12,16 @@ npm install
 npm run dev
 ```
 
-Tidak perlu menyalin `.env.example` untuk menjalankan server. File tersebut tidak tersedia di repository saat ini. Server membuat secret autentikasi lokal secara otomatis dan membuat database ketika diperlukan.
+Untuk development lokal, `.env.example` tidak wajib disalin. Server membuat secret autentikasi lokal secara otomatis dan membuat database ketika diperlukan.
+
+Untuk production atau untuk menguji pengiriman email, salin file template:
+
+```cmd
+cd server
+copy .env.example .env
+```
+
+Isi `GMAIL_APP_PASSWORD` dengan App Password Gmail 16 karakter, lalu jangan commit file `.env` yang berisi nilai rahasia.
 
 Server berjalan di `http://localhost:3000`. Endpoint pemeriksaan server dan database tersedia di:
 

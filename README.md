@@ -280,6 +280,8 @@ Fitur lupa kata sandi saat ini memiliki dua perilaku:
 - **Development lokal:** API membuat tautan reset lokal dan mengembalikannya pada response untuk pengujian. Email tidak dikirim.
 - **Production:** API mengirim tautan ke email pemulihan melalui Gmail. Atur GMAIL_APP_PASSWORD dan WEB_APP_URL pada environment server. Token disimpan dalam bentuk hash, berlaku 30 menit, dan hanya dapat digunakan sekali.
 
+Untuk deployment, template konfigurasi tersedia di `server/.env.example`. Salin menjadi `server/.env`, ubah `NODE_ENV=production`, isi `GMAIL_APP_PASSWORD` dengan App Password Gmail 16 karakter, dan isi `WEB_APP_URL` dengan origin Web Admin yang digunakan. Jangan commit file `server/.env` atau nilai App Password.
+
 Formulir lupa/reset kata sandi saat ini tersedia pada Web Admin. API reset terpusat dapat digunakan Mobile SPG dan Desktop Kasir setelah UI pada kedua platform ditambahkan. UI reset Mobile dan Desktop belum tersedia.
 
 ## 🔔 Notifikasi
