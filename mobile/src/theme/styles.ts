@@ -108,6 +108,7 @@ export const styles = StyleSheet.create({
   },
   recoveryBack: { alignSelf: 'flex-start', paddingVertical: 8, marginBottom: 18 },
   recoveryNotice: { color: '#087087', fontSize: 13, lineHeight: 19, marginTop: 12, marginBottom: 4 },
+  otpInput: { textAlign: 'center', letterSpacing: 8, fontSize: 18, fontWeight: '700' },
   appPage: {
     flex: 1,
     backgroundColor: '#edf6f8',

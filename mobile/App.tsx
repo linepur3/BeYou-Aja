@@ -70,7 +70,9 @@ function AppContent() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [authView, setAuthView] = useState<'login' | 'forgot' | 'reset'>('login');
+  const [recoveryEmail, setRecoveryEmail] = useState('');
   const [resetToken, setResetToken] = useState('');
+  const [devOtp, setDevOtp] = useState('');
   const [recoveryPending, setRecoveryPending] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
   const [recoveryNotice, setRecoveryNotice] = useState('');
@@ -82,7 +84,7 @@ function AppContent() {
   const [draftNote, setDraftNote] = useState('');
 
   useEffect(() => {
-    const handleUrl = (url: string | null) => {
+    const handleUrl = (url: string | null | undefined) => {
       if (!url) return;
       try {
         const match = url.match(/[?&](?:reset_token|token)=([^&#]+)/);
@@ -184,23 +186,37 @@ function AppContent() {
   const handleRequestPasswordReset = async (email: string) => {
     setRecoveryPending(true); setRecoveryError(''); setRecoveryNotice('');
     try {
-      const result = await requestPasswordReset(email);
-      if (result.reset_url) {
-        const match = result.reset_url.match(/[?&](?:reset_token|token)=([^&#]+)/);
-        const token = match ? decodeURIComponent(match[1]) : null;
-        if (token) { setResetToken(token); setAuthView('reset'); setRecoveryNotice('Mode development: tautan reset berhasil dibuat. Silakan buat kata sandi baru.'); }
-        else setRecoveryNotice('Jika email terdaftar, tautan reset akan dikirim ke email tersebut.');
-      } else setRecoveryNotice('Jika email terdaftar, tautan reset akan dikirim ke email tersebut. Periksa kotak masuk dan folder spam.');
+      const trimmedEmail = email.trim();
+      setRecoveryEmail(trimmedEmail);
+      const result = await requestPasswordReset(trimmedEmail);
+      const match = result.reset_url?.match(/[?&](?:reset_token|token)=([^&#]+)/);
+      const token = match ? decodeURIComponent(match[1]) : '';
+      setResetToken(token);
+      setDevOtp(result.dev_otp ?? '');
+      setAuthView('reset');
+      setRecoveryNotice(
+        token
+          ? 'Mode development: tautan reset lokal aktif. Silakan buat kata sandi baru.'
+          : 'Jika email terdaftar, kode OTP 6 digit telah dikirim ke Gmail Anda. Periksa kotak masuk atau folder spam.',
+      );
     } catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : 'Permintaan reset gagal.'); }
     finally { setRecoveryPending(false); }
   };
 
-  const handleResetPassword = async (newPassword: string) => {
-    if (!resetToken) { setRecoveryError('Token reset tidak tersedia. Minta tautan baru.'); return; }
+  const handleResetPassword = async ({ otp, password: newPassword }: { otp?: string; password: string }) => {
     setRecoveryPending(true); setRecoveryError(''); setRecoveryNotice('');
     try {
-      await resetPassword(resetToken, newPassword);
-      setResetToken(''); setAuthView('login'); setPassword('');
+      if (resetToken) {
+        await resetPassword({ token: resetToken, password: newPassword });
+      } else {
+        if (!otp || !/^\d{6}$/.test(otp.trim())) {
+          setRecoveryError('Masukkan 6 digit kode OTP dari email Anda.');
+          setRecoveryPending(false);
+          return;
+        }
+        await resetPassword({ email: recoveryEmail.trim(), otp: otp.trim(), password: newPassword });
+      }
+      setResetToken(''); setDevOtp(''); setRecoveryEmail(''); setAuthView('login'); setPassword('');
       setError(''); setRecoveryNotice('Kata sandi berhasil diubah. Silakan login dengan kata sandi baru.');
       Alert.alert('Kata sandi diperbarui', 'Silakan login menggunakan kata sandi baru.');
     } catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : 'Reset kata sandi gagal.'); }
@@ -476,17 +492,18 @@ function AppContent() {
 
   if (!user) {
     if (authView !== 'login') return <PasswordRecoveryScreen
-      mode={authView} token={resetToken} pending={recoveryPending}
+      mode={authView} email={recoveryEmail || (username.includes('@') ? username.trim() : '')}
+      token={resetToken} devOtp={devOtp} pending={recoveryPending}
       error={recoveryError} notice={recoveryNotice}
-      onBack={() => { setAuthView('login'); setRecoveryError(''); setRecoveryNotice(''); }}
+      onBack={() => { setAuthView('login'); setResetToken(''); setDevOtp(''); setRecoveryError(''); setRecoveryNotice(''); }}
       onRequest={(email) => void handleRequestPasswordReset(email)}
-      onReset={(newPassword) => void handleResetPassword(newPassword)}
+      onReset={(params) => void handleResetPassword(params)}
     />;
     return <LoginScreen
       username={username} password={password} error={error} pending={loginPending}
       onUsernameChange={setUsername} onPasswordChange={setPassword}
       onSubmit={() => void handleLogin()}
-      onForgotPassword={() => { setAuthView('forgot'); setRecoveryError(''); setRecoveryNotice(''); }}
+      onForgotPassword={() => { setAuthView('forgot'); setResetToken(''); setDevOtp(''); setRecoveryError(''); setRecoveryNotice(''); }}
     />;
   }
 
