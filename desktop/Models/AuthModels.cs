@@ -23,3 +23,11 @@ internal sealed class PasswordChangeDto
     [JsonPropertyName("user")] public UserDto User { get; set; } = new();
     [JsonPropertyName("access_token")] public string AccessToken { get; set; } = "";
 }
+
+internal sealed class PasswordResetRequestResult
+{
+    public string Message { get; set; } = "";
+    public string? ResetUrl { get; set; }
+    public string? ResetToken { get; set; }
+    public string? DevOtp { get; set; }
+}
