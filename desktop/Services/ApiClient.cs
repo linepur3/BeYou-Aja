@@ -99,6 +99,60 @@ internal sealed class ApiClient : IDisposable
         return result.User;
     }
 
+    public async Task<PasswordResetRequestResult> RequestPasswordResetAsync(string email)
+    {
+        var envelope = await SendAsync("auth/password/reset/request", HttpMethod.Post, new { email }, includeToken: false, requireData: false, returnEnvelope: true);
+        var message = envelope.TryGetProperty("message", out var msgProp) && msgProp.ValueKind == JsonValueKind.String
+            ? msgProp.GetString() ?? ""
+            : "Jika email terdaftar, kode OTP 6 digit telah dikirim ke Gmail Anda.";
+        string? resetUrl = null;
+        string? devOtp = null;
+        if (envelope.TryGetProperty("data", out var dataProp) && dataProp.ValueKind == JsonValueKind.Object)
+        {
+            if (dataProp.TryGetProperty("reset_url", out var urlProp) && urlProp.ValueKind == JsonValueKind.String)
+                resetUrl = urlProp.GetString();
+            if (dataProp.TryGetProperty("dev_otp", out var otpProp) && otpProp.ValueKind == JsonValueKind.String)
+                devOtp = otpProp.GetString();
+        }
+        return new PasswordResetRequestResult
+        {
+            Message = message,
+            ResetUrl = resetUrl,
+            ResetToken = ExtractResetToken(resetUrl),
+            DevOtp = devOtp,
+        };
+    }
+
+    public async Task<string> ResetPasswordAsync(string token, string password)
+    {
+        var envelope = await SendAsync("auth/password/reset", HttpMethod.Post, new { token, password }, includeToken: false, requireData: false, returnEnvelope: true);
+        return envelope.TryGetProperty("message", out var msgProp) && msgProp.ValueKind == JsonValueKind.String
+            ? msgProp.GetString() ?? "Kata sandi berhasil diatur ulang. Silakan login dengan kata sandi baru."
+            : "Kata sandi berhasil diatur ulang. Silakan login dengan kata sandi baru.";
+    }
+
+    public async Task<string> ResetPasswordWithOtpAsync(string email, string otp, string password)
+    {
+        var envelope = await SendAsync("auth/password/reset", HttpMethod.Post, new { email, otp, password }, includeToken: false, requireData: false, returnEnvelope: true);
+        return envelope.TryGetProperty("message", out var msgProp) && msgProp.ValueKind == JsonValueKind.String
+            ? msgProp.GetString() ?? "Kata sandi berhasil diatur ulang. Silakan login dengan kata sandi baru."
+            : "Kata sandi berhasil diatur ulang. Silakan login dengan kata sandi baru.";
+    }
+
+    public static string? ExtractResetToken(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return null;
+        var trimmed = input.Trim();
+        var match = System.Text.RegularExpressions.Regex.Match(trimmed, @"[?&](?:reset_token|token)=([^&#]+)");
+        if (match.Success)
+        {
+            return Uri.UnescapeDataString(match.Groups[1].Value).Trim();
+        }
+        return System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^[a-fA-F0-9]{64}$")
+            ? trimmed.ToLowerInvariant()
+            : null;
+    }
+
     private async Task<JsonElement> SendAsync(string route, HttpMethod method, object? body, bool includeToken = true, bool requireData = true, bool returnEnvelope = false)
     {
         using var request = new HttpRequestMessage(method, new Uri(new Uri(BaseUrl), route));
