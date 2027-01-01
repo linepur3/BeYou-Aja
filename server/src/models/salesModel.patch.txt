@@ -1,0 +1,44 @@
+*** Begin Patch
+*** Update File: server/src/models/salesModel.js
+@@
+ const getSaleDetails = async (idPenjualan) => {
+   return dbAll(
+-    `SELECT ${detailColumns}
+-     FROM penjualan_detail
+-     WHERE id_penjualan = ?
+-     ORDER BY rowid ASC`,
++    `SELECT pd.id_detail, pd.id_penjualan, pd.id_produk, pd.qty,
++            pd.harga_satuan, pd.subtotal, pr.nama_produk, pr.sku
++     FROM penjualan_detail pd
++     LEFT JOIN produk pr ON pr.id_produk = pd.id_produk
++     WHERE pd.id_penjualan = ?
++     ORDER BY pd.rowid ASC`,
+@@
+ const findSaleById = async (idPenjualan) => {
+   const sale = await dbGet(
+-    `SELECT ${saleColumns}
+-     FROM penjualan
+-     WHERE id_penjualan = ?`,
++    `SELECT p.id_penjualan, p.no_penjualan, p.id_pelanggan, p.id_kasir,
++            p.tanggal_penjualan, p.metode_bayar, p.status, p.total_penjualan,
++            p.jumlah_bayar, COALESCE(c.nama_pelanggan, 'Pelanggan umum') AS nama_pelanggan,
++            COALESCE(u.nama_lengkap, '-') AS nama_kasir
++     FROM penjualan p
++     LEFT JOIN pelanggan c ON c.id_pelanggan = p.id_pelanggan
++     LEFT JOIN pengguna u ON u.id_pengguna = p.id_kasir
++     WHERE p.id_penjualan = ?`,
+@@
+ const findAllSales = async () => {
+   return dbAll(
+-    `SELECT ${saleColumns}
+-     FROM penjualan
+-     ORDER BY datetime(tanggal_penjualan) DESC, no_penjualan DESC`
++    `SELECT p.id_penjualan, p.no_penjualan, p.id_pelanggan, p.id_kasir,
++            p.tanggal_penjualan, p.metode_bayar, p.status, p.total_penjualan,
++            p.jumlah_bayar, COALESCE(c.nama_pelanggan, 'Pelanggan umum') AS nama_pelanggan,
++            COALESCE(u.nama_lengkap, '-') AS nama_kasir
++     FROM penjualan p
++     LEFT JOIN pelanggan c ON c.id_pelanggan = p.id_pelanggan
++     LEFT JOIN pengguna u ON u.id_pengguna = p.id_kasir
++     ORDER BY datetime(p.tanggal_penjualan) DESC, p.no_penjualan DESC`
+*** End Patch
