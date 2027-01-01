@@ -55,11 +55,25 @@ Endpoint reset kata sandi:
 - POST /api/auth/password/reset/request
 - POST /api/auth/password/reset
 
-**Development lokal** (NODE_ENV=development, termasuk npm run dev): server tidak mengirim email. Jika email cocok dengan akun aktif, API mengembalikan data.reset_url untuk dibuka di browser lokal. Tautan memakai WEB_APP_URL jika diatur, atau default http://localhost:5173. Token berlaku 30 menit dan hanya dapat digunakan sekali.
+### Kapan Gmail App Password dibutuhkan
 
-**Production:** server mengirim tautan melalui Gmail. Siapkan environment berikut pada server (jangan commit nilainya):
+| Kondisi | Yang terjadi | Gmail App Password |
+|---|---|---|
+| Development/lokal | Server tidak mengirim email dan mengembalikan `reset_url` serta `dev_otp` untuk pengujian | Tidak perlu |
+| Production/deployment | Server mengirim OTP dan tautan reset melalui Gmail | Wajib |
+
+**Belum deploy atau hanya menjalankan server dengan `npm run dev`? Tidak perlu membuat atau mengisi Gmail App Password.** Konfigurasi development yang dapat digunakan:
 
 ```env
+NODE_ENV=development
+GMAIL_APP_PASSWORD=
+WEB_APP_URL=http://localhost:5173
+```
+
+Saat sudah production/deployment, server mengirim tautan melalui Gmail. Siapkan environment berikut pada server (jangan commit nilainya):
+
+```env
+NODE_ENV=production
 GMAIL_APP_PASSWORD=app_password_gmail_16_karakter
 WEB_APP_URL=https://alamat-web-admin-anda
 ```

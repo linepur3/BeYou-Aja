@@ -276,11 +276,32 @@ BeYou-Aja/
 
 Satu akun dapat memiliki lebih dari satu role. Saat login, aplikasi mengirim role yang akan digunakan pada sesi tersebut: ADMIN untuk Web Admin, SPG untuk Mobile SPG, atau KASIR untuk Desktop Kasir. API memeriksa hak akses berdasarkan role aktif.
 
-Fitur lupa kata sandi saat ini memiliki dua perilaku:
-- **Development lokal:** API membuat tautan reset lokal dan mengembalikannya pada response untuk pengujian. Email tidak dikirim.
-- **Production:** API mengirim tautan ke email pemulihan melalui Gmail. Atur GMAIL_APP_PASSWORD dan WEB_APP_URL pada environment server. Token disimpan dalam bentuk hash, berlaku 30 menit, dan hanya dapat digunakan sekali.
+### Apa yang perlu disiapkan sebelum dan sesudah deployment
 
-Untuk deployment, template konfigurasi tersedia di `server/.env.example`. Salin menjadi `server/.env`, ubah `NODE_ENV=production`, isi `GMAIL_APP_PASSWORD` dengan App Password Gmail 16 karakter, dan isi `WEB_APP_URL` dengan origin Web Admin yang digunakan. Jangan commit file `server/.env` atau nilai App Password.
+| Kondisi | `NODE_ENV` | Email reset | Yang perlu diatur |
+|---|---|---|---|
+| Development/lokal | `development` | Tidak dikirim; API mengembalikan `reset_url` dan `dev_otp` | Tidak perlu `GMAIL_APP_PASSWORD` |
+| Production/deployment | `production` | Dikirim melalui Gmail | Isi `GMAIL_APP_PASSWORD` dan `WEB_APP_URL` |
+
+**Jadi, jika aplikasi baru dijalankan di laptop atau jaringan lokal dan belum online/deploy, Anda tidak perlu membuat Gmail App Password.** Gunakan mode `NODE_ENV=development`. Template tersedia di `server/.env.example`; salin menjadi `server/.env` hanya jika ingin mengganti nilai default lokal.
+
+Contoh konfigurasi development:
+
+```env
+NODE_ENV=development
+GMAIL_APP_PASSWORD=
+WEB_APP_URL=http://localhost:5173
+```
+
+Contoh konfigurasi production:
+
+```env
+NODE_ENV=production
+GMAIL_APP_PASSWORD=abcdefghijklmnop
+WEB_APP_URL=https://domain-web-admin-anda
+```
+
+Jangan commit `server/.env` atau nilai Gmail App Password. Setelah deployment production, buat Gmail App Password lalu isi variabel tersebut pada environment atau secret manager server production.
 
 ### Panduan membuat Gmail App Password
 
